@@ -162,6 +162,23 @@ the two differ. The machine-local L2 file rejects `[worker]`, and the routing po
 no sandbox key: what a repository's workers may touch is decided in the repository, in a
 reviewed commit. `agx worker config` prints `worker.sandbox` with its source.
 
+The same table declares what a `workspace-write` worker may write besides its workspace:
+
+```toml
+[worker]
+write_vcs_store = true             # the workspace's own VCS stores, so the worker can commit
+writable = ["~/.cache/firedancer"] # more directories: absolute, or ~/ for the home directory
+```
+
+`write_vcs_store = true` adds the stores the external-store inspection finds for `--cd` (the
+`.git` directory or gitdir and its `commondir`, the `.jj/repo` it points to, and the git
+directory named by that store's `git_target`) to the writable roots of both routes; the
+`external-vcs-store-write` warning and the mutating-verify refusal no longer apply under
+`workspace-write`. Without the declaration they apply as before, and the warning names the key.
+`writable` entries are added as given. Both are L1 only (L2 rejects `[worker]`), are read from
+the trunk revision, and change nothing under `read-only` or `none`. `agx worker config` prints
+`worker.write_vcs_store` and `worker.writable`.
+
 Dispatch uses the same resolution and passes the selected value to the unit with
 its provenance (`--sandbox-source`, an internal run argument requiring a dispatch
 binding). Run receipts, saved native receipts, reports, started events and JSON

@@ -61,10 +61,12 @@ stderr line. `agx worker check` and `agx worker roster` run inside the
 repository show the effective routes. `~/.config/agx/repos/<name>.toml` rejects
 `[route]`. The full contract is in [contract/config.md](contract/config.md).
 
-`[worker]` accepts only `sandbox` (`none`, `read-only` or `workspace-write`): the sandbox
+`[worker]` accepts `sandbox` (`none`, `read-only` or `workspace-write`): the sandbox
 of a worker run in this repository when neither `--sandbox`, the ticket nor a continued run
 names one. Without it the default is `workspace-write`. Every dispatch and run prints the
-sandbox and where it came from. `~/.config/agx/repos/<name>.toml` rejects `[worker]`.
+sandbox and where it came from. Under `workspace-write`, `write_vcs_store = true` lets the
+worker write its workspace's VCS stores (so it can commit), and `writable = ["~/.cache/x"]`
+names more directories it may write. `~/.config/agx/repos/<name>.toml` rejects `[worker]`.
 
 ## Agent skill
 

@@ -68,6 +68,7 @@ import {
   printPreflightFailures,
   recordRefusal,
 } from "./preflight.ts";
+import { externalVcsStores } from "./sandbox-needs.ts";
 import {
   runTempDir,
   createRunTemp,
@@ -175,6 +176,8 @@ const contextFor = async (path: string, cwd: string, ticket: NextTicket) => {
     revision: worker.revision,
     vcs: worker.vcs,
     verifyAlways: worker.verifyAlways,
+    workerWriteVcsStore: worker.workerWriteVcsStore,
+    workerWritable: worker.workerWritable,
   };
   if (ticket.base_rev !== undefined && ticket.base_rev !== ctx.base_rev)
     return fatal(
@@ -1022,6 +1025,13 @@ async function runUnguarded(flags: Flags): Promise<number> {
     process.env.AGX_WORKER_BIN ??
     process.env.AGX_WORKER_COMMAND ??
     ownExecutable;
+  // Declared by the repository's agx.toml [worker]; only a workspace-write worker receives them.
+  const declaredWritable: string[] = [];
+  if (sandbox === "workspace-write") {
+    if (ctx.workerWriteVcsStore)
+      declaredWritable.push(...(await externalVcsStores(cwd)));
+    declaredWritable.push(...ctx.workerWritable);
+  }
   const workerArgs = (): string[] => {
     if (process.env.AGX_WORKER_BIN !== undefined)
       return [
@@ -1054,6 +1064,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
         runDir,
         "--timeout-s",
         String(ticket.timeout_s ?? 600),
+        ...declaredWritable.flatMap((root) => ["--writable", root]),
         ...(currentResumeSession === undefined
           ? []
           : ["--resume", currentResumeSession]),
@@ -1064,7 +1075,11 @@ async function runUnguarded(flags: Flags): Promise<number> {
     const claudeSettings =
       sandbox === "workspace-write"
         ? JSON.stringify(
-            claudeWorkspaceWriteSettings({ runDir, runTemp: temp.dir }),
+            claudeWorkspaceWriteSettings({
+              runDir,
+              runTemp: temp.dir,
+              declared: declaredWritable,
+            }),
           )
         : undefined;
     return [

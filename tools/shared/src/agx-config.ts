@@ -90,6 +90,20 @@ export type RepoRouteOverride = z.output<typeof RepoRouteConfig>;
 /** The sandbox a worker run uses when no flag, ticket or continued run names one. */
 const WorkerConfig = z.strictObject({
   sandbox: z.enum(["none", "read-only", "workspace-write"]).optional(),
+  /** workspace-write workers may write their workspace's VCS stores (commit from inside the sandbox). */
+  write_vcs_store: z.boolean().optional(),
+  /** More directories a workspace-write worker may write: absolute, or `~/` for the home directory. */
+  writable: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .refine((path) => isAbsolute(path) || path.startsWith("~/"), {
+          message: "each worker.writable entry is absolute or starts with ~/",
+        }),
+    )
+    .optional(),
 });
 export type RepositoryWorkerSandbox = NonNullable<
   z.output<typeof WorkerConfig>["sandbox"]
@@ -227,6 +241,10 @@ type ResolvedAgxConfig = {
   checkTimeoutMs: number | undefined;
   /** L1 only: a machine-local file cannot widen what a repository's workers may touch. */
   workerSandbox: RepositoryWorkerSandbox | undefined;
+  /** L1 only, like workerSandbox: the store of the worker's own workspace becomes writable. */
+  workerWriteVcsStore: boolean;
+  /** L1 only, like workerSandbox: absolute directories, `~/` expanded. */
+  workerWritable: string[];
 };
 /** The layer that supplied a repository value: shipped default, L1 trunk agx.toml, or machine-local L2. */
 export type ConfigLayer = "default" | "L1" | "L2";
@@ -240,7 +258,9 @@ export type RepositoryValueKey =
   | "check.commands"
   | "check.timeout_ms"
   | "route.allow"
-  | "worker.sandbox";
+  | "worker.sandbox"
+  | "worker.write_vcs_store"
+  | "worker.writable";
 export type ResolvedAgxConfigWithProvenance = ResolvedAgxConfig & {
   policyRevision: string | undefined;
   workingCopyPolicyDiffers: boolean | undefined;
@@ -636,6 +656,8 @@ async function resolveConfig(
   let checkTimeoutMs: number | undefined;
   let repoRoute: RepoRouteOverride | undefined;
   let workerSandbox: RepositoryWorkerSandbox | undefined;
+  let workerWriteVcsStore = false;
+  let workerWritable: string[] = [];
   const l1Declared = new Set<RepositoryValueKey>();
   let l1Keep: string[] = [];
   if (policy !== undefined) {
@@ -681,6 +703,10 @@ async function resolveConfig(
     checkTimeoutMs = parsed.data.check?.timeout_ms;
     repoRoute = parsed.data.route;
     workerSandbox = parsed.data.worker?.sandbox;
+    workerWriteVcsStore = parsed.data.worker?.write_vcs_store ?? false;
+    workerWritable = (parsed.data.worker?.writable ?? []).map((path) =>
+      path.startsWith("~/") ? join(homedir(), path.slice(2)) : resolve(path),
+    );
     l1Keep = parsed.data.ws?.keep ?? [];
     const declaredByL1: Array<[RepositoryValueKey, boolean]> = [
       ["tickets", declared !== undefined],
@@ -696,6 +722,11 @@ async function resolveConfig(
       ["check.timeout_ms", parsed.data.check?.timeout_ms !== undefined],
       ["route.allow", parsed.data.route?.allow !== undefined],
       ["worker.sandbox", parsed.data.worker?.sandbox !== undefined],
+      [
+        "worker.write_vcs_store",
+        parsed.data.worker?.write_vcs_store !== undefined,
+      ],
+      ["worker.writable", parsed.data.worker?.writable !== undefined],
     ];
     for (const [key] of declaredByL1.filter(([, isDeclared]) => isDeclared))
       l1Declared.add(key);
@@ -718,6 +749,8 @@ async function resolveConfig(
     "check.timeout_ms": layerOf("check.timeout_ms", false),
     "route.allow": layerOf("route.allow", false),
     "worker.sandbox": layerOf("worker.sandbox", false),
+    "worker.write_vcs_store": layerOf("worker.write_vcs_store", false),
+    "worker.writable": layerOf("worker.writable", false),
   };
   tickets = l2?.tickets ?? tickets;
   ready = l2?.ws?.ready ?? ready;
@@ -748,6 +781,8 @@ async function resolveConfig(
     checkCommands,
     checkTimeoutMs,
     workerSandbox,
+    workerWriteVcsStore,
+    workerWritable,
     policyRevision: committed.value.revision,
     workingCopyPolicyDiffers,
     repoRoute,
@@ -780,6 +815,8 @@ export async function resolveAgxConfig(
     checkCommands: config.checkCommands,
     checkTimeoutMs: config.checkTimeoutMs,
     workerSandbox: config.workerSandbox,
+    workerWriteVcsStore: config.workerWriteVcsStore,
+    workerWritable: config.workerWritable,
   });
 }
 

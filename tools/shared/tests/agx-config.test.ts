@@ -9,7 +9,7 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   AgxConfigError,
@@ -552,8 +552,33 @@ test("repository [worker] sandbox is read from L1; absent means no repository de
     expect(bare.value.valueLayers["worker.sandbox"]).toBe("default");
   }
 });
+test("repository [worker] write_vcs_store and writable are read from L1 with ~/ expanded", async () => {
+  const declared = await fixture(
+    'schema = 1\n[worker]\nwrite_vcs_store = true\nwritable = ["~/.cache/fd", "/srv/data"]\n',
+  );
+  const result = await resolveAgxConfigWithProvenance(declared.root);
+  expect(result.ok).toBe(true);
+  if (result.ok) {
+    expect(result.value.workerWriteVcsStore).toBe(true);
+    expect(result.value.workerWritable).toEqual([
+      join(homedir(), ".cache/fd"),
+      "/srv/data",
+    ]);
+    expect(result.value.valueLayers["worker.write_vcs_store"]).toBe("L1");
+    expect(result.value.valueLayers["worker.writable"]).toBe("L1");
+  }
+  const absent = await fixture("schema = 1\n");
+  const bare = await resolveAgxConfigWithProvenance(absent.root);
+  expect(bare.ok).toBe(true);
+  if (bare.ok) {
+    expect(bare.value.workerWriteVcsStore).toBe(false);
+    expect(bare.value.workerWritable).toEqual([]);
+  }
+});
 test.each([
   ['[worker]\nsandbox = "off"\n', "worker.sandbox"],
+  ['[worker]\nwritable = ["cache"]\n', "absolute or starts with ~/"],
+  ["[worker]\nwrite_vcs_store = 1\n", "worker.write_vcs_store"],
   ['[worker]\nmode = "none"\n', "worker.mode: unknown key"],
 ])("rejects invalid repository [worker]: %s", async (worker, message) => {
   const f = await fixture(`schema = 1\n${worker}`);

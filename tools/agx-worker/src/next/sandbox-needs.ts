@@ -39,11 +39,14 @@ async function directoryStores(directory: string): Promise<string[]> {
   }
   if (jjStat !== null) {
     const pointer = jjStat.isFile() ? (await text(jj))?.trim() : undefined;
-    paths.push(
-      await canonical(
-        pointer === undefined ? jj : resolve(dirname(jj), pointer),
-      ),
+    const repo = await canonical(
+      pointer === undefined ? jj : resolve(dirname(jj), pointer),
     );
+    paths.push(repo);
+    // A git-backed jj repo writes the git directory its store names on every commit (git export).
+    const gitTarget = (await text(join(repo, "store", "git_target")))?.trim();
+    if (gitTarget !== undefined && gitTarget !== "")
+      paths.push(await canonical(resolve(repo, "store", gitTarget)));
   }
   return [...new Set(paths)];
 }
@@ -58,6 +61,12 @@ async function stores(cwd: string): Promise<string[]> {
     if (parent === directory) return [];
     directory = parent;
   }
+}
+
+/** The VCS stores a workspace-write worker in `cwd` writes when it commits and that lie outside `cwd`. */
+export async function externalVcsStores(cwd: string): Promise<string[]> {
+  const root = await canonical(cwd);
+  return (await stores(root)).filter((path) => !inside(root, path));
 }
 
 type VerifyEntry = Readonly<{ command: string; source: string }>;
@@ -78,17 +87,22 @@ function vcsRefusals(
   storePaths: readonly string[],
   root: string,
   sandbox: string,
+  writeVcsStore: boolean,
 ): string[] {
   return entries.flatMap(({ command, source }) => {
     const mutation = mutatingVcsCommand(command);
     if (mutation === undefined) return [];
     return storePaths
       .filter(
-        (store) => !(sandbox === "workspace-write" && inside(root, store)),
+        (store) =>
+          !(
+            sandbox === "workspace-write" &&
+            (writeVcsStore || inside(root, store))
+          ),
       )
       .map(
         (store) =>
-          `sandbox contract: ${source} command=${JSON.stringify(command)} (${mutation}) cannot write VCS store=${JSON.stringify(store)} under requested sandbox=${sandbox}; worker should leave edits for the dispatcher to commit, or the operator must explicitly choose --sandbox none`,
+          `sandbox contract: ${source} command=${JSON.stringify(command)} (${mutation}) cannot write VCS store=${JSON.stringify(store)} under requested sandbox=${sandbox}; worker should leave edits for the dispatcher to commit, or the repository declares [worker] write_vcs_store = true in agx.toml (workspace-write), or the operator must explicitly choose --sandbox none`,
       );
   });
 }
@@ -446,12 +460,14 @@ export async function inspectSandboxNeeds(
   writes: readonly string[],
   verify: readonly string[],
   always: readonly string[] = [],
+  options: { writeVcsStore?: boolean } = {},
 ): Promise<{ warnings: string[]; refusals: string[] }> {
   if (sandbox === "none") return { warnings: [], refusals: [] };
+  const writeVcsStore = options.writeVcsStore === true;
   const warnings: string[] = [];
-  const warn = (capability: string, evidence: string) =>
+  const warn = (capability: string, evidence: string, also = "") =>
     warnings.push(
-      `WARN sandbox capability=${capability}; requested=${sandbox}; evidence=${JSON.stringify(evidence)}; allows=none (--sandbox none, unsandboxed); sandbox unchanged`,
+      `WARN sandbox capability=${capability}; requested=${sandbox}; evidence=${JSON.stringify(evidence)}; allows=none (--sandbox none, unsandboxed)${also}; sandbox unchanged`,
     );
   const entries = verificationEntries(verify, always);
   const runDirRefusals =
@@ -479,16 +495,20 @@ export async function inspectSandboxNeeds(
       .filter(({ command }) => /\b(?:git|jj)\b/u.test(command))
       .map(({ command, source }) => `${source}: ${command}`),
   ];
-  for (const store of external)
+  const storeWritable = sandbox === "workspace-write" && writeVcsStore;
+  for (const store of storeWritable ? [] : external)
     warn(
       "external-vcs-store-write",
       `workspace VCS store=${store}; ${evidence.length === 0 ? "writes=[] (VCS mutation may require store writes)" : evidence.join("; ")}`,
+      sandbox === "workspace-write"
+        ? " or agx.toml [worker] write_vcs_store = true (workspace-write)"
+        : "",
     );
   return {
     warnings,
     refusals: [
       ...runDirRefusals,
-      ...vcsRefusals(entries, allStores, root, sandbox),
+      ...vcsRefusals(entries, allStores, root, sandbox, writeVcsStore),
     ],
   };
 }

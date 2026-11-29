@@ -50,8 +50,10 @@ user policy's `route.allow` for runs whose repository is this one; every other r
 user-global. `default` was removed (routing never substitutes a row when Jev cannot route); a
 `[route]` that sets it is rejected with a message saying the key was removed, as is any other
 invalid `[route]`, before any effect. L2 rejects `[route]`.
-`[worker]` accepts only `sandbox` (`none`, `read-only` or `workspace-write`): the default
-sandbox of this repository's worker runs, below `--sandbox`, the ticket and a continued run
+`[worker]` accepts `sandbox` (`none`, `read-only` or `workspace-write`): the default
+sandbox of this repository's worker runs, below `--sandbox`, the ticket and a continued run;
+`write_vcs_store` (boolean): a `workspace-write` worker may write its workspace's VCS stores;
+and `writable` (absolute or `~/` paths): more directories a `workspace-write` worker may write
 (see the worker contract). L2 rejects `[worker]`.
 Declarations use TOML 1.0 syntax. Unknown keys, malformed TOML, duplicate TOML keys and unsupported or missing schema fail.
 Ticket paths must be nonempty relative strings; absolute POSIX and Windows paths and `~/`

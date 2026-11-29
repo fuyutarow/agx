@@ -404,6 +404,8 @@ export async function preflight(
           revision: worker.revision,
           vcs: worker.vcs,
           verifyAlways: worker.verifyAlways,
+          workerWriteVcsStore: worker.workerWriteVcsStore,
+          workerWritable: worker.workerWritable,
         }
       : undefined;
   if (!worker.ok && worker.configurationError !== undefined)
@@ -586,6 +588,7 @@ export async function preflight(
       ticket.writes,
       ticket.verify,
       ctx?.verifyAlways,
+      { writeVcsStore: ctx?.workerWriteVcsStore === true },
     );
     for (const warning of sandboxNeeds.warnings)
       process.stderr.write(`${warning}\n`);

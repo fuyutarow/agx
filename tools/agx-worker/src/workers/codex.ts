@@ -179,6 +179,11 @@ const argv = cli(
         type: String,
         description: "file holding the prompt (else stdin)",
       },
+      writable: {
+        type: [String],
+        description:
+          "another writable root under workspace-write (repeatable; agx passes the repository's agx.toml [worker] declarations)",
+      },
       outputSchema: {
         type: String,
         description:
@@ -428,6 +433,7 @@ mkdirSync(argv.flags.receiptDir, { recursive: true });
 const writableRoots = workerWritableRoots({
   runDir: process.env.AGX_RUN_DIR,
   source: environment,
+  declared: argv.flags.writable,
 });
 const execFlags = [
   "--json",

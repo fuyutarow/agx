@@ -116,6 +116,8 @@ export function workerSharedCaches(
 export function workerWritableRoots(input: {
   runDir?: string | undefined;
   source?: NodeJS.ProcessEnv | undefined;
+  /** The repository's agx.toml [worker] declarations: its VCS stores and `writable` directories. */
+  declared?: readonly string[] | undefined;
 }): string[] {
   const roots = [
     ...workerSharedCaches(input.source ?? process.env).map(
@@ -125,6 +127,7 @@ export function workerWritableRoots(input: {
     ...((input.source ?? process.env).TMPDIR === undefined
       ? []
       : [resolve((input.source ?? process.env).TMPDIR ?? "")]),
+    ...(input.declared ?? []).map((root) => resolve(root)),
   ];
   return [...new Set(roots)];
 }
@@ -229,6 +232,7 @@ export function claudeWorkspaceWriteSettings(input: {
   runDir: string;
   runTemp: string;
   source?: NodeJS.ProcessEnv | undefined;
+  declared?: readonly string[] | undefined;
 }): {
   permissions: { additionalDirectories: string[]; allow: string[] };
   sandbox: {
@@ -243,6 +247,7 @@ export function claudeWorkspaceWriteSettings(input: {
   const shared = workerWritableRoots({
     runDir: input.runDir,
     source: input.source,
+    declared: input.declared,
   });
   return {
     permissions: {

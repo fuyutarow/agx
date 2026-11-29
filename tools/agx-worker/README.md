@@ -243,7 +243,9 @@ Under `workspace-write`, both routes take their shared writable roots from one d
 `workerWritableRoots` (the shared caches and the run directory). The codex route passes that
 list as `writable_roots`. The claude route's `allowWrite` is the run's temp directory, the
 system `/tmp`, then that same list, so a claude worker can run tests that create temporary
-directories. The main checkout, VCS stores, and other workspaces are not writable on either route.
+directories. The main checkout, VCS stores, and other workspaces are not writable on either route,
+unless the repository's `agx.toml` declares `[worker] write_vcs_store = true` (the workspace's own
+stores) or `[worker] writable = [...]` (named directories); both routes then add those roots.
 `read-only` and `none` sandboxes keep their existing settings.
 
 Verification runs outside the worker sandbox. When a command fails, the runner

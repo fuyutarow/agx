@@ -56,6 +56,11 @@ function repositorySection(config: ResolvedAgxConfigWithProvenance) {
     // null: the repository names no default, so a run without a flag, a ticket value or a
     // continued run uses workspace-write.
     "worker.sandbox": entry("worker.sandbox", config.workerSandbox ?? null),
+    "worker.write_vcs_store": entry(
+      "worker.write_vcs_store",
+      config.workerWriteVcsStore,
+    ),
+    "worker.writable": entry("worker.writable", config.workerWritable),
   };
   const keep: KeepEntry[] = config.keepEntries.map((item) => ({
     value: item.value,

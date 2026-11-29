@@ -211,6 +211,8 @@ export async function ticketContext(cwd: string) {
     vcs,
     verifyAlways: config.value.verifyAlways,
     workerSandbox: config.value.workerSandbox,
+    workerWriteVcsStore: config.value.workerWriteVcsStore,
+    workerWritable: config.value.workerWritable,
   } as const;
 }
 
