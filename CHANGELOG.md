@@ -1,5 +1,9 @@
 # Changelog
 
+## 11.6.0 — 2026-11-29
+
+- A repository can let its `workspace-write` workers commit and write named directories: `[worker] write_vcs_store = true` in the committed `agx.toml` makes the workspace's own VCS stores (the main checkout's `.jj/repo` and the `.git` it exports to, or a git worktree's gitdir and common dir) writable on both routes, and `[worker] writable = ["~/.cache/<repo>"]` adds directories. With the store declared, dispatch no longer warns `capability=external-vcs-store-write` or refuses a committing verify command under `workspace-write`; without it, the warning names the key. The store inspection now also finds the git directory a jj store exports to. `agx worker config` lists both keys; the machine-local file rejects them.
+
 ## 11.5.0 — 2026-11-26
 
 - A repository can set the default sandbox of its worker runs: `[worker] sandbox = "none"` (or `read-only`, `workspace-write`) in the committed `agx.toml`. The order is `--sandbox`, then the ticket, then the continued run, then `agx.toml`, then `workspace-write`; a ticket that names a sandbox keeps it. Dispatch and run output show the value with the source `agx.toml`, and `agx worker config` lists `worker.sandbox`. The machine-local `repos/<name>.toml` rejects the key.

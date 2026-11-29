@@ -1,3 +1,0 @@
-bump: minor
-
-A repository can let its `workspace-write` workers commit and write named directories: `[worker] write_vcs_store = true` in the committed `agx.toml` makes the workspace's own VCS stores (the main checkout's `.jj/repo` and the `.git` it exports to, or a git worktree's gitdir and common dir) writable on both routes, and `[worker] writable = ["~/.cache/<repo>"]` adds directories. With the store declared, dispatch no longer warns `capability=external-vcs-store-write` or refuses a committing verify command under `workspace-write`; without it, the warning names the key. The store inspection now also finds the git directory a jj store exports to. `agx worker config` lists both keys; the machine-local file rejects them.
