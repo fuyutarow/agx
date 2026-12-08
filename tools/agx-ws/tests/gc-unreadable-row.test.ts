@@ -23,8 +23,6 @@ function commitRow(
     trunk: options.trunk ?? false,
     remote: false,
     remoteBookmarks: "",
-    filesIncluded: true,
-    files: "",
     changedPaths: "",
   };
   return `${id}\t${JSON.stringify(json)}`;

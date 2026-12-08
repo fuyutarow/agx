@@ -106,11 +106,10 @@ path, full change ID, workspace commit, landed commit and time under `$AGX_STATE
 the copied content is equivalent. Removal and GC honor it only while the workspace change and
 commit still match and the landed commit remains reachable from trunk. A subsequent edit invalidates
 it; unsnapshotted changes, untracked content, live processes and all other safeguards still apply.
-GC reports the record in its reason and still requires `--include-unrecorded` for a workspace with
-no run record. The command can be repeated after a new landing.
+GC reports the record in its reason. The command can be repeated after a new landing.
 
-A standard workspace with no agx record is **unrecorded**: otherwise collectable rows carry an
-unrecorded reason and need `--include-unrecorded`.
+A workspace with no agx run record is judged like any other: whether a run started in it does
+not decide whether its contents are safe to remove. `--include-unrecorded` is accepted and has no effect.
 Ordinary classification checks sparse patterns after keep, process, run and staleness checks.
 Any set other than exactly `.` (including empty), or an unreadable set, keeps the workspace;
 an earlier veto may supply the report reason instead. GC never widens sparse patterns.

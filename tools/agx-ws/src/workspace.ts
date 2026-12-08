@@ -1598,8 +1598,6 @@ type JjCommit = {
   trunk: boolean;
   remote: boolean;
   remoteBookmarks: string[];
-  filesIncluded: boolean;
-  files: Map<string, JjTreeFile>;
   changedPaths: string[];
 };
 type JjTreeFile = {
@@ -1628,8 +1626,6 @@ const JjCommitSchema = z.object({
   trunk: z.boolean(),
   remote: z.boolean(),
   remoteBookmarks: z.string(),
-  filesIncluded: z.boolean(),
-  files: z.string(),
   changedPaths: z.string(),
 });
 export type Classification = {
@@ -1816,6 +1812,8 @@ type GcTrace = {
 /** Commits jj could not render; each maps to jj's raw message (truncated). */
 export type CommitGraph = Map<string, JjCommit> & {
   unreadable: Map<string, string>;
+  /** Tracked files per commit, read with `jj file list` the first time a classification needs them. */
+  trees: Map<string, Promise<Attempt<Map<string, JjTreeFile>>>>;
 };
 
 const UNREADABLE_MESSAGE_LIMIT = 300;
@@ -1823,7 +1821,41 @@ const UNREADABLE_MESSAGE_LIMIT = 300;
 export function emptyCommitGraph(): CommitGraph {
   return Object.assign(new Map<string, JjCommit>(), {
     unreadable: new Map<string, string>(),
+    trees: new Map<string, Promise<Attempt<Map<string, JjTreeFile>>>>(),
   });
+}
+
+/**
+ * One commit's tracked files. The aggregate graph does not carry them: with hundreds of workspaces
+ * it listed every file of every workspace tree each run, which took minutes. Only the workspaces
+ * that reach the content comparison or the inventory need a tree, so each is read once, on demand.
+ */
+function commitFiles(
+  repo: Repo,
+  graph: CommitGraph,
+  commit: string,
+): Promise<Attempt<Map<string, JjTreeFile>>> {
+  const cached = graph.trees.get(commit);
+  if (cached !== undefined) return cached;
+  const read = (async () => {
+    const out = await jjOut(
+      [
+        "-R",
+        repo.backing,
+        "file",
+        "list",
+        "-r",
+        commit,
+        "-T",
+        'json({"path" => self.path(), "object" => if(self.normal_value(), stringify(self.normal_value()), ""), "type" => self.file_type(), "executable" => self.executable()}) ++ "\\0"',
+      ],
+      repo.backing,
+      true,
+    );
+    return out.ok ? parseJjTreeFiles(out.value) : out;
+  })();
+  graph.trees.set(commit, read);
+  return read;
 }
 
 /**
@@ -1852,14 +1884,6 @@ export function parseGcCommitRows(output: string): Attempt<CommitGraph> {
         "invalid aggregate workspace commit row: " + parsed.error.message,
       );
     const row = parsed.data;
-    const files = parseJjTreeFiles(row.files);
-    if (!files.ok) {
-      graph.unreadable.set(
-        id,
-        `files unreadable: ${msg(files)}`.slice(0, UNREADABLE_MESSAGE_LIMIT),
-      );
-      continue;
-    }
     graph.set(row.id, {
       ...row,
       parents: row.parents.split(",").filter(Boolean),
@@ -1868,7 +1892,6 @@ export function parseGcCommitRows(output: string): Attempt<CommitGraph> {
         .filter(
           (bookmark) => bookmark.length > 0 && !bookmark.endsWith("@git"),
         ),
-      files: files.value,
       changedPaths: row.changedPaths.split("\0").filter(Boolean),
     });
   }
@@ -1884,22 +1907,13 @@ async function gcCommitGraph(
     trunk === null
       ? "false"
       : "self.contained_in(" + JSON.stringify("::(" + trunk + ")") + ")";
-  const trunkHeadTest =
-    trunk === null
-      ? "false"
-      : "self.contained_in(" + JSON.stringify(trunk) + ")";
   const revisions =
     trunk === null ? "::working_copies()" : `::working_copies() | (${trunk})`;
-  const treeOwnerTest = `self.working_copies().len() > 0 || (${trunkHeadTest})`;
   const changedPathsTest = `if(!empty && !(${trunkTest}) && !self.contained_in("::remote_bookmarks()"), self.diff().files().map(|file| file.path()).join("\\0"), "")`;
   const template =
     'commit_id ++ "\\t" ++ json({"id" => commit_id, "parents" => stringify(parents.map(|parent| parent.commit_id()).join(",")), "change" => change_id.short(12), "description" => description.first_line(), "empty" => empty, "trunk" => ' +
     trunkTest +
-    ', "remote" => self.contained_in("::remote_bookmarks()"), "remoteBookmarks" => stringify(self.remote_bookmarks().map(|bookmark| if(bookmark.remote(), stringify(bookmark.name()) ++ "@" ++ stringify(bookmark.remote()), stringify(bookmark.name()))).join(",")), "filesIncluded" => ' +
-    treeOwnerTest +
-    ', "files" => stringify(if(' +
-    treeOwnerTest +
-    ', self.files().map(|file| json({"path" => file.path(), "object" => if(file.normal_value(), stringify(file.normal_value()), ""), "type" => file.file_type(), "executable" => file.executable()})).join("\\0"), "")), "changedPaths" => stringify(' +
+    ', "remote" => self.contained_in("::remote_bookmarks()"), "remoteBookmarks" => stringify(self.remote_bookmarks().map(|bookmark| if(bookmark.remote(), stringify(bookmark.name()) ++ "@" ++ stringify(bookmark.remote()), stringify(bookmark.name()))).join(",")), "changedPaths" => stringify(' +
     changedPathsTest +
     ')}) ++ "\\n"';
   const graphStart = performance.now();
@@ -2742,12 +2756,9 @@ async function classifyGc(
       return ended.isOk() && ended.value.epochMilliseconds < abandonedCutoff;
     });
   const abandonedReason = `all runs ended without acceptance over 24h ago: ${localRuns.map((record) => `${record.id} (${record.outcome})`).join(", ")}`;
+  // Whether a run started here does not decide safety: unlanded changes, unsnapshotted edits,
+  // untracked content, live processes, [ws].keep and the creation grace keep a workspace either way.
   const recorded = lineage.length > 0;
-  if (!recorded && !options.includeUnrecorded)
-    return verdict(
-      "keep",
-      "unrecorded workspace; pass --include-unrecorded to collect",
-    );
   if (endedWithoutAcceptanceFor24h && options.abandoned !== true)
     return verdict("keep", `${abandonedReason}; pass --abandoned to collect`);
   if (trunk === null)
@@ -2784,17 +2795,17 @@ async function classifyGc(
     pendingChange.change !== undefined &&
     !(options.abandoned === true && endedWithoutAcceptanceFor24h)
   ) {
-    const trunkTarget = commits.get(trunk);
-    if (
-      trunkTarget === undefined ||
-      !target.filesIncluded ||
-      !trunkTarget.filesIncluded
-    )
+    const targetFiles = await commitFiles(repo, commits, ws.target);
+    const trunkFiles = await commitFiles(repo, commits, trunk);
+    let treeFailure: string | undefined;
+    if (!trunkFiles.ok) treeFailure = msg(trunkFiles);
+    if (!targetFiles.ok) treeFailure = msg(targetFiles);
+    if (!targetFiles.ok || !trunkFiles.ok)
       return verdict(
         "broken",
         commits.unreadable.has(trunk)
           ? `cannot compare workspace content with trunk ${trunk}: commit is unreadable: ${commits.unreadable.get(trunk)}`
-          : `cannot compare workspace content with trunk ${trunk}`,
+          : `cannot compare workspace content with trunk ${trunk}: ${treeFailure}`,
       );
     const comparisonStart = performance.now();
     const changedPaths = new Set(
@@ -2803,7 +2814,10 @@ async function classifyGc(
     const matchingContent =
       changedPaths.size > 0 &&
       [...changedPaths].every((path) =>
-        sameTrackedFile(target.files.get(path), trunkTarget.files.get(path)),
+        sameTrackedFile(
+          targetFiles.value.get(path),
+          trunkFiles.value.get(path),
+        ),
       );
     const unrecordedModern = !recorded && kind === "ws";
     const consumed =
@@ -2855,12 +2869,18 @@ async function classifyGc(
     return verdict("keep", "inventory budget exhausted");
   }
   const inventoryStart = performance.now();
+  const trackedFiles = await commitFiles(repo, commits, ws.target);
+  if (!trackedFiles.ok)
+    return verdict(
+      "broken",
+      `cannot list tracked files of ${ws.target}: ${msg(trackedFiles)}`,
+    );
   const inventory = await untrackedContent(
     ws.dir,
     cfg.regenerable,
     Math.min(gcInventoryTimeoutMs(options), budget?.remainingMs ?? Infinity),
     resultDirs,
-    target.files,
+    trackedFiles.value,
   );
   const inventoryElapsed = performance.now() - inventoryStart;
   if (budget !== undefined) budget.remainingMs -= inventoryElapsed;
@@ -3170,7 +3190,6 @@ export function gcCounts(lines: string[]) {
     inventory_budget_exhausted: 0,
     broken: 0,
     removable: 0,
-    unrecorded: 0,
     unsnapshotted: 0,
     abandoned: 0,
     active_processes: 0,
@@ -3191,7 +3210,6 @@ export function gcCounts(lines: string[]) {
     else if (reason.includes("inventory budget exhausted"))
       kept.inventory_budget_exhausted++;
     else if (row[2] === "removable") kept.removable++;
-    else if (reason.includes("unrecorded workspace;")) kept.unrecorded++;
     else if (reason.includes("unsnapshotted working-copy changes:"))
       kept.unsnapshotted++;
     else if (reason.includes("all runs ended without acceptance over 24h ago:"))
@@ -3302,6 +3320,8 @@ async function preservedResultCopy(
 }
 
 /** Inventory disk entries against the saved snapshot; never follow directory symlinks. */
+const TRACKED_COMPARISON_CONCURRENCY = 32;
+
 export async function untrackedContent(
   dir: string,
   regenerable: string[],
@@ -3415,6 +3435,7 @@ export async function untrackedContent(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const paths: string[] = [];
   const seenTracked = new Set<string>();
+  const comparisons: [string, JjTreeFile][] = [];
   const pending = [""];
   const timedOut = () => expired || performance.now() >= deadline;
   const timeoutDiagnostic = (): Attempt<never> => timeoutFailure();
@@ -3486,8 +3507,7 @@ export async function untrackedContent(
       const expected = trackedDetails?.get(path);
       if (expected !== undefined) {
         seenTracked.add(path);
-        const difference = await compareTracked(path, expected);
-        trackedDifference ??= difference;
+        comparisons.push([path, expected]);
         continue;
       }
       if (entry.isDirectory()) pending.push(path);
@@ -3518,12 +3538,24 @@ export async function untrackedContent(
       const result = await visit(pending.pop() ?? "");
       if (!result.ok) return result;
     }
-    for (const [path, expected] of trackedDetails ?? []) {
-      if (timedOut()) return timeoutDiagnostic();
-      if (isRegenerable(path) || seenTracked.has(path)) continue;
-      const difference = await compareTracked(path, expected);
-      trackedDifference ??= difference;
-    }
+    for (const [path, expected] of trackedDetails ?? [])
+      if (!isRegenerable(path) && !seenTracked.has(path))
+        comparisons.push([path, expected]);
+    // Reading and hashing one tracked file at a time made a large workspace take seconds; the
+    // comparisons are independent, so a bounded pool runs them together.
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < comparisons.length && !timedOut()) {
+        const item = comparisons[next++];
+        if (item === undefined) return;
+        const difference = await compareTracked(item[0], item[1]);
+        trackedDifference ??= difference;
+      }
+    };
+    await Promise.all(
+      Array.from({ length: TRACKED_COMPARISON_CONCURRENCY }, worker),
+    );
+    if (timedOut()) return timeoutDiagnostic();
     return good({
       count,
       paths,

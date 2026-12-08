@@ -249,7 +249,7 @@ const gcCommand = command(
       includeUnrecorded: {
         type: Boolean,
         description:
-          "also collect workspaces with no agx record when they have no diff",
+          "accepted for compatibility; no effect (a workspace without a run record is judged like any other)",
       },
       graceMinutes: {
         type: Number,

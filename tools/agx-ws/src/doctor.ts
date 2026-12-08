@@ -228,15 +228,9 @@ export function doctorFindings(rows: DoctorWorkspaceRow[]): string[] {
     if (c.verdict === "abandoned") {
       emit("abandoned", `agx ws gc --apply --abandoned --repo ${row.repo}`);
     } else if (c.verdict === "empty") {
-      emit(
-        "empty",
-        `agx ws gc --apply --include-unrecorded --repo ${row.repo}`,
-      );
+      emit("empty", `agx ws gc --apply --repo ${row.repo}`);
     } else if (c.verdict === "landed") {
-      emit(
-        "collectable",
-        `agx ws gc --apply --include-unrecorded --repo ${row.repo}`,
-      );
+      emit("collectable", `agx ws gc --apply --repo ${row.repo}`);
     }
     if (
       c.verdict === "unlanded" &&

@@ -525,6 +525,29 @@ function addJjCounter(f: Fixture) {
   return trace;
 }
 
+const CallRow = z.object({ args: z.array(z.string()) });
+function callArgs(text: string): string[][] {
+  return text
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const row = jsonOf(CallRow).safeParse(line);
+      expect(row.success, line).toBe(true);
+      return row.success ? row.data.args : [];
+    });
+}
+function isTreeRead(args: string[]): boolean {
+  return args.includes("file") && args.includes("list") && args.includes("-r");
+}
+function repositoryCalls(text: string): string[][] {
+  return callArgs(text).filter((args) => !isTreeRead(args));
+}
+function treeReadCalls(text: string): string[] {
+  return callArgs(text)
+    .filter((args) => isTreeRead(args))
+    .map((args) => args[args.indexOf("-r") + 1] ?? "");
+}
+
 function parseOutput(output: string) {
   const parsed = jsonOf(RunOutput).safeParse(output);
   expect(parsed.success, parsed.success ? "" : parsed.error.message).toBe(true);
@@ -749,10 +772,7 @@ describe("gc call count fixture", () => {
     const first = await gc(five, [], trace);
     expect(first.code, `${first.err}\n${first.out}`).toBe(0);
     expect(parseOutput(first.out)?.complete).toBe(true);
-    firstCount = (await Bun.file(trace).text())
-      .trim()
-      .split("\n")
-      .filter(Boolean).length;
+    firstCount = repositoryCalls(await Bun.file(trace).text()).length;
     rmSync(trace, { force: true });
   });
   function stageWorkspaces(from: number) {
@@ -761,16 +781,21 @@ describe("gc call count fixture", () => {
     });
   }
   for (let from = 6; from <= 50; from += 9) stageWorkspaces(from);
-  test("gc contract: dry-run jj call count is constant from 5 to 50 workspaces", async () => {
+  // Repository-wide jj calls stay constant; a workspace that reaches the content comparison or the
+  // inventory reads its own tree once (`jj file list`), within the inventory budget.
+  test("gc contract: dry-run repository jj calls are constant from 5 to 50 workspaces; one tree read per workspace at most", async () => {
     const second = await gc(five, [], trace);
     expect(second.code, `${second.err}\n${second.out}`).toBe(0);
     expect(parseOutput(second.out)?.complete).toBe(true);
-    const secondCount = (await Bun.file(trace).text())
-      .trim()
-      .split("\n")
-      .filter(Boolean).length;
-    console.log(`gc contract: jj calls 5=${firstCount} 50=${secondCount}`);
+    const text = await Bun.file(trace).text();
+    const secondCount = repositoryCalls(text).length;
+    const treeReads = treeReadCalls(text);
+    console.log(
+      `gc contract: repository jj calls 5=${firstCount} 50=${secondCount}; tree reads 50=${treeReads.length}`,
+    );
     expect(firstCount).toBe(secondCount);
+    expect(treeReads.length).toBeLessThanOrEqual(51);
+    expect(new Set(treeReads).size).toBe(treeReads.length);
   });
 });
 
@@ -1014,10 +1039,6 @@ await import(${JSON.stringify(wsCli)});
 
 test("ws contract: gc --json counts give every kept reason in the fixture its own key", () => {
   const reasons = [
-    [
-      "unrecorded",
-      "unrecorded workspace; pass --include-unrecorded to collect",
-    ],
     [
       "unsnapshotted",
       "unsnapshotted working-copy changes: yes: bytes differ at README.md",

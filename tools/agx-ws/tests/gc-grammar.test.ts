@@ -286,7 +286,6 @@ test("gc modes preserve effects and JSON envelope", async () => {
         inventory_budget_exhausted: (row) =>
           row[5]?.includes("inventory budget exhausted") === true,
         removable: (row) => row[2] === "removable",
-        unrecorded: (row) => row[5]?.includes("unrecorded workspace;") === true,
         unsnapshotted: (row) =>
           row[5]?.includes("unsnapshotted working-copy changes:") === true,
         abandoned: (row) =>

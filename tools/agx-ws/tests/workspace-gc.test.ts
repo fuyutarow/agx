@@ -54,8 +54,9 @@ describe("agx ws gc", () => {
       .split("\n")
       .map((line) => line.split("\t"));
     expect(plainRows.filter((row) => row[2] === "broken")).toHaveLength(1);
+    // A clean workspace with no run record is judged by its contents: removable, not kept.
     expect(
-      plainRows.some((row) => row[0] === healthy && row[2] === "keep"),
+      plainRows.some((row) => row[0] === healthy && row[2] === "removable"),
     ).toBe(true);
     expect(dry.code, dry.err).toBe(1);
     const dryResult = gcRows.safeParse(dry.out);
@@ -69,7 +70,7 @@ describe("agx ws gc", () => {
     expect(dryResult.data.complete).toBe(false);
     expect(
       dryResult.data.rows.some(
-        (row) => row[0] === healthy && row[2] === "keep",
+        (row) => row[0] === healthy && row[2] === "removable",
       ),
     ).toBe(true);
 
@@ -348,20 +349,16 @@ describe("agx ws gc", () => {
     expect(existsSync(dir)).toBe(false);
   });
 
-  test("unrecorded workspaces are reported, collected only with --include-unrecorded and no diff", async () => {
+  test("a workspace with no run record is collected by plain --apply when clean, and kept with a diff", async () => {
     const path = await repo('trunk = "main"\n');
     await ws(["add", "clean"], path);
     await ws(["add", "diff"], path);
     writeFileSync(join(wsDir(path, "diff"), "w.txt"), "w\n");
     setRecords([]);
     const dry = await ws(["gc", "--dry-run"], path);
-    expect(dry.out).toContain("unrecorded");
-    expect(dry.out).not.toContain("would-collect");
+    expect(dry.out).not.toContain("unrecorded");
     const plain = await ws(["gc", "--apply"], path);
     expect(plain.code).toBe(0);
-    expect(existsSync(wsDir(path, "clean"))).toBe(true);
-    const wide = await ws(["gc", "--apply", "--include-unrecorded"], path);
-    expect(wide.code).toBe(0);
     expect(existsSync(wsDir(path, "clean"))).toBe(false);
     expect(existsSync(wsDir(path, "diff"))).toBe(true);
   });
@@ -559,10 +556,6 @@ describe("WS-GC-JJ-LIST", () => {
     expect((await jj(["workspace", "update-stale"], dirs.stale)).code).toBe(0);
     for (const dir of Object.values(dirs))
       expect(await Bun.file(join(dir, "a.txt")).exists()).toBe(true);
-    const plain = await ws(["gc", "--apply"], path);
-    expect(plain.code, plain.err).toBe(0);
-    expect(await Bun.file(join(dirs.empty, "a.txt")).exists()).toBe(true);
-
     // A real executable shim refuses burial unless jj has already forgotten that path.
     const tracedBin = join(scratch, "traced-bin");
     await mkdir(tracedBin);
