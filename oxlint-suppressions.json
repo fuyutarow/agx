@@ -18,9 +18,6 @@
     "bun/no-literal-temp-dir": {
       "count": 2
     },
-    "typescript/no-unnecessary-condition": {
-      "count": 1
-    },
     "unicorn/no-process-exit": {
       "count": 1
     }
@@ -65,7 +62,7 @@
   },
   "tools/agx-worker/src/dispatch.ts": {
     "typescript/no-unnecessary-condition": {
-      "count": 7
+      "count": 5
     },
     "unicorn/no-process-exit": {
       "count": 1
@@ -106,7 +103,7 @@
   },
   "tools/agx-worker/src/next/probe.ts": {
     "typescript/no-unnecessary-condition": {
-      "count": 5
+      "count": 4
     }
   },
   "tools/agx-worker/src/next/reclaim-runs.ts": {
@@ -124,15 +121,10 @@
       "count": 2
     },
     "typescript/no-unnecessary-condition": {
-      "count": 13
+      "count": 12
     },
     "unicorn/no-process-exit": {
       "count": 2
-    }
-  },
-  "tools/agx-worker/src/next/sandbox-needs.ts": {
-    "typescript/no-unnecessary-condition": {
-      "count": 1
     }
   },
   "tools/agx-worker/src/next/stop.ts": {
@@ -146,11 +138,6 @@
     },
     "typescript/no-unnecessary-condition": {
       "count": 2
-    }
-  },
-  "tools/agx-worker/src/next/ticket-home.ts": {
-    "typescript/no-unnecessary-condition": {
-      "count": 1
     }
   },
   "tools/agx-worker/src/report.ts": {
@@ -345,9 +332,6 @@
   },
   "tools/agx-worker/tests/next/judge-lock.test.ts": {
     "bun:test/no-conditional-expect": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -667,7 +651,7 @@
   },
   "tools/agx/src/doctor.ts": {
     "typescript/no-unnecessary-condition": {
-      "count": 2
+      "count": 1
     },
     "unicorn/no-process-exit": {
       "count": 1
@@ -681,11 +665,6 @@
   "tools/agx/tests/suite-entry.test.ts": {
     "bun:test/no-conditional-expect": {
       "count": 4
-    }
-  },
-  "tools/agx/tests/upgrade-install.test.ts": {
-    "typescript/no-unnecessary-condition": {
-      "count": 1
     }
   },
   "tools/changeset/apply.ts": {
@@ -705,11 +684,6 @@
   },
   "tools/code-size.ts": {
     "unicorn/no-process-exit": {
-      "count": 1
-    }
-  },
-  "tools/jex/src/classify.ts": {
-    "typescript/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -784,7 +758,7 @@
       "count": 4
     },
     "typescript/no-unnecessary-condition": {
-      "count": 5
+      "count": 2
     }
   },
   "tools/shared/src/agx-config.ts": {
@@ -805,11 +779,6 @@
       "count": 1
     },
     "unicorn/no-process-exit": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/jsonl.ts": {
-    "typescript/no-unnecessary-condition": {
       "count": 1
     }
   },
