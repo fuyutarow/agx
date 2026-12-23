@@ -216,7 +216,7 @@ test(
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain(join(f.config, "a.toml"));
     expect(result.stderr).toContain(join(f.config, "b.toml"));
-    expect(() => readFileSync(f.wsArgs)).toThrow();
+    expect(() => readFileSync(f.wsArgs)).toThrow("ENOENT");
   },
   TIMEOUT_MS,
 );

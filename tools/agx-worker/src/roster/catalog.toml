@@ -384,191 +384,191 @@ price_in = 10.00
 price_cached_in = 1.00
 price_out = 50.00
 
+# haiku, sonnet and opus rows, all read on 2026-12-23 so that they compare with each other:
+# - aa_index and aa_time_per_task_s are of Intelligence Index v5.1; older versions of the index are on another scale.
+#   https://artificialanalysis.ai/models/comparisons/claude-opus-5-6-vs-claude-sonnet-5-6
+#   https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-vs-claude-sonnet-5-6
+# - tb4 is Terminal-Bench 4.1: https://artificialanalysis.ai/api/evaluations/terminalbench-4-1/models
+# - prices: https://platform.claude.com/docs/en/about-claude/pricing
 [[choice]]
 id = "haiku-low"
 route = "claude-session"
 model = "claude-haiku-5-5"
 effort = "low"
-score_as_of = "2026-10-08"
-aa_index = 29 # AA (2026-10-08): https://artificialanalysis.ai/models/claude-haiku-5-5-low
-tb4 = 12.6 # AA (2026-10-08): https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro
-tb4_source = "https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro"
-price_in = 0.10 # Anthropic (2026-10-08): https://platform.claude.com/docs/en/about-claude/pricing (prompts up to 100k)
+score_as_of = "2026-12-23"
+aa_index = 17
+tb4 = 12.6
+price_in = 0.10 #(prompts up to 100k)
 price_out = 0.50
-aa_time_per_task_s = 102.62 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-low-vs-claude-haiku-5-5-xhigh
+aa_time_per_task_s = 174.96
 
 [[choice]]
 id = "haiku-medium"
 route = "claude-session"
 model = "claude-haiku-5-5"
 effort = "medium"
-score_as_of = "2026-10-08"
-aa_index = 34 # AA (2026-10-08): https://artificialanalysis.ai/models/claude-haiku-5-5-medium
-tb4 = 15.2 # AA (2026-10-08): https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro
-tb4_source = "https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro"
-scicode = 49.0 # AA (2026-10-08): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-medium-vs-claude-haiku-5-5-xhigh
-scicode_source = "https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-medium-vs-claude-haiku-5-5-xhigh"
-price_in = 0.10 # Anthropic (2026-10-08): https://platform.claude.com/docs/en/about-claude/pricing (prompts up to 100k)
+score_as_of = "2026-12-23"
+aa_index = 22
+tb4 = 15.2
+price_in = 0.10 #(prompts up to 100k)
 price_out = 0.50
-aa_time_per_task_s = 192.63 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-medium-vs-claude-sonnet-5-5-medium
+aa_time_per_task_s = 306.55
 
 [[choice]]
 id = "haiku-high"
 route = "claude-session"
 model = "claude-haiku-5-5"
 effort = "high"
-score_as_of = "2026-10-08"
-aa_index = 38 # AA (2026-10-08): https://artificialanalysis.ai/models/claude-haiku-5-5-high
-tb4 = 21.7 # AA (2026-10-08): https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro
-tb4_source = "https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro"
-scicode = 49.0 # AA (2026-10-08): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-high-vs-claude-haiku-5-5-medium
-scicode_source = "https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-high-vs-claude-haiku-5-5-medium"
-price_in = 0.10 # Anthropic (2026-10-08): https://platform.claude.com/docs/en/about-claude/pricing (prompts up to 100k)
+score_as_of = "2026-12-23"
+aa_index = 26
+tb4 = 22.7
+price_in = 0.10 #(prompts up to 100k)
 price_out = 0.50
-aa_time_per_task_s = 298.12 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-high-vs-claude-sonnet-5-5-medium
+aa_time_per_task_s = 480.7
 
 [[choice]]
 id = "haiku-xhigh"
 route = "claude-session"
 model = "claude-haiku-5-5"
 effort = "xhigh"
-score_as_of = "2026-10-08"
-aa_index = 41 # AA (2026-10-08): https://artificialanalysis.ai/models/claude-haiku-5-5-xhigh
-tb4 = 29.3 # AA (2026-10-08): https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro
-tb4_source = "https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro"
-scicode = 52.0 # AA (2026-10-08): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-vs-claude-haiku-5-5-xhigh
-scicode_source = "https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-vs-claude-haiku-5-5-xhigh"
-price_in = 0.10 # Anthropic (2026-10-08): https://platform.claude.com/docs/en/about-claude/pricing (prompts up to 100k)
+score_as_of = "2026-12-23"
+aa_index = 31
+tb4 = 28.8
+price_in = 0.10 #(prompts up to 100k)
 price_out = 0.50
-aa_time_per_task_s = 433.75 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-low-vs-claude-haiku-5-5-xhigh
+aa_time_per_task_s = 681.68
 
 [[choice]]
 id = "haiku-max"
 route = "claude-session"
 model = "claude-haiku-5-5"
 effort = "max"
-score_as_of = "2026-10-08"
-aa_index = 43 # AA (2026-10-08): https://artificialanalysis.ai/models/claude-haiku-5-5
-tb4 = 32.8 # AA (2026-10-08): https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro
-tb4_source = "https://artificialanalysis.ai/models/releases/comparisons/claude-haiku-5-5-vs-deepseek-v4-pro"
-scicode = 55.0 # AA (2026-10-08): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-vs-claude-haiku-5-5-xhigh
-scicode_source = "https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-vs-claude-haiku-5-5-xhigh"
-price_in = 0.10 # Anthropic (2026-10-08): https://platform.claude.com/docs/en/about-claude/pricing (prompts up to 100k)
+score_as_of = "2026-12-23"
+aa_index = 34
+tb4 = 33.3
+price_in = 0.10 #(prompts up to 100k)
 price_out = 0.50
-aa_time_per_task_s = 595.42 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-vs-claude-sonnet-5-5
+aa_time_per_task_s = 1093.36
 
 [[choice]]
 id = "sonnet-low"
 route = "claude-session"
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "low"
-score_as_of = "2026-10-08"
-aa_index = 36
+score_as_of = "2026-12-23"
+aa_index = 46
+tb4 = 46.0
 price_in = 2.00
 price_out = 10.00
-aa_time_per_task_s = 131.17 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-sonnet-5-5-low-vs-claude-sonnet-5-5-xhigh
+aa_time_per_task_s = 158.03
 
 [[choice]]
 id = "sonnet-medium"
 route = "claude-session"
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "medium"
-score_as_of = "2026-10-08"
-aa_index = 41
-tb4 = 29.8
-scicode = 52.9
-coding_agent = 45.9
+score_as_of = "2026-12-23"
+aa_index = 49
+tb4 = 52.0
 price_in = 2.00
 price_out = 10.00
-aa_time_per_task_s = 190.36 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-medium-vs-claude-sonnet-5-5-medium
+aa_time_per_task_s = 205.35
 
 [[choice]]
 id = "sonnet-high"
 route = "claude-session"
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "high"
-score_as_of = "2026-10-08"
-aa_index = 47
-tb4 = 43.9
-scicode = 53.7
-coding_agent = 55.0
+score_as_of = "2026-12-23"
+aa_index = 54
+tb4 = 57.1
 price_in = 2.00
 price_out = 10.00
-aa_time_per_task_s = 346.14 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-medium-vs-claude-sonnet-5-5-high
+aa_time_per_task_s = 350.57
 
 [[choice]]
 id = "sonnet-xhigh"
 route = "claude-session"
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "xhigh"
-score_as_of = "2026-10-08"
-aa_index = 52
+score_as_of = "2026-12-23"
+aa_index = 57
+tb4 = 61.6
 price_in = 2.00
 price_out = 10.00
-aa_time_per_task_s = 725.6 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-sonnet-5-5-low-vs-claude-sonnet-5-5-xhigh
+aa_time_per_task_s = 611.29
 
 [[choice]]
 id = "sonnet-max"
 route = "claude-session"
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "max"
-score_as_of = "2026-10-08"
-aa_index = 56
+score_as_of = "2026-12-23"
+aa_index = 59
+tb4 = 62.6
 price_in = 2.00
 price_out = 10.00
-aa_time_per_task_s = 1262.87 # AA (2026-11-03): https://artificialanalysis.ai/models/comparisons/claude-haiku-5-5-vs-claude-sonnet-5-5
+aa_time_per_task_s = 1306.93
 
 [[choice]]
 id = "opus-low"
 route = "claude-session"
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 effort = "low"
-score_as_of = "2026-10-08"
-aa_index = 42
+score_as_of = "2026-12-23"
+aa_index = 59
+tb4 = 64.6
 price_in = 4.00
 price_out = 20.00
+aa_time_per_task_s = 252.86
 
 [[choice]]
 id = "opus-medium"
 route = "claude-session"
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 effort = "medium"
-score_as_of = "2026-10-08"
-aa_index = 51
-tb4 = 52.5
-scicode = 59.3
+score_as_of = "2026-12-23"
+aa_index = 59
+tb4 = 66.2
 price_in = 4.00
 price_out = 20.00
+aa_time_per_task_s = 272.62
 
 [[choice]]
 id = "opus-high"
 route = "claude-session"
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 effort = "high"
-score_as_of = "2026-10-08"
-aa_index = 54
+score_as_of = "2026-12-23"
+aa_index = 61
+tb4 = 67.7
 price_in = 4.00
 price_out = 20.00
+aa_time_per_task_s = 345.46
 
 [[choice]]
 id = "opus-xhigh"
 route = "claude-session"
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 effort = "xhigh"
-score_as_of = "2026-10-08"
-aa_index = 56
+score_as_of = "2026-12-23"
+aa_index = 62
+tb4 = 68.7
 price_in = 4.00
 price_out = 20.00
+aa_time_per_task_s = 525.31
 
 [[choice]]
 id = "opus-max"
 route = "claude-session"
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 effort = "max"
-score_as_of = "2026-10-08"
-aa_index = 58
+score_as_of = "2026-12-23"
+aa_index = 65
+tb4 = 73.2
 price_in = 4.00
 price_out = 20.00
+aa_time_per_task_s = 1542.08
 
 [[choice]]
 id = "fable-low"

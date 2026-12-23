@@ -72,8 +72,7 @@ test("public ls hides malformed imports, counts them and normalizes moved report
       // CPU time, not wall time: the listing's own work is what the contract bounds, and wall
       // time also counts waiting for a core while other test files run (measured 2026-11-20:
       // 240-530 ms wall alone, 1070 ms in the parallel suite; 370-560 ms CPU either way).
-      // Bun 1.4.3 returns microseconds as a bigint where its types say number; accept both.
-      timings.push(Number(BigInt(result.resourceUsage.cpuTime.total)) / 1000);
+      timings.push(Number(result.resourceUsage.cpuTime.total) / 1000);
       return result;
     };
     const plain = invoke();

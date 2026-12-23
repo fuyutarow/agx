@@ -986,8 +986,8 @@ export async function machineSwap(
     suiteArchiveName(version, target)._unsafeUnwrap(),
   );
   const deadline = performance.now() + waitSeconds * 1000;
-  let detail = "release unavailable";
   while (true) {
+    let detail: string;
     const view = await execute(
       [
         "gh",

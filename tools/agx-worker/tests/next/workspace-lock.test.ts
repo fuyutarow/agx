@@ -410,7 +410,7 @@ test("workspace ownership lasts through verification after the worker exits", as
     },
   );
   // The vendor has exited: verify is gated, but the agx lease must remain live.
-  expect(() => process.kill(f.workers()[0] ?? 0, 0)).toThrow();
+  expect(() => process.kill(f.workers()[0] ?? 0, 0)).toThrow("ESRCH");
   expect(process.kill(first.child.pid, 0)).toBe(true);
   const wait = Bun.spawn(
     [

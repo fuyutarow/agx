@@ -190,8 +190,7 @@ export function gpuStateFailure(
   return state.why;
 }
 export type GpuRead =
-  | { ok: true; value: GpuReading }
-  | { ok: false; why: string };
+  { ok: true; value: GpuReading } | { ok: false; why: string };
 export function gpuReadFromState(
   state: GpuState | undefined,
   now = Temporal.Now.instant().epochMilliseconds,

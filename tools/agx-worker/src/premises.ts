@@ -369,8 +369,7 @@ export function checkPremises(
     const kind = premise.slice(0, colon);
     const value = premise.slice(colon + 1);
     let result:
-      | { status: "ok"; exists: boolean; detail: string }
-      | { status: "timeout" };
+      { status: "ok"; exists: boolean; detail: string } | { status: "timeout" };
     if (kind === "bookmark")
       result = bookmarkExists(premise, cwd, runner, startedAt, budgetMs);
     else if (kind === "task" || kind === "rev")

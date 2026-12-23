@@ -946,34 +946,37 @@ test("gc contract: lock is available while a large tombstone is still being dele
   expect(out).toContain("removable");
 });
 
-test.concurrent("gc contract: declared regenerable path prunes a large node_modules subtree", async () => {
-  const f = await fixture(
-    1,
-    'trunk = "main"\nregenerable = ["build/generated"]\n',
-  );
-  const workspace = f.workspaces[0];
-  expect(workspace).toBeDefined();
-  if (workspace === undefined) return;
-  const generated = join(workspace, "build", "generated");
-  const modules = join(generated, "node_modules");
-  mkdirSync(modules, { recursive: true });
-  for (let index = 0; index < 2_000; index++)
-    writeFileSync(join(modules, `file-${index}.js`), "export {}\n");
+test.concurrent(
+  "gc contract: declared regenerable path prunes a large node_modules subtree",
+  async () => {
+    const f = await fixture(
+      1,
+      'trunk = "main"\nregenerable = ["build/generated"]\n',
+    );
+    const workspace = f.workspaces[0];
+    expect(workspace).toBeDefined();
+    if (workspace === undefined) return;
+    const generated = join(workspace, "build", "generated");
+    const modules = join(generated, "node_modules");
+    mkdirSync(modules, { recursive: true });
+    for (let index = 0; index < 2_000; index++)
+      writeFileSync(join(modules, `file-${index}.js`), "export {}\n");
 
-  const rootEntries = readdirSync(workspace).length;
-  const generatedParentEntries = readdirSync(join(workspace, "build")).length;
-  const inventory = await untrackedContent(
-    workspace,
-    ["build/generated"],
-    1_000,
-    [],
-    new Set(["tracked.txt", "agx.toml"]),
-  );
-  expect(inventory.ok).toBe(true);
-  if (!inventory.ok) return;
-  expect(inventory.value.count).toBe(0);
-  expect(inventory.value.entries).toBe(rootEntries + generatedParentEntries);
-});
+    const rootEntries = readdirSync(workspace).length;
+    const generatedParentEntries = readdirSync(join(workspace, "build")).length;
+    const inventory = await untrackedContent(
+      workspace,
+      ["build/generated"],
+      1_000,
+      [],
+      new Set(["tracked.txt", "agx.toml"]),
+    );
+    expect(inventory.ok).toBe(true);
+    if (!inventory.ok) return;
+    expect(inventory.value.count).toBe(0);
+    expect(inventory.value.entries).toBe(rootEntries + generatedParentEntries);
+  },
+);
 
 afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });

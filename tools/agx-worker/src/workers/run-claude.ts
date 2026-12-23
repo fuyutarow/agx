@@ -299,8 +299,8 @@ async function runClaudeAttempt(
   const recordInterim = interimReturnWriter(
     process.env.AGX_INTERIM_REPORTS_FILE,
   );
-  const feed = async (line: string): Promise<void> => {
-    line = redact(line);
+  const feed = async (received: string): Promise<void> => {
+    const line = redact(received);
     observeCapacity(line);
     if (modelAnswered(line, "claude")) clearTimeout(modelWaitTimer);
     progress?.feed(line);

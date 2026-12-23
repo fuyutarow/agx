@@ -82,7 +82,7 @@ function surface(options: Options, argv: string[], version: string): Options {
       // Cleye already preserves long names and owns their suggestions/value formatting.
       if (typed === undefined || typed.startsWith("--")) return ignored;
       process.stderr.write(`Error: Unknown flag: ${typed}.\n`);
-      process.exit(1);
+      return process.exit(1);
     },
     ...(options.commands === undefined
       ? {}

@@ -1,13 +1,23 @@
-min_version = "2026.10.0"
+# Pinned tools and settings. Each task is in mise/tasks/<domain>.toml; tools/mise-contract.ts checks their contract.
+# `mise tasks` lists what a person types; a task that only another task calls carries hide = true.
+min_version = "2026.10.7"
+
+[settings]
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
 
 [tool_alias]
 tokei = "cargo:tokei"
 
 [tools]
-bun = "1.4.3"
-rumdl = "0.2.78"
+# Tool requests; mise.lock records the resolved release, URL and checksum per platform.
+bun = "1.5.0" # It also lints, formats and type-checks (bunfig.toml).
 jj = "0.46.0"
-tokei = "15.0" # Line counts for the code size report.
+rumdl = "0.2.78"
+tokei = "15.0.0" # Line counts for the code size report.
+tombi = "1.12.0"
+
+[task_config]
+includes = ["mise/tasks"]
 
 # Host integrations are command authority, not versions provisioned by mise.
 [vars]
@@ -27,103 +37,3 @@ tokei = "15.0" # Line counts for the code size report.
 "host_command:reason-network" = "Dispatcher lookup and completion notice messaging transport"
 "host_command:/usr/sbin/sysctl" = "macOS kernel boot-time metadata for host refresh scheduling"
 "host_command:diff" = "Ticket change summaries in continuation briefs"
-
-[tasks.setup]
-alias = "i"
-run = "bun install --frozen-lockfile"
-
-[tasks.loc]
-description = "Show grouped code-line composition and language totals"
-run = "bun --no-env-file tools/code-size.ts"
-
-[tasks.up]
-alias = "u"
-run = "bun update"
-
-[tasks.fmt]
-alias = "f"
-depends = ["fmt:ts", "fmt:md"]
-
-[tasks."fmt:ts"]
-run = "bun x --bun --no-install oxfmt ."
-
-[tasks."fmt:md"]
-run = "rumdl fmt"
-
-[tasks."fmt:check"]
-run = "bun x --bun --no-install oxfmt --check ."
-
-[tasks."fmt:staged"]
-run = "bun tools/fmt-staged.ts --tool 'ts,js,json=bun x --bun --no-install oxfmt' --tool 'md=rumdl fmt'"
-
-[tasks.lint]
-alias = "l"
-depends = ["lint:ts", "lint:all", "lint:md", "lint:changesets", "mise:contract"]
-
-[tasks."lint:ts"]
-run = "bun tools/lint-ts-candidate.ts"
-
-[tasks."lint:all"]
-run = "bun lint-oxlint.ts --type-aware"
-
-[tasks."lint:knip"]
-description = "Fail on unused exports, files, dependencies, and binaries"
-run = "bun lint-knip.ts"
-
-[tasks."lint:md"]
-run = "rumdl check"
-
-[tasks."mise:contract"]
-run = "bun tools/mise-contract.ts --tools --require-pinned --require-npm-lock"
-
-[tasks.test]
-alias = "t"
-# One process per test file, half the cores at a time, costliest file first. It fails only on a
-# failing file and keeps that file's output under .agent-state/test-run/failed/. The 30 s test
-# timeout only detects a hang; the gate does not check speed (docs/test-gate.md).
-run = "bun tools/test-run.ts"
-# Under `check`, start after the linters finish: type-aware lint takes every core for its ~20 s.
-wait_for = ["fmt:check", "lint", "lint:knip"]
-
-[tasks.check]
-alias = "c"
-depends = ["fmt:check", "lint", "lint:knip", "test"]
-
-[tasks."gate:land"]
-depends = ["check"]
-
-[tasks."hook:pre-commit"]
-depends = ["fmt:staged", "lint:ts"]
-
-[tasks.commit]
-run = "bun tools/jj-commit.ts"
-
-[tasks.push]
-run = "bun tools/jj-push.ts"
-
-[tasks.pull]
-run = "jj git fetch --remote origin && jj rebase -b @ -d 'trunk()'"
-
-[tasks."release:build"]
-description = "Build the suite distribution or a development member archive"
-run = "bun tools/release/build.ts"
-
-[tasks.changeset]
-description = "Record one suite change without changing its version"
-run = "bun tools/changeset/changeset.ts"
-
-[tasks."release:version"]
-description = "Apply all pending changesets and advance the suite once"
-run = "bun tools/changeset/apply.ts"
-
-[tasks."lint:changesets"]
-description = "Validate pending changesets and their package owners"
-run = "bun tools/changeset/lint.ts"
-
-[tasks."release:publish"]
-description = "Preview release; --yes publishes, triggers tap formula update and verifies mise consumers"
-run = "bun tools/release/publish.ts"
-
-[tasks."release:machine"]
-description = "Wait for suite assets, trigger tap formula update and verify mise consumers"
-run = "bun tools/release/machine.ts"

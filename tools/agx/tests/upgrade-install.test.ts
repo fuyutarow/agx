@@ -65,7 +65,7 @@ async function readWorkerOutput(reader: {
   }
 }
 
-async function runInstallCase(prune: boolean) {
+async function expectInstallCase(prune: boolean) {
   const newBin = join(root, "installs/agx/new/bin");
   await mkdir(newBin, { recursive: true });
   await writeFile(join(newBin, "agx-worker"), "new install must not run\n");
@@ -108,5 +108,5 @@ async function runInstallCase(prune: boolean) {
 }
 
 test("upgrade-install: compiled worker retains its old absolute command across PATH changes; pruning breaks re-entry", async () => {
-  for (const prune of [false, true]) await runInstallCase(prune);
+  for (const prune of [false, true]) await expectInstallCase(prune);
 });

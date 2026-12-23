@@ -37,7 +37,7 @@ async function scratch(prefix: string): Promise<string> {
 function runCli(
   script: string,
   args: string[],
-): { exitCode: number; stderr: string; stdout: string } {
+): { exitCode: number | null; stderr: string; stdout: string } {
   const result = Bun.spawnSync([process.execPath, script, ...args], {
     stdout: "pipe",
     stderr: "pipe",

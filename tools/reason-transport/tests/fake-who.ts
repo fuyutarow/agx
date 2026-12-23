@@ -5,7 +5,7 @@ const session = process.env.REASON_NETWORK_SESSION ?? "";
 if (process.env.WHO_MARKER !== undefined)
   appendFileSync(process.env.WHO_MARKER, "started\n");
 if (process.argv.slice(2).join(" ") !== "who --json") process.exit(2);
-if (session === "hang") await new Promise(() => {});
+if (session === "hang") await Bun.sleep(600_000);
 if (session === "nonzero") process.exit(1);
 if (session === "broken") {
   process.stdout.write("{");

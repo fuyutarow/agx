@@ -1,7 +1,6 @@
 // forgetting unjudged workspaces and discovering repositories. Split from workspace.test.ts so that the gate runs the parts side by side.
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
-import {} from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "../../shared/src/zod.ts";
 import {

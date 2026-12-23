@@ -46,7 +46,7 @@ type ProbeReport = {
   result_ms: number | null;
   timeout_ms: number | null;
   exit_code: number | null;
-  signal: string | null;
+  signal: string | number | null;
   schema: number;
   vendor: string;
   captured_at: string;

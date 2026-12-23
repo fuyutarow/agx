@@ -75,8 +75,7 @@ export type ActiveMarkerReader = z.output<typeof ActiveMarkerReaderSchema>;
 
 /** Serialize only markers that satisfy the strict agx writer contract. */
 export type ActiveMarkerSerialization =
-  | { success: true; text: string }
-  | { success: false; error: string };
+  { success: true; text: string } | { success: false; error: string };
 
 export function serializeActiveMarker(
   value: unknown,

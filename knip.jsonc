@@ -6,7 +6,7 @@
     ".": {
       "entry": [
         "**/*.{test,spec}.{ts,tsx,js,jsx}",
-        // Each package CLI, mise task CLI, and preset task script is an executable root.
+        // Each package CLI and mise task CLI is an executable root.
         "scripts/*.ts",
         "tools/agx/src/agx.ts",
         "tools/agx-worker/src/next/cli.ts",
@@ -15,7 +15,8 @@
         "tools/agx-status/src/status.ts",
         "tools/jex/src/jex.ts",
         "tools/fmt-staged.ts",
-        "tools/lint-ts-candidate.ts",
+        "tools/lint-staged.ts",
+        "tools/test-run.ts",
         "tools/mise-contract.ts",
         "tools/jj-commit.ts",
         "tools/jj-precommit.ts",
@@ -28,11 +29,7 @@
         "tools/changeset/changeset.ts",
         "tools/changeset/apply.ts",
         "tools/changeset/lint.ts",
-        "require-bun.ts",
         "lint-knip.ts",
-        "lint-oxlint.ts",
-        "house-plugin.js",
-        "presets/typescript/layout-plugin.js",
         // These files are spawned by tests rather than imported by their test modules.
         "tools/release/fake-mise.ts",
         "tools/release/fake-gh.ts",
@@ -56,10 +53,6 @@
       // These pinned tools are invoked by mise tasks and hooks, not package scripts.
       "ignoreDependencies": [
         "knip", // this wrapper invokes Knip directly, outside package scripts.
-        "oxlint", // lint tasks invoke its local CLI.
-        "oxlint-plugin-eslint", // oxlint loads the JavaScript rules plugin.
-        "oxlint-tsgolint", // oxlint's type-aware lint task invokes this backend.
-        "oxfmt", // format tasks invoke its local CLI.
       ],
       // mise and jj are pinned host tools invoked by mise tasks and repository scripts.
       "ignoreBinaries": [

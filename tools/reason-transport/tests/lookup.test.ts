@@ -63,8 +63,8 @@ test("usage errors do not start a process", async () => {
     { ...input, vendor: "" },
     { ...input, vendor: "other" },
     { ...input, session: "" },
-    ...[undefined, 0, -1, Infinity, NaN, 2_147_483_648].map((deadlineMs) =>
-      Object.assign({}, input, { deadlineMs }),
+    ...[undefined, 0, -1, Infinity, Number.NaN, 2_147_483_648].map(
+      (deadlineMs) => Object.assign({}, input, { deadlineMs }),
     ),
   ]) {
     expect((await lookupAddress(options)).kind).toBe("usage");

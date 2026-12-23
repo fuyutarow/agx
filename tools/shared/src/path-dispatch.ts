@@ -60,5 +60,8 @@ export async function forwardPath(
     process.off("SIGINT", onInt);
   });
   const signal = child.signalCode;
-  return signal === null ? code : 128 + osConstants.signals[signal];
+  if (signal === null) return code;
+  return (
+    128 + (typeof signal === "number" ? signal : osConstants.signals[signal])
+  );
 }

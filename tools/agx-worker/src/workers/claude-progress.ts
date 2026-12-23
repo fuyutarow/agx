@@ -121,16 +121,10 @@ export function foldClaudeEvent(t: Tally, line: string): Tally {
         ? {}
         : { totalCostUsd }),
     };
-  if (parsed.data.type === "assistant" && usage !== undefined) {
-    t = {
-      ...t,
-      usage: addUsage(t.usage, usage),
-    };
-  }
   if (parsed.data.type !== "assistant") return t;
   return (parsed.data.message?.content ?? []).reduce(
     (acc, b) => foldBlock(acc, b),
-    t,
+    usage === undefined ? t : { ...t, usage: addUsage(t.usage, usage) },
   );
 }
 

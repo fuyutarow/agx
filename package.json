@@ -6,12 +6,8 @@
     "type-flag": "4.5.0"
   },
   "devDependencies": {
-    "@types/bun": "1.4.2",
+    "@types/bun": "1.5.0",
     "knip": "6.42.1",
-    "oxfmt": "0.67.0",
-    "oxlint": "1.82.0",
-    "oxlint-plugin-eslint": "1.82.0",
-    "oxlint-tsgolint": "7.0.2003",
     "typescript": "6.0.3"
   },
   "bin": {
@@ -22,12 +18,11 @@
     "agx-status": "tools/agx-status/src/status.ts",
     "jex": "tools/jex/src/jex.ts"
   },
-  "scripts": {},
   "name": "agx",
   "private": true,
   "type": "module",
   "engines": {
-    "bun": ">=1.4.3"
+    "bun": ">=1.5.0"
   },
   "workspaces": [
     "packages/*"

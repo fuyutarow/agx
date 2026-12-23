@@ -1,0 +1,9 @@
+[setup]
+alias = "i"
+description = "Install the dependencies exactly as bun.lock holds them"
+run = "bun install --frozen-lockfile"
+
+[up]
+alias = "u"
+description = "Update the dependencies and bun.lock"
+run = "bun update"

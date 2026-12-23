@@ -1,6 +1,8 @@
 import {
   appendFileSync,
+  chmodSync,
   closeSync,
+  lstatSync,
   openSync,
   fstatSync,
   readSync,
@@ -8,6 +10,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
@@ -22,7 +25,7 @@ import {
 } from "node:fs/promises";
 import { dlopen, FFIType, read as ffiRead } from "bun:ffi";
 import { basename, dirname, join, resolve } from "node:path";
-import { fromPromise, fromThrowable } from "neverthrow";
+import { err, fromPromise, fromThrowable, type Result } from "neverthrow";
 import { jsonOf, z } from "../../../shared/src/zod.ts";
 import { globsOverlap } from "../ticket.ts";
 import { exitWithError } from "./exit.ts";
@@ -43,35 +46,13 @@ import { runHealth } from "./health.ts";
 import { ticketContext } from "./ticket-home.ts";
 import { Sandbox, SandboxSource } from "./sandbox.ts";
 
-import { recordRoutingPick } from "./routing-events.ts";
+import {
+  PickAuditSchema,
+  recordRoutingPick,
+  type PickAudit,
+} from "./routing-events.ts";
 import { scheduleEndNotice } from "./end-notice.ts";
-import { freeRunTemp, recordedLifetime } from "../temp.ts";
-
-export const PickAuditSchema = z.object({
-  audit: z.record(z.string(), z.unknown()).optional(),
-  source: z.string(),
-  anonymization_map: z.record(z.string(), z.string()).optional(),
-  answer: z.unknown().optional(),
-  probabilities: z.record(z.string(), z.number()).nullable(),
-  usage_snapshot: z.unknown(),
-  usage_id: z.string().optional(),
-  measured_evidence: z
-    .record(
-      z.string(),
-      z.object({
-        judged_runs: z.number(),
-        accepted_runs: z.number(),
-        accepted_percent: z.number().nullable(),
-        ended_runs: z.number(),
-        median_wall_minutes: z.number().nullable(),
-        text: z.string(),
-      }),
-    )
-    .optional(),
-  candidates: z.array(z.string()).optional(),
-  chosen_row: z.string().optional(),
-});
-export type PickAudit = z.output<typeof PickAuditSchema>;
+import { agxTempRoot, runTempDir } from "../temp.ts";
 
 let pendingPickAudit: PickAudit | undefined;
 export function setPendingPickAudit(audit: PickAudit): void {
@@ -403,8 +384,7 @@ type AcquiredWorkspaceLock = Readonly<{
   release: () => Promise<void>;
 }>;
 type WorkspaceLock =
-  | AcquiredWorkspaceLock
-  | Readonly<{ ok: false; error: string }>;
+  AcquiredWorkspaceLock | Readonly<{ ok: false; error: string }>;
 const WORKSPACE_LOCK_BUSY = "workspace lock is busy or unavailable";
 const workspaceLockPath = (workspace: string, root: string) => {
   const key = createHash("sha256").update(resolve(workspace)).digest("hex");
@@ -848,18 +828,16 @@ export async function overlapWarnings(
   }
 }
 
-const SnapshotSchema = z
-  .object({
-    version: z.literal(1),
-    inode: z.number(),
-    device: z.number(),
-    size: z.number().int().nonnegative(),
-    offset: z.number().int().nonnegative(),
-    lineCount: z.number().int().nonnegative(),
-    runs: z.array(RunSchema),
-    malformed: z.array(LegacyRow),
-  })
-  .refine((snapshot) => snapshot.offset <= snapshot.size);
+type Snapshot = {
+  version: 1;
+  inode: number;
+  device: number;
+  size: number;
+  offset: number;
+  lineCount: number;
+  runs: z.output<typeof RunSchema>[];
+  malformed: z.output<typeof LegacyRow>[];
+};
 
 /** Pure event fold, shared by full replay and incremental replay. */
 function foldInto(runs: Map<string, FoldedRun>, input: NextEvent[]): void {
@@ -1155,7 +1133,7 @@ export async function recordedRuns(root = stateDir()) {
   return readFoldedRuns(root, undefined, new Map());
 }
 
-const foldCache = new Map<string, z.output<typeof SnapshotSchema>>();
+const foldCache = new Map<string, Snapshot>();
 
 /**
  * The folded log prefix, published so a reader replays only the bytes appended after it. The
@@ -1210,7 +1188,7 @@ function loadFoldFile(
   fd: number,
   stat: { ino: number; dev: number; size: number },
   path: string,
-): z.output<typeof SnapshotSchema> | undefined {
+): Snapshot | undefined {
   const text = fromThrowable(() => readFileSync(foldFilePath(root), "utf8"))();
   if (text.isErr()) return undefined;
   const file = jsonOf(FoldFileSchema).safeParse(text.value);
@@ -1599,6 +1577,60 @@ export async function endedFacts(runs: ListedRun[], at: number) {
     present.get(run.workspace) === true ? [endedRow(run, endedAt)] : [],
   );
   return { endedRuns, acceptedRuns };
+}
+
+/** The run record is the authority for the lifetime; no process or PID can authorize deletion. */
+const endedToken: unique symbol = Symbol("ended run");
+export type RunLifetime =
+  | { state: "live"; id: string }
+  | { state: "ended"; id: string; readonly [endedToken]: true };
+export type EndedRun = Extract<RunLifetime, { state: "ended" }>;
+
+export function recordedLifetime(id: string, recordRoot?: string): RunLifetime {
+  const recorded = recordedFoldedRuns(recordRoot).find((run) => run.id === id);
+  const parsed = RunSchema.safeParse(recorded);
+  return parsed.success &&
+    parsed.data.state === "ended" &&
+    parsed.data.ended_at !== null
+    ? { state: "ended", id, [endedToken]: true }
+    : { state: "live", id };
+}
+
+const makeDirectoriesWritable = (path: string): void => {
+  const entry = lstatSync(path, { throwIfNoEntry: false });
+  if (entry === undefined || !entry.isDirectory()) return;
+  chmodSync(path, entry.mode | 0o700);
+  for (const child of readdirSync(path))
+    makeDirectoriesWritable(join(path, child));
+};
+
+/** The value must originate in the parsed record, and is rechecked before the effect. */
+export function freeRunTemp(
+  run: EndedRun,
+  root = agxTempRoot(),
+  recordRoot?: string,
+): Result<void, string> {
+  if (
+    run.state !== "ended" ||
+    !run[endedToken] ||
+    recordedLifetime(run.id, recordRoot).state !== "ended"
+  )
+    return err(`agx: cannot free a run that is not recorded ended: ${run.id}`);
+  if (
+    run.id === "" ||
+    /[/\\]/u.test(run.id) ||
+    run.id === "." ||
+    run.id === ".."
+  )
+    return err("agx: invalid run id");
+  const dir = runTempDir(run.id, root);
+  return fromThrowable(
+    () => {
+      makeDirectoriesWritable(dir);
+      rmSync(dir, { recursive: true, force: true });
+    },
+    (error) => `agx: cannot remove run temp directory ${dir}: ${String(error)}`,
+  )();
 }
 
 /** The workspace lock excludes the run owner while sealing a confirmed loss. */

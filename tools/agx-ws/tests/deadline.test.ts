@@ -36,7 +36,7 @@ test("whole-command deadline stays alive at a non-subprocess await after the fin
       `import {runAddCommand, enterStep} from ${JSON.stringify(deadline)};
 await runAddCommand(async () => {
   enterStep("after final step");
-  await new Promise(() => {});
+  await Bun.sleep(600_000);
 });`,
     ],
     tmpdir(),

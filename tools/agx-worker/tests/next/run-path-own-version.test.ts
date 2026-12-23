@@ -104,8 +104,7 @@ test("actual run passes its suite PATH to the worker and verify and records it",
         },
       }),
   });
-  await using cleanup = { [Symbol.asyncDispose]: () => server.stop(true) };
-  void cleanup;
+  await using _cleanup = { [Symbol.asyncDispose]: () => server.stop(true) };
   {
     const child = Bun.spawn(
       [executable, "run", ticket, "--cd", root, "--sandbox", "none"],

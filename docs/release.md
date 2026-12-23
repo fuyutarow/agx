@@ -91,7 +91,7 @@ The command prints the matching workflow run URL when available, or a
 tag-filtered workflow page while GitHub queues the runs.
 
 `.github/workflows/release.yml` triggers on both tag patterns. Its Ubuntu runner
-uses Bun 1.4.3 and the existing `tools/release/ci.ts` entry point, which calls
+uses Bun 1.5.0 and the existing `tools/release/ci.ts` entry point, which calls
 the same build and asset-naming code as `release:build`. The suite tag run
 cross-compiles all four supported platforms; the usehooks tag run builds the
 library and its declarations. Missing archives fail the run.

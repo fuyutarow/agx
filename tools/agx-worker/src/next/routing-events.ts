@@ -7,7 +7,31 @@ import { jsonOf, z } from "../../../shared/src/zod.ts";
 import { exitWithError } from "./exit.ts";
 import { fromThrowable } from "neverthrow";
 
-import { PickAuditSchema, type PickAudit } from "./store.ts";
+export const PickAuditSchema = z.object({
+  audit: z.record(z.string(), z.unknown()).optional(),
+  source: z.string(),
+  anonymization_map: z.record(z.string(), z.string()).optional(),
+  answer: z.unknown().optional(),
+  probabilities: z.record(z.string(), z.number()).nullable(),
+  usage_snapshot: z.unknown(),
+  usage_id: z.string().optional(),
+  measured_evidence: z
+    .record(
+      z.string(),
+      z.object({
+        judged_runs: z.number(),
+        accepted_runs: z.number(),
+        accepted_percent: z.number().nullable(),
+        ended_runs: z.number(),
+        median_wall_minutes: z.number().nullable(),
+        text: z.string(),
+      }),
+    )
+    .optional(),
+  candidates: z.array(z.string()).optional(),
+  chosen_row: z.string().optional(),
+});
+export type PickAudit = z.output<typeof PickAuditSchema>;
 
 const RoutingEvent = z.object({
   schema: z.literal(1),
@@ -27,7 +51,7 @@ const RoutingRefusal = z.object({
   reason: z.enum(["split", "uncheckable", "contradiction", "missing_input"]),
   reason_detail: z.string().optional(),
   probability: z.number().nullable(),
-  pick_audit: z.lazy(() => PickAuditSchema).optional(),
+  pick_audit: PickAuditSchema.optional(),
 });
 
 /** Private owner journal: capture selections even when no worker is subsequently started. */
@@ -50,7 +74,7 @@ export function recordRoutingPick(
     outcome,
   });
   if (!event.success)
-    return exitWithError(
+    exitWithError(
       `agx: invalid routing selection: ${event.error.message}\n`,
       2,
     );
@@ -82,10 +106,7 @@ export function recordRoutingRefusal(input: {
     pick_audit: input.pick_audit,
   });
   if (!event.success)
-    return exitWithError(
-      `agx: invalid routing refusal: ${event.error.message}\n`,
-      2,
-    );
+    exitWithError(`agx: invalid routing refusal: ${event.error.message}\n`, 2);
   appendFileSync(
     join(root, "routing-refusals.jsonl"),
     `${JSON.stringify(event.data)}\n`,

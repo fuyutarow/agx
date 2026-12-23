@@ -397,13 +397,12 @@ test("worker contract: judge succeeds while publication probes are slow", async 
   const { root, id } = await fixture(true);
   const publication = await stalledPublication(root);
   await (async () => {
-    await using cleanup = {
+    await using _cleanup = {
       [Symbol.asyncDispose]: async () => {
         await publication.release();
         expect(await publication.child.exited).toBe(0);
       },
     };
-    void cleanup;
     const judge = launchJudge(root, id);
     const result = await judge.result;
     expect(result.exit).toBe(0);
@@ -416,13 +415,12 @@ test("worker contract: publication does not lose a concurrent judge", async () =
   const { root, id } = await fixture(true);
   const publication = await stalledPublication(root);
   await (async () => {
-    await using cleanup = {
+    await using _cleanup = {
       [Symbol.asyncDispose]: async () => {
         await publication.release();
         expect(await publication.child.exited).toBe(0);
       },
     };
-    void cleanup;
     const result = await launchJudge(root, id).result;
     expect(result.exit).toBe(0);
   })();

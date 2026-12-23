@@ -1343,8 +1343,10 @@ async function materializeTrunkFile(
   if (content.value.code !== 0) return bad(content.value.err);
   return attempt(async () => {
     await mkdir(dirname(target), { recursive: true });
-    if (type === "symlink")
-      return createSymlink(content.value.out.toString(), target);
+    if (type === "symlink") {
+      await createSymlink(content.value.out.toString(), target);
+      return;
+    }
     await writeFile(target, content.value.out);
     if (type === "executable") await chmod(target, 0o755);
   });

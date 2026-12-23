@@ -62,8 +62,7 @@ export function placement(file: { path: string; isTest: boolean }): {
   if (/^tools\/[^/]+\.ts$/u.test(path)) return { group: 2, row: "tools" };
   if (/^tools\/(?:changeset|release)\//u.test(path))
     return { group: 2, row: path.split("/")[1] ?? "tools" };
-  if (/^(?:lint-[^/]+\.ts|presets\/)/u.test(path))
-    return { group: 2, row: path.startsWith("presets/") ? "presets" : "root" };
+  if (/^lint-[^/]+\.ts/u.test(path)) return { group: 2, row: "root" };
   return { group: 3, row: directory };
 }
 

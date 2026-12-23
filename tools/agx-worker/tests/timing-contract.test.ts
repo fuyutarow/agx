@@ -1,4 +1,4 @@
-/* eslint-disable eslint/max-depth, eslint-js/no-restricted-syntax -- Parsing test source must fail closed on unsupported syntax. */
+/* oxlint-disable max-depth, no-restricted-syntax -- Parsing test source must fail closed on unsupported syntax. */
 import { expect, test } from "bun:test";
 import { join, relative } from "node:path";
 import { z } from "../../shared/src/zod.ts";
@@ -84,7 +84,7 @@ function numeric(
   );
 }
 
-export function overrides(file: string, source: string): Entry[] {
+function overrides(file: string, source: string): Entry[] {
   const ts = tokens(source);
   const entries: Entry[] = [];
   const aliases = new Map<string, string>();
@@ -149,7 +149,7 @@ export function overrides(file: string, source: string): Entry[] {
   return entries;
 }
 
-export async function actualOverrides(): Promise<Entry[]> {
+async function actualOverrides(): Promise<Entry[]> {
   const glob = new Bun.Glob("**/*.{test,spec}.{ts,tsx,js,jsx}");
   const entries: Entry[] = [];
   for await (const file of glob.scan({ cwd: root, onlyFiles: true })) {

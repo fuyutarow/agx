@@ -98,7 +98,7 @@ test("public agx host check and exclusive declare round trip through the launch 
     declaration: null,
     reason: null,
   });
-  expect(() => lstatSync(join(f.root, "state"))).toThrow();
+  expect(() => lstatSync(join(f.root, "state"))).toThrow("ENOENT");
   const reason = '  isolated "box"\nwith backslash \\ and 日本語  ';
   const created = await f.invoke("declare", "--unsandboxed-reason", reason);
   expect(created).toEqual({ stdout: `${f.path}\n`, stderr: "", exit: 0 });
@@ -162,7 +162,7 @@ test("final symlinks, including dangling ones, are never followed or replaced", 
     ).toBe(2);
     expect(lstatSync(f.path).isSymbolicLink()).toBe(true);
     if (exists) expect(readFileSync(target, "utf8")).toContain('"target"');
-    else expect(() => lstatSync(target)).toThrow();
+    else expect(() => lstatSync(target)).toThrow("ENOENT");
     rmSync(f.path);
   }
 });
@@ -181,7 +181,7 @@ test("retired path blocks creation; current valid file takes precedence without 
   expect(
     (await f.invoke("declare", "--unsandboxed-reason", "replacement")).exit,
   ).toBe(2);
-  expect(() => lstatSync(f.path)).toThrow();
+  expect(() => lstatSync(f.path)).toThrow("ENOENT");
   mkdirSync(join(f.root, "config/agx"));
   writeFileSync(f.path, 'schema = 1\nunsandboxed_reason = "current"\n');
   expect((await f.invoke("check", "--json")).exit).toBe(0);
@@ -237,5 +237,5 @@ test("help and usage failures do not create declarations", async () => {
   ]) {
     expect((await f.invoke(...args)).exit).not.toBe(0);
   }
-  expect(() => lstatSync(f.path)).toThrow();
+  expect(() => lstatSync(f.path)).toThrow("ENOENT");
 });

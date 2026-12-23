@@ -1,0 +1,14 @@
+[check]
+alias = "c"
+description = "Every check a person runs before a push"
+depends = ["fmt:check", "lint", "test"]
+
+["gate:land"]
+hide = true
+description = "The gate of a landing; the same as check"
+depends = ["check"]
+
+["hook:pre-commit"]
+hide = true
+description = "The gate of mise run commit, on the snapshot it would commit"
+depends = ["fmt:staged", "lint:staged"]

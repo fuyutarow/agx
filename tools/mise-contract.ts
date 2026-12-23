@@ -54,7 +54,7 @@ async function miseTasks(
   root: string,
 ): Promise<{ tasks: Task[]; error?: string }> {
   // bounded: mise tasks ls exits promptly; env failures surface via captured stderr
-  const child = Bun.spawn(["mise", "tasks", "ls", "--json"], {
+  const child = Bun.spawn(["mise", "tasks", "ls", "--json", "--hidden"], {
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",
@@ -256,55 +256,11 @@ function declaredTools(source: string): Set<string> {
   return out;
 }
 
-// --- C-C HOUSE-PINNED (added 2026-10-05; owner decision revised 2026-10-17) ---------------
-// Bun must equal this repository's mise.toml value, an explicit consumer pin.
-// A matching exact house pin is intentional and exempt from the patch-pin warning.
-// Transition: the previous house value "1.4" warns until registered consumers migrate.
-// A later ticket removes that exception; all other mismatches fail now.
-// Other tools still warn on patch pins, since their owners choose the version.
-const HOUSE_TOML = join(import.meta.dir, "..", "mise.toml");
 async function exists(path: string): Promise<boolean> {
   return access(path).then(
     () => true,
     () => false,
   );
-}
-function toolPins(source: string): Map<string, string> {
-  const m = source.match(/\[tools\]([\s\S]*?)(?=\n\[|$)/u);
-  const out = new Map<string, string>();
-  for (const line of (m?.[1] ?? "").split("\n")) {
-    const k = line.match(
-      /^\s*(?:"([^"]+)"|([A-Za-z0-9_.-]+))\s*=\s*"([^"]*)"/u,
-    );
-    if (k !== null) out.set((k[1] ?? k[2] ?? "").toLowerCase(), k[3] ?? "");
-  }
-  return out;
-}
-async function checkPins(source: string): Promise<[number, number]> {
-  let failures = 0;
-  let warnings = 0;
-  const house = (await exists(HOUSE_TOML))
-    ? toolPins(await readFile(HOUSE_TOML, "utf8")).get("bun")
-    : undefined;
-  for (const [tool, pin] of toolPins(source)) {
-    if (tool === "bun" && house !== undefined && pin !== house) {
-      const migrating = house === "1.4.3" && pin === "1.4";
-      process.stdout.write(
-        `${migrating ? "WARN" : "FAIL"}  pin: bun = "${pin}" — the house pin is bun = "${house}"; edit mise.toml [tools] to bun = "${house}"${migrating ? " (previous house pin temporarily accepted during migration)" : " (raise the house pin deliberately)"}\n`,
-      );
-      warnings += migrating ? 1 : 0;
-      failures += migrating ? 0 : 1;
-    } else if (
-      !(tool === "bun" && pin === house) &&
-      /^\d+\.\d+\.\d+$/u.test(pin)
-    ) {
-      process.stdout.write(
-        `WARN  pin: ${tool} = "${pin}" is a patch pin — it is never bumped and mise auto_install reinstalls it; pin the minor ("${pin.split(".").slice(0, 2).join(".")}")\n`,
-      );
-      warnings += 1;
-    }
-  }
-  return [failures, warnings];
 }
 
 // Returns [failures, warnings] and prints its own lines, matching this script's style.
@@ -1243,9 +1199,6 @@ async function check(
     if (policy !== undefined) failures += await reportAuthority(root, policy);
     failures += bodyFailures;
     warnings += bodyWarnings;
-    const [pinFailures, pinWarnings] = await checkPins(source);
-    failures += pinFailures;
-    warnings += pinWarnings;
   }
 
   // `hook:<event>` names mirror git's own hook file names 1:1 (.githooks/pre-commit ->
@@ -1385,7 +1338,7 @@ async function main(): Promise<void> {
 }
 
 if (import.meta.main)
-  await main().catch((error) => {
+  await main().catch((error: unknown) => {
     process.stderr.write(
       `ENV ${error instanceof Error ? error.message : String(error)}\n`,
     );

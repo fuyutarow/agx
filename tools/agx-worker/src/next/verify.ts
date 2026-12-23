@@ -52,7 +52,10 @@ export const VerifyKind = z.enum([
 export type VerifyKind = z.output<typeof VerifyKind>;
 
 /** Shell conventions also cover signals received by a nested check process. */
-export function verifyKind(exit: number, signal?: string | null): VerifyKind {
+export function verifyKind(
+  exit: number,
+  signal?: string | number | null,
+): VerifyKind {
   if ((signal !== undefined && signal !== null) || (exit > 128 && exit <= 192))
     return "killed";
   if (exit === 126 || exit === 127) return "unrunnable";

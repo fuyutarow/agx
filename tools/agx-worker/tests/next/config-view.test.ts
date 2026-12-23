@@ -342,8 +342,8 @@ test("the command writes nothing", () => {
     (directory) => list(directory),
   );
   expect(after).toEqual(before);
-  expect(() => statSync(f.state)).toThrow();
-  expect(() => statSync(join(f.root, "xdg-state"))).toThrow();
+  expect(() => statSync(f.state)).toThrow("ENOENT");
+  expect(() => statSync(join(f.root, "xdg-state"))).toThrow("ENOENT");
 });
 
 test("--json parses and human output has one section per layer", () => {

@@ -7,12 +7,11 @@ import { verifyKind } from "../src/next/verify.ts";
 
 test("SIGKILLed verify records its kind and a diagnostic in its log", async () => {
   const dir = mkdtempSync(join(tmpdir(), "agx-verify-killed-"));
-  using cleanup = {
+  using _cleanup = {
     [Symbol.dispose]: () => {
       rmSync(dir, { recursive: true, force: true });
     },
   };
-  void cleanup;
   const log = join(dir, "verify.log");
   const child = Bun.spawn(
     ["sh", "-c", 'exec 2>&1; sh -c "$1"', "agx-verify", "sh -c 'kill -9 $$'"],

@@ -28,16 +28,14 @@ export function host(args: string[]): number {
     args,
   );
   const action = parsed._[0];
-  if (
-    !(
-      (action === "check" &&
-        parsed.flags.json === true &&
-        parsed.flags.unsandboxedReason === undefined) ||
-      (action === "declare" &&
-        parsed.flags.unsandboxedReason !== undefined &&
-        parsed.flags.json !== true)
-    )
-  ) {
+  if (!(
+    (action === "check" &&
+      parsed.flags.json === true &&
+      parsed.flags.unsandboxedReason === undefined) ||
+    (action === "declare" &&
+      parsed.flags.unsandboxedReason !== undefined &&
+      parsed.flags.json !== true)
+  )) {
     process.stderr.write(
       "agx worker host: use check --json or declare --unsandboxed-reason TEXT\n",
     );

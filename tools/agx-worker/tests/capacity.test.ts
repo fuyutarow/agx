@@ -227,7 +227,7 @@ test.each(["codex", "stderr", "stubborn", "wait", "claude", "claude-stderr"])(
           "--target",
           f.root,
           "--model",
-          "claude-sonnet-5-5",
+          "claude-sonnet-5-6",
           "--prompt-file",
           f.prompt,
           "--claude-bin",

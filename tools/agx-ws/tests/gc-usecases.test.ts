@@ -254,31 +254,36 @@ async function pushWorkspaceBookmark(
   expectSuccess(pushed, `jj git push ${bookmark}`);
 }
 
-test.todo("gc usecase: U1 dry-run gives each workspace one removable, keep, or broken verdict and exits 0 when every row is judged — owner agx-ws-gc-constant-cost-1026", async () => {
-  await withFixture(async (f) => {
-    const removable = await addWorkspace(f, "dry-removable");
-    const keep = await addWorkspace(f, "dry-keep");
-    await Bun.write(join(keep, "untracked.txt"), "preserve\n");
+test.todo(
+  "gc usecase: U1 dry-run gives each workspace one removable, keep, or broken verdict and exits 0 when every row is judged — owner agx-ws-gc-constant-cost-1026",
+  async () => {
+    await withFixture(async (f) => {
+      const removable = await addWorkspace(f, "dry-removable");
+      const keep = await addWorkspace(f, "dry-keep");
+      await Bun.write(join(keep, "untracked.txt"), "preserve\n");
 
-    const dry = await gc(f, [
-      "--dry-run",
-      "--json",
-      "--include-unrecorded",
-      "--grace-minutes",
-      "0",
-    ]);
-    expectSuccess(dry, "agx ws gc --dry-run --json");
-    const report = gcJson(dry);
-    expect(report.complete).toBe(true);
-    expect(report.rows).toHaveLength(2);
-    expect(jsonRowFor(report, removable)[2]).toBe("removable");
-    expect(jsonRowFor(report, keep)[2]).toBe("keep");
-    for (const row of report.rows) {
-      expect(["removable", "keep", "broken"].includes(row[2] ?? "")).toBe(true);
-      expect(row[5]?.length).toBeGreaterThan(0);
-    }
-  });
-});
+      const dry = await gc(f, [
+        "--dry-run",
+        "--json",
+        "--include-unrecorded",
+        "--grace-minutes",
+        "0",
+      ]);
+      expectSuccess(dry, "agx ws gc --dry-run --json");
+      const report = gcJson(dry);
+      expect(report.complete).toBe(true);
+      expect(report.rows).toHaveLength(2);
+      expect(jsonRowFor(report, removable)[2]).toBe("removable");
+      expect(jsonRowFor(report, keep)[2]).toBe("keep");
+      for (const row of report.rows) {
+        expect(["removable", "keep", "broken"].includes(row[2] ?? "")).toBe(
+          true,
+        );
+        expect(row[5]?.length).toBeGreaterThan(0);
+      }
+    });
+  },
+);
 
 // measured 5807ms on alpha 1.22.5 under host load; the explicit 12000ms cap timed out in the 4b37cfec whole-suite gate, so this uses the file default (setDefaultTimeout 90000)
 test("gc usecase: U2 removes a workspace whose non-empty change is reachable from a remote bookmark", async () => {
@@ -394,68 +399,74 @@ test("gc usecase: U3 keeps and names the ten unpushed changes in a workspace", a
   });
 });
 
-test.todo("gc usecase: U4 reports a missing registered directory as broken and continues, including a relative recorded root — owner agx-ws-gc-constant-cost-1026; firedancer canonical-cache-repro-b and ci-gate-clean-1024", async () => {
-  await withFixture(async (f) => {
-    const missing = join(f.workspaceRoot, "ws_missing-relative");
-    const addedMissing = await jj(f, [
-      "workspace",
-      "add",
-      "--name",
-      "ws_missing-relative",
-      "-r",
-      "main",
-      "../project.ws/ws_missing-relative",
-    ]);
-    expectSuccess(addedMissing, "jj workspace add relative missing");
-    const intact = await addWorkspace(f, "intact");
-    await rm(missing, { recursive: true, force: true });
+test.todo(
+  "gc usecase: U4 reports a missing registered directory as broken and continues, including a relative recorded root — owner agx-ws-gc-constant-cost-1026; firedancer canonical-cache-repro-b and ci-gate-clean-1024",
+  async () => {
+    await withFixture(async (f) => {
+      const missing = join(f.workspaceRoot, "ws_missing-relative");
+      const addedMissing = await jj(f, [
+        "workspace",
+        "add",
+        "--name",
+        "ws_missing-relative",
+        "-r",
+        "main",
+        "../project.ws/ws_missing-relative",
+      ]);
+      expectSuccess(addedMissing, "jj workspace add relative missing");
+      const intact = await addWorkspace(f, "intact");
+      await rm(missing, { recursive: true, force: true });
 
-    const dry = await gc(f, [
-      "--dry-run",
-      "--json",
-      "--include-unrecorded",
-      "--grace-minutes",
-      "0",
-    ]);
-    const report = gcJson(dry);
-    expect(
-      report.rows.some((row) => row[0] === missing && row[2] === "broken"),
-    ).toBe(true);
-    expect(report.rows.some((row) => row[0] === intact)).toBe(true);
-  });
-});
+      const dry = await gc(f, [
+        "--dry-run",
+        "--json",
+        "--include-unrecorded",
+        "--grace-minutes",
+        "0",
+      ]);
+      const report = gcJson(dry);
+      expect(
+        report.rows.some((row) => row[0] === missing && row[2] === "broken"),
+      ).toBe(true);
+      expect(report.rows.some((row) => row[0] === intact)).toBe(true);
+    });
+  },
+);
 
-test.todo("gc usecase: U5 gc judges unregistered sibling directories by comparing trunk-tracked files — owner agx-ws-gc-unregistered-1027", async () => {
-  await withFixture(async (f) => {
-    const equal = await addWorkspace(f, "orphan-equal");
-    const different = await addWorkspace(f, "orphan-different");
-    await commitFile(
-      f,
-      different,
-      "tracked.txt",
-      "changed outside trunk\n",
-      "orphan tracked difference",
-    );
-    for (const name of ["ws_orphan-equal", "ws_orphan-different"])
-      expectSuccess(
-        await jj(f, ["workspace", "forget", name]),
-        `jj workspace forget ${name}`,
+test.todo(
+  "gc usecase: U5 gc judges unregistered sibling directories by comparing trunk-tracked files — owner agx-ws-gc-unregistered-1027",
+  async () => {
+    await withFixture(async (f) => {
+      const equal = await addWorkspace(f, "orphan-equal");
+      const different = await addWorkspace(f, "orphan-different");
+      await commitFile(
+        f,
+        different,
+        "tracked.txt",
+        "changed outside trunk\n",
+        "orphan tracked difference",
       );
+      for (const name of ["ws_orphan-equal", "ws_orphan-different"])
+        expectSuccess(
+          await jj(f, ["workspace", "forget", name]),
+          `jj workspace forget ${name}`,
+        );
 
-    const dry = await gc(f, [
-      "--dry-run",
-      "--json",
-      "--include-unrecorded",
-      "--grace-minutes",
-      "0",
-    ]);
-    const report = gcJson(dry);
-    expect(jsonRowFor(report, equal)[2]).toBe("removable");
-    const differing = jsonRowFor(report, different);
-    expect(differing[2]).toBe("keep");
-    expect(differing[5]).toContain("tracked.txt");
-  });
-});
+      const dry = await gc(f, [
+        "--dry-run",
+        "--json",
+        "--include-unrecorded",
+        "--grace-minutes",
+        "0",
+      ]);
+      const report = gcJson(dry);
+      expect(jsonRowFor(report, equal)[2]).toBe("removable");
+      const differing = jsonRowFor(report, different);
+      expect(differing[2]).toBe("keep");
+      expect(differing[5]).toContain("tracked.txt");
+    });
+  },
+);
 
 test("gc usecase: U5 rm compares unregistered sibling files to trunk before removal", async () => {
   await withFixture(async (f) => {
@@ -595,120 +606,130 @@ test("gc usecase: U7 reads declared regenerable paths from agx.toml [ws]", async
   }, 'regenerable = ["generated/"]\n');
 });
 
-test.todo("gc usecase: U8 classification uses the same number of jj calls for 5 and 50 workspaces — owner agx-ws-gc-constant-cost-1026", async () => {
-  await withFixture(async (f) => {
-    for (let index = 0; index < 5; index++)
-      await addWorkspace(f, `count-${index}`);
-    const realJj = Bun.which("jj");
-    expect(realJj).not.toBeNull();
-    if (realJj === null) {
-      expect(realJj, "jj is required for this fixture").not.toBeNull();
-      return;
-    }
-    const calls = join(f.root, "jj-calls.log");
-    f.env.JJ_CALL_LOG = calls;
-    await Bun.write(
-      join(f.root, "bin", "jj"),
-      `#!/bin/sh\nprintf 'jj\\n' >> "$JJ_CALL_LOG"\nexec ${JSON.stringify(realJj)} "$@"\n`,
-    );
-    await chmod(join(f.root, "bin", "jj"), 0o755);
-    await Bun.write(calls, "");
-    expectSuccess(
-      await gc(f, [
-        "--dry-run",
-        "--include-unrecorded",
-        "--grace-minutes",
-        "0",
-      ]),
-      "agx ws gc for five workspaces",
-    );
-    const fiveCalls = (await Bun.file(calls).text())
-      .split("\n")
-      .filter(Boolean).length;
+test.todo(
+  "gc usecase: U8 classification uses the same number of jj calls for 5 and 50 workspaces — owner agx-ws-gc-constant-cost-1026",
+  async () => {
+    await withFixture(async (f) => {
+      for (let index = 0; index < 5; index++)
+        await addWorkspace(f, `count-${index}`);
+      const realJj = Bun.which("jj");
+      expect(realJj).not.toBeNull();
+      if (realJj === null) {
+        expect(realJj, "jj is required for this fixture").not.toBeNull();
+        return;
+      }
+      const calls = join(f.root, "jj-calls.log");
+      f.env.JJ_CALL_LOG = calls;
+      await Bun.write(
+        join(f.root, "bin", "jj"),
+        `#!/bin/sh\nprintf 'jj\\n' >> "$JJ_CALL_LOG"\nexec ${JSON.stringify(realJj)} "$@"\n`,
+      );
+      await chmod(join(f.root, "bin", "jj"), 0o755);
+      await Bun.write(calls, "");
+      expectSuccess(
+        await gc(f, [
+          "--dry-run",
+          "--include-unrecorded",
+          "--grace-minutes",
+          "0",
+        ]),
+        "agx ws gc for five workspaces",
+      );
+      const fiveCalls = (await Bun.file(calls).text())
+        .split("\n")
+        .filter(Boolean).length;
 
-    for (let index = 5; index < 50; index++)
-      await addWorkspace(f, `count-${index}`);
-    await Bun.write(calls, "");
-    expectSuccess(
-      await gc(f, [
-        "--dry-run",
-        "--include-unrecorded",
-        "--grace-minutes",
-        "0",
-      ]),
-      "agx ws gc for fifty workspaces",
-    );
-    const fiftyCalls = (await Bun.file(calls).text())
-      .split("\n")
-      .filter(Boolean).length;
-    expect(fiftyCalls).toBe(fiveCalls);
-  });
-});
+      for (let index = 5; index < 50; index++)
+        await addWorkspace(f, `count-${index}`);
+      await Bun.write(calls, "");
+      expectSuccess(
+        await gc(f, [
+          "--dry-run",
+          "--include-unrecorded",
+          "--grace-minutes",
+          "0",
+        ]),
+        "agx ws gc for fifty workspaces",
+      );
+      const fiftyCalls = (await Bun.file(calls).text())
+        .split("\n")
+        .filter(Boolean).length;
+      expect(fiftyCalls).toBe(fiveCalls);
+    });
+  },
+);
 
-test.todo("gc usecase: U9 holds the workspace lock only for forget plus rename to a tombstone — owner agx-ws-rm-tombstone-1026", async () => {
-  await withFixture(async (f) => {
-    const path = await addWorkspace(f, "lock-scope");
-    const realJj = Bun.which("jj");
-    const realRip = Bun.which("rip");
-    expect(realJj).not.toBeNull();
-    expect(realRip).not.toBeNull();
-    if (realJj === null) {
-      expect(realJj, "jj and rip are required for this fixture").not.toBeNull();
-      return;
-    }
-    if (realRip === null) {
-      expect(
-        realRip,
-        "jj and rip are required for this fixture",
-      ).not.toBeNull();
-      return;
-    }
-    const events = join(f.root, "lock-events.log");
-    const lock = join(f.root, "project.ws.lock");
-    f.env.WS_LOCK_EVENTS = events;
-    f.env.WS_LOCK_PATH = lock;
-    f.env.WS_REAL_JJ = realJj;
-    f.env.WS_REAL_RIP = realRip;
-    await Bun.write(
-      join(f.root, "bin", "jj"),
-      '#!/bin/sh\nif [ -d "$WS_LOCK_PATH" ]; then state=held; else state=free; fi\nprintf "jj\\t%s\\t%s\\n" "$*" "$state" >> "$WS_LOCK_EVENTS"\nexec "$WS_REAL_JJ" "$@"\n',
-    );
-    await Bun.write(
-      join(f.root, "bin", "rip"),
-      '#!/bin/sh\nif [ -d "$WS_LOCK_PATH" ]; then state=held; else state=free; fi\nprintf "rip\\t%s\\n" "$state" >> "$WS_LOCK_EVENTS"\nexec "$WS_REAL_RIP" "$@"\n',
-    );
-    await Promise.all([
-      chmod(join(f.root, "bin", "jj"), 0o755),
-      chmod(join(f.root, "bin", "rip"), 0o755),
-    ]);
-    await Bun.write(events, "");
+test.todo(
+  "gc usecase: U9 holds the workspace lock only for forget plus rename to a tombstone — owner agx-ws-rm-tombstone-1026",
+  async () => {
+    await withFixture(async (f) => {
+      const path = await addWorkspace(f, "lock-scope");
+      const realJj = Bun.which("jj");
+      const realRip = Bun.which("rip");
+      expect(realJj).not.toBeNull();
+      expect(realRip).not.toBeNull();
+      if (realJj === null) {
+        expect(
+          realJj,
+          "jj and rip are required for this fixture",
+        ).not.toBeNull();
+        return;
+      }
+      if (realRip === null) {
+        expect(
+          realRip,
+          "jj and rip are required for this fixture",
+        ).not.toBeNull();
+        return;
+      }
+      const events = join(f.root, "lock-events.log");
+      const lock = join(f.root, "project.ws.lock");
+      f.env.WS_LOCK_EVENTS = events;
+      f.env.WS_LOCK_PATH = lock;
+      f.env.WS_REAL_JJ = realJj;
+      f.env.WS_REAL_RIP = realRip;
+      await Bun.write(
+        join(f.root, "bin", "jj"),
+        '#!/bin/sh\nif [ -d "$WS_LOCK_PATH" ]; then state=held; else state=free; fi\nprintf "jj\\t%s\\t%s\\n" "$*" "$state" >> "$WS_LOCK_EVENTS"\nexec "$WS_REAL_JJ" "$@"\n',
+      );
+      await Bun.write(
+        join(f.root, "bin", "rip"),
+        '#!/bin/sh\nif [ -d "$WS_LOCK_PATH" ]; then state=held; else state=free; fi\nprintf "rip\\t%s\\n" "$state" >> "$WS_LOCK_EVENTS"\nexec "$WS_REAL_RIP" "$@"\n',
+      );
+      await Promise.all([
+        chmod(join(f.root, "bin", "jj"), 0o755),
+        chmod(join(f.root, "bin", "rip"), 0o755),
+      ]);
+      await Bun.write(events, "");
 
-    expectSuccess(
-      await run(
-        ["bun", WS, "rm", "lock-scope", "--repo", f.repo],
-        f.repo,
-        f.env,
-      ),
-      "agx ws rm lock-scope",
-    );
-    const rows = (await Bun.file(events).text())
-      .trim()
-      .split("\n")
-      .map((line) => line.split("\t"));
-    const forget = rows.find(
-      (row) =>
-        row[0] === "jj" && (row[1]?.includes("workspace forget") ?? false),
-    );
-    const listing = rows.find(
-      (row) => row[0] === "jj" && (row[1]?.includes("workspace list") ?? false),
-    );
-    const rename = rows.find((row) => row[0] === "rip");
-    expect(forget?.[2]).toBe("held");
-    expect(listing?.[2]).toBe("free");
-    expect(rename?.[1]).toBe("held");
-    expect(existsSync(path)).toBe(false);
-  });
-});
+      expectSuccess(
+        await run(
+          ["bun", WS, "rm", "lock-scope", "--repo", f.repo],
+          f.repo,
+          f.env,
+        ),
+        "agx ws rm lock-scope",
+      );
+      const rows = (await Bun.file(events).text())
+        .trim()
+        .split("\n")
+        .map((line) => line.split("\t"));
+      const forget = rows.find(
+        (row) =>
+          row[0] === "jj" && (row[1]?.includes("workspace forget") ?? false),
+      );
+      const listing = rows.find(
+        (row) =>
+          row[0] === "jj" && (row[1]?.includes("workspace list") ?? false),
+      );
+      const rename = rows.find((row) => row[0] === "rip");
+      expect(forget?.[2]).toBe("held");
+      expect(listing?.[2]).toBe("free");
+      expect(rename?.[1]).toBe("held");
+      expect(existsSync(path)).toBe(false);
+    });
+  },
+);
 
 test("gc usecase: U10 removes a workspace's mise trusted-config and tracked-config entries", async () => {
   await withFixture(async (f) => {
@@ -738,31 +759,34 @@ test("gc usecase: U10 removes a workspace's mise trusted-config and tracked-conf
   });
 });
 
-test.todo("gc usecase: U11 judges and collects a worker store created by agx ws add --worker-store — owner agx-ws-collect-worker-stores-1026", async () => {
-  await withFixture(async (f) => {
-    const added = await run(
-      ["bun", WS, "add", "worker-store", "--worker-store", "--repo", f.repo],
-      f.repo,
-      f.env,
-    );
-    expectSuccess(added, "agx ws add worker-store --worker-store");
-    const path = join(f.workspaceRoot, "ws_worker-store");
-    const dry = await gc(f, [
-      "--dry-run",
-      "--include-unrecorded",
-      "--grace-minutes",
-      "0",
-    ]);
-    expectSuccess(dry, "agx ws gc --dry-run worker-store");
-    expect(
-      ["removable", "empty", "landed"].includes(rowFor(dry, path)[2] ?? ""),
-    ).toBe(true);
-    const collected = await gc(f, [
-      "--include-unrecorded",
-      "--grace-minutes",
-      "0",
-    ]);
-    expectSuccess(collected, "agx ws gc worker-store");
-    expect(existsSync(path)).toBe(false);
-  });
-});
+test.todo(
+  "gc usecase: U11 judges and collects a worker store created by agx ws add --worker-store — owner agx-ws-collect-worker-stores-1026",
+  async () => {
+    await withFixture(async (f) => {
+      const added = await run(
+        ["bun", WS, "add", "worker-store", "--worker-store", "--repo", f.repo],
+        f.repo,
+        f.env,
+      );
+      expectSuccess(added, "agx ws add worker-store --worker-store");
+      const path = join(f.workspaceRoot, "ws_worker-store");
+      const dry = await gc(f, [
+        "--dry-run",
+        "--include-unrecorded",
+        "--grace-minutes",
+        "0",
+      ]);
+      expectSuccess(dry, "agx ws gc --dry-run worker-store");
+      expect(
+        ["removable", "empty", "landed"].includes(rowFor(dry, path)[2] ?? ""),
+      ).toBe(true);
+      const collected = await gc(f, [
+        "--include-unrecorded",
+        "--grace-minutes",
+        "0",
+      ]);
+      expectSuccess(collected, "agx ws gc worker-store");
+      expect(existsSync(path)).toBe(false);
+    });
+  },
+);

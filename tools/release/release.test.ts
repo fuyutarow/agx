@@ -490,7 +490,7 @@ test("formula timeout reports the target version before Homebrew", async () => {
         "Formula/agx.rb on alpha did not name 2.3.4 within 50 ms",
       );
     }
-    for (const formulaSeconds of [0, -1, NaN, Infinity, 3_000_000]) {
+    for (const formulaSeconds of [0, -1, Number.NaN, Infinity, 3_000_000]) {
       const invalid = await machineSwap(
         "2.3.4",
         { formulaSeconds },

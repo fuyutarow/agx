@@ -26,7 +26,7 @@ jobs:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.5.0
       - run: bun install --frozen-lockfile
       # The library builder deliberately invokes the pinned compiler offline.
       - run: bun x --bun --package typescript@6.0.3 tsc --version

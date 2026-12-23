@@ -99,7 +99,7 @@ test("current-version fallback stays fixed across applies without release histor
   const history = { tags: [] };
   await apply(root, "agx-worker", "patch", history);
   await apply(root, "agx-usehooks", "minor", history);
-  await suite(root, "0.1.0", 2);
+  expect(await suite(root, "0.1.0", 2)).toContain("## 0.1.0");
 });
 
 test("a new release tag starts a new window without merging released entries", async () => {

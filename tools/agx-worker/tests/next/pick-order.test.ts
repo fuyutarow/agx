@@ -15,7 +15,7 @@ test("real roster picks are deterministic, credit-aware and cheapest within a cr
   const cases: [RequirementClass, string, string][] = [
     ["mechanical", "luna-low", "haiku-low"],
     ["localized", "haiku-medium", "haiku-medium"],
-    ["cross_module", "terra-high", "sonnet-high"],
+    ["cross_module", "terra-high", "sonnet-low"],
   ];
   for (const [requirement, without, withCredit] of cases) {
     for (const [credit, expected] of [

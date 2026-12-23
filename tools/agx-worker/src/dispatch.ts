@@ -64,8 +64,7 @@ const DispatchCommandTimeoutMs = z.coerce
   .max(2_147_483_647);
 
 type DispatchCommandTimeout =
-  | { ok: true; milliseconds: number }
-  | { ok: false; error: string };
+  { ok: true; milliseconds: number } | { ok: false; error: string };
 
 type InvokeResult =
   | { kind: "command"; code: number; out: string; err: string }
@@ -684,8 +683,9 @@ export async function dispatch(options: {
       process.stderr.write(`agx worker dispatch: ${lineageRefusal}\n`);
       return 2;
     }
+    const previousId = previous.id;
     const ongoingContinuation = runs.rows.find(
-      (row) => row.continues === previous!.id && row.state === "running",
+      (row) => row.continues === previousId && row.state === "running",
     );
     if (ongoingContinuation !== undefined) {
       process.stderr.write(

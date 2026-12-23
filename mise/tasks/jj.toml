@@ -1,0 +1,11 @@
+[commit]
+description = "Commit exactly the named paths after hook:pre-commit: mise run commit -- -F <message-file> [--push] -- <path>..."
+run = "bun tools/jj-commit.ts"
+
+[pull]
+description = "Fetch origin and rebase the working change onto trunk()"
+run = ["jj git fetch --remote origin", "jj rebase -b @ -d 'trunk()'"]
+
+[push]
+description = "Push alpha to origin; refuse divergence and conflicts"
+run = "bun tools/jj-push.ts"

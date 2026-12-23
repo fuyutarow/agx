@@ -56,7 +56,7 @@ async function collect(tool: (typeof doctorTools)[number], timeout: number) {
   let exit: number | null = null;
   let complete = true;
   let timedOut = false;
-  let signalCode: string | null = null;
+  let signalCode: string | number | null = null;
   const collected = await attempt(async () => {
     const signal = AbortSignal.timeout(timeout);
     const child = Bun.spawn(

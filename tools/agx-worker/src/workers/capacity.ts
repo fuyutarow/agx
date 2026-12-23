@@ -41,14 +41,12 @@ export function creditsUnavailable(line: string): boolean {
       event.type !== "assistant"
     )
       return true;
-    if (
-      !(
-        event.type === "error" ||
-        event.is_error === true ||
-        event.subtype === "api_retry" ||
-        event.error !== undefined
-      )
-    )
+    if (!(
+      event.type === "error" ||
+      event.is_error === true ||
+      event.subtype === "api_retry" ||
+      event.error !== undefined
+    ))
       return false;
     if (
       event.type === "system" &&

@@ -5,7 +5,6 @@ import {
 import { z } from "../../../shared/src/zod.ts";
 import { fromThrowable } from "neverthrow";
 import { stableSelfCommand } from "../self-command.ts";
-import { append, flushRunPublications, now } from "./store.ts";
 import { EndNoticeResult } from "./run-state.ts";
 import { ReapResult } from "./reap.ts";
 import { VerifyRound, verifyText } from "./verify.ts";
@@ -44,7 +43,7 @@ export const EndNoticeRequest = z.object({
 export type EndNoticeRequest = z.output<typeof EndNoticeRequest>;
 
 /** The whole notice process exits by deadline + this slack. */
-const hardExitSlackMs = 2_000;
+export const hardExitSlackMs = 2_000;
 const pipeDrainMs = 500;
 const parentWaitLimitMs = 3_000;
 const receiptLimit = 4_000;
@@ -164,7 +163,7 @@ function startOutsideUnit(
   return started.isOk() && started.value.exitCode === 0;
 }
 
-async function waitForParentExit(parentPid: number): Promise<void> {
+export async function waitForParentExit(parentPid: number): Promise<void> {
   const deadline = performance.now() + parentWaitLimitMs;
   while (performance.now() < deadline) {
     const alive = fromThrowable(
@@ -202,7 +201,7 @@ export function sizeNotice(size: EndNoticeRequest["runDirSize"]): string {
   return `\nRun directory: ${(size.bytes / 1024 / 1024).toFixed(1)} MiB; largest subdirectory: ${size.largest?.name ?? "none"}`;
 }
 
-async function sendEndNotice(
+export async function sendEndNotice(
   input: EndNoticeRequest,
   env: NodeJS.ProcessEnv,
   /** performance.now() value at which the sender's own deadline falls. */
@@ -364,45 +363,4 @@ async function sendOnce(
       receiptLimit,
     ),
   };
-}
-
-/** Internal detached worker: deliver only after the run process has exited. */
-export async function completeEndNotice(
-  input: EndNoticeRequest,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<EndNotice> {
-  const deadlineAt = performance.now() + input.deadlineMs;
-  let recorded = false;
-  // Last resort: whatever the transport does, this process ends by its deadline.
-  const hard = setTimeout(() => {
-    if (!recorded) {
-      recorded = true;
-      fromThrowable(
-        () => {
-          append({
-            kind: "end-notice",
-            id: input.id,
-            at: now(),
-            notice: {
-              status: "deadline",
-              exit: 4,
-              receipt: `notice deadline exceeded after ${input.deadlineMs} ms`,
-            },
-          });
-          return true;
-        },
-        (error) => error,
-      )();
-    }
-    process.exit(4);
-  }, input.deadlineMs + hardExitSlackMs);
-  await waitForParentExit(input.parentPid);
-  const notice = await sendEndNotice(input, env, deadlineAt);
-  if (!recorded) {
-    recorded = true;
-    append({ kind: "end-notice", id: input.id, at: now(), notice });
-  }
-  await flushRunPublications();
-  clearTimeout(hard);
-  return notice;
 }

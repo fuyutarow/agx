@@ -51,6 +51,8 @@ import {
   runningWorkspaceRun,
   stateDir,
   type WorkspaceLockWaitClock,
+  freeRunTemp,
+  recordedLifetime,
 } from "./store.ts";
 import {
   codexHostDeclarationPath,
@@ -69,12 +71,7 @@ import {
   recordRefusal,
 } from "./preflight.ts";
 import { externalVcsStores } from "./sandbox-needs.ts";
-import {
-  runTempDir,
-  createRunTemp,
-  freeRunTemp,
-  recordedLifetime,
-} from "../temp.ts";
+import { runTempDir, createRunTemp } from "../temp.ts";
 import {
   claudeWorkspaceWriteAllowedTools,
   claudeWorkspaceWriteSettings,
@@ -315,7 +312,7 @@ export { earlyQuitRows } from "./preflight.ts";
 export function appendVerifyKilledNote(
   logPath: string,
   exit: number,
-  signal: string | null,
+  signal: string | number | null,
   unit: string,
 ): void {
   if (exit !== 137 && signal !== "SIGKILL") return;
@@ -1204,8 +1201,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
   let capacityRerouteRefusal: string | undefined;
   let endedOnCapacity = false;
   let routeFailure:
-    | Extract<CapacityRetryRouteResult, { kind: "refused" }>
-    | undefined;
+    Extract<CapacityRetryRouteResult, { kind: "refused" }> | undefined;
   let activeChild: ReturnType<typeof Bun.spawn> | undefined;
   killWorker = () => {
     const child = activeChild;
@@ -1930,8 +1926,7 @@ export async function judgeBatch(
   );
   if (!lock.ok) return fatal(publicationLockFailure(root, lock.error), 2);
   await (async () => {
-    await using resource = { [Symbol.asyncDispose]: () => lock.release() };
-    void resource;
+    await using _resource = { [Symbol.asyncDispose]: () => lock.release() };
     for (const entry of pending)
       if (entry.status === "applied")
         append(
@@ -2062,10 +2057,9 @@ export async function judgeRun(
     return fatal(message);
   }
   await (async () => {
-    await using lockResource = {
+    await using _lockResource = {
       [Symbol.asyncDispose]: () => lock.release(),
     };
-    void lockResource;
     // Persist by run id even if the end record is still arriving from its owner.
     // foldInto keeps this judgment when the later `ended` event is replayed.
     append(judgment, root, false);

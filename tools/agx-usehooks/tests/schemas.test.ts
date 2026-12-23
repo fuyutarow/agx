@@ -43,7 +43,7 @@ test("public schemas reject the retired GPU contract and invalid counts/readings
     { ...reading, memUsedGiB: 9 },
   ])
     expect(GpuSchema.safeParse(value).success).toBe(false);
-  for (const value of [-1, 0.5, NaN])
+  for (const value of [-1, 0.5, Number.NaN])
     expect(LaneCountSchema.safeParse(value).success).toBe(false);
   expect(
     RunsSchema.safeParse([{ id: "run", lane: 3, row: "terra" }]).success,

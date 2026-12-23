@@ -58,7 +58,7 @@ if (command === "who" && process.argv[3] === "--json") {
   });
   if (["hang", "hold-pipes"].includes(mode)) {
     const helper = Bun.spawn(
-      [process.execPath, "-e", "await new Promise(() => {})"],
+      [process.execPath, "-e", "await Bun.sleep(600_000)"],
       {
         stdin: "ignore",
         stdout: "inherit",
@@ -68,7 +68,7 @@ if (command === "who" && process.argv[3] === "--json") {
     helper.unref();
     record({ helper: helper.pid });
   }
-  if (mode === "hang") await new Promise(() => {});
+  if (mode === "hang") await Bun.sleep(600_000);
   while (sendsInFlight() < awaitSends) await Bun.sleep(5);
   if (mode === "unknown") {
     process.stderr.write("receipt unavailable");

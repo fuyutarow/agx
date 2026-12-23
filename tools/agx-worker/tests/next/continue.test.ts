@@ -99,7 +99,7 @@ const fixture = async (ticketName = "pin") => {
       workspace: root,
       row,
       // The continuation's row lookup matches both row and route, so the seed records the route
-      // its catalog row publishes (opus-medium is claude-session; the other seeded rows are codex).
+      // its catalog row publishes (opus-max is claude-session; the other seeded rows are codex).
       route: row.startsWith("opus") ? "claude-session" : "codex",
       dispatcher_session: null,
       vendor_session: null,
@@ -117,9 +117,8 @@ const fixture = async (ticketName = "pin") => {
   ];
   const records = [
     ...seed("codex-run", "terra-high", "codex-thread-1"),
-    // opus-medium publishes no aa_time_per_task_s in the catalog, so a continuation of it is outside
-    // the published time box. (sonnet-high now publishes 346.14 s, which fits a 600 s box.)
-    ...seed("claude-run", "opus-medium", "claude-session-1"),
+    // opus-max's published time per task (catalog.toml) does not fit the time box of these tickets.
+    ...seed("claude-run", "opus-max", "claude-session-1"),
     ...seed("bare-run", "terra-high", null),
     ...seed("ghost-run", "no-such-row", "ghost-session"),
   ];
@@ -697,7 +696,7 @@ describe("agx worker run --continue pins the prior row", () => {
     expect(receiptResult.success).toBe(true);
     if (!receiptResult.success) return;
     const receipt = receiptResult.data;
-    expect(receipt.row).not.toBe("opus-medium");
+    expect(receipt.row).not.toBe("opus-max");
     const ended = f
       .events()
       .find((event) => event.kind === "ended" && event.id === receipt.id);

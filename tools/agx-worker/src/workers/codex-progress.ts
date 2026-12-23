@@ -128,8 +128,7 @@ const ToolEvent = z.looseObject({
 });
 
 type ToolResult =
-  | { kind: "error"; tool: string; text: string }
-  | { kind: "success" };
+  { kind: "error"; tool: string; text: string } | { kind: "success" };
 
 const scalarText = (value: unknown): string | undefined => {
   if (typeof value === "string") return value;

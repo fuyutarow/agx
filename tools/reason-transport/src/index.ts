@@ -66,11 +66,12 @@ export async function lookupAddress(options: {
   )();
   if (started.isErr()) return { kind: "unavailable", text: started.error };
   const child = started.value;
+  const { pid } = child;
   child.stdin.end();
   child.stderr.resume();
   child.on("exit", () => {
-    if (child.pid !== undefined)
-      fromThrowable(() => process.kill(-child.pid!, "SIGKILL"), textOf)();
+    if (pid !== undefined)
+      fromThrowable(() => process.kill(-pid, "SIGKILL"), textOf)();
   });
   let output = "";
   child.stdout.setEncoding("utf8");
@@ -82,8 +83,8 @@ export async function lookupAddress(options: {
     let error: string | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
-      if (child.pid !== undefined)
-        fromThrowable(() => process.kill(-child.pid!, "SIGKILL"), textOf)();
+      if (pid !== undefined)
+        fromThrowable(() => process.kill(-pid, "SIGKILL"), textOf)();
       child.kill("SIGKILL");
     }, options.deadlineMs);
     child.on("error", (cause) => {
@@ -107,22 +108,24 @@ export async function lookupAddress(options: {
         resolve({ kind: "unavailable", text: "invalid who JSON directory" });
         return;
       }
-      const matches = parsed.data.sessions.filter((row) => row.is_me);
-      if (matches.length === 0) {
+      const [match, ...others] = parsed.data.sessions.filter(
+        (row) => row.is_me,
+      );
+      if (match === undefined) {
         resolve({
           kind: "refused",
           text: "session is not registered or not live",
         });
         return;
       }
-      if (matches.length > 1) {
+      if (others.length > 0) {
         resolve({
           kind: "unknown",
           text: "multiple sessions identify as this session",
         });
         return;
       }
-      resolve({ kind: "accepted", value: matches[0]!.address });
+      resolve({ kind: "accepted", value: match.address });
     });
   });
 }

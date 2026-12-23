@@ -25,7 +25,7 @@ same number in `bunfig.toml`). The limit stops a stuck test. It claims nothing a
 
 Speed is claimed as a count of operations: the same input gives the same count on any machine
 and under any load. `tools/agx-ws/tests/jj-call-count.test.ts` counts the `jj` processes that
-one `agx-ws` command starts on a fresh repository: `add` 8, `doctor` 0, `gc` 6, `rm` 11
+one `agx-ws` command starts on a fresh repository: `add` 8, `doctor` 0, `gc` 6, `rm` 12
 (five runs gave the same counts). A change of a count is a deliberate edit of that test.
 
 Nothing else is checked for speed. The `agx worker` commands and the number of CLI launches
