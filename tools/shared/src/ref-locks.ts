@@ -81,15 +81,16 @@ function procHoldsPath(path: string, procRoot: string): boolean | undefined {
 function hasHolder(path: string, procRoot: string): boolean {
   const procResult = procHoldsPath(path, procRoot);
   if (procResult !== undefined) return procResult;
-  const lsof = Bun.which("lsof");
-  if (lsof === null || lsof === undefined) return true;
+  const lsof = Bun.which("lsof", { PATH: process.env["PATH"] ?? "" });
+  if (lsof === null) return true;
   const result = Bun.spawnSync([lsof, "-t", "--", path], {
     stdout: "pipe",
     stderr: "pipe",
     timeout: 2_000,
     killSignal: "SIGTERM",
   });
-  if (result.signalCode !== null || result.exitCode === null) return true;
+  // Killed at the timeout: unknown, so held.
+  if (result.exitCode === null) return true;
   if (result.exitCode === 0) return result.stdout.toString().trim() !== "";
   return result.exitCode !== 1 || result.stderr.toString().trim() !== "";
 }

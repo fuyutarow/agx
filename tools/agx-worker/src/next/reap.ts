@@ -1,4 +1,4 @@
-import { type Result } from "better-result";
+import type { Result } from "better-result";
 import {
   onPath,
   type PathError,

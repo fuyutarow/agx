@@ -1,2 +1,3 @@
-# dotfiles owns this file and formats it; lint:level refuses an edited copy.
+# dotfiles owns these copies and formats them; lint:level refuses an edited one.
+.oxlint/
 .publishing/

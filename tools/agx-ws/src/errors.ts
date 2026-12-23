@@ -1,6 +1,6 @@
 // What agx ws can refuse, by what the caller does next. The exit code of the command follows from the tag (ws.ts).
 import { Result, TaggedError } from "better-result";
-import { type CommandNotStarted, type PathError } from "@agx/shared/system.ts";
+import type { CommandNotStarted, PathError } from "@agx/shared/system.ts";
 import type { ConfigFailure } from "@agx/shared/agx-config.ts";
 import type { DoctorRowInvalid } from "@agx/shared/doctor-record.ts";
 import type { SlugInvalid } from "@agx/shared/slug.ts";

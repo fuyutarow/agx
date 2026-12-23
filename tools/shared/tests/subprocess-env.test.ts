@@ -54,7 +54,7 @@ function filesIn(directory: string): string[] {
   });
 }
 
-test("test contract: subprocesses get the hermetic environment", () => {
+test("contract: subprocesses get the hermetic environment", () => {
   const toolsDirectory = join(import.meta.dir, "../..");
   const testDirectories = readdirSync(toolsDirectory, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())

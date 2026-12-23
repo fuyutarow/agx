@@ -60,6 +60,37 @@ describe("ownerlessRefLocks", () => {
     expect(locks[0]?.ageMs).toBeGreaterThan(REF_LOCK_STALE_MS);
   });
 
+  // macOS has no /proc: lsof answers there, with exit 1 and no output for a file that nobody holds.
+  test.each([
+    { answer: "nobody holds it", script: "exit 1", reported: 1 },
+    { answer: "a process holds it", script: "echo 4242", reported: 0 },
+    {
+      answer: "it could not look",
+      script: "echo denied >&2; exit 1",
+      reported: 0,
+    },
+  ])(
+    "without /proc, asks lsof, and $answer: $reported reported",
+    ({ script, reported }) => {
+      const { root } = fixture();
+      const bin = join(root, "bin");
+      mkdirSync(bin);
+      writeFileSync(join(bin, "lsof"), `#!/bin/sh\n${script}\n`, {
+        mode: 0o755,
+      });
+      const path = process.env["PATH"];
+      using _path = {
+        [Symbol.dispose]: () => {
+          process.env["PATH"] = path;
+        },
+      };
+      process.env["PATH"] = `${bin}:${path}`;
+      expect(
+        ownerlessRefLocks(root, { procRoot: join(root, "no-proc") }),
+      ).toHaveLength(reported);
+    },
+  );
+
   test("does not report an old lock while a process holds it open", async () => {
     const { root, lock } = fixture();
     const ready = join(root, "holder-ready");

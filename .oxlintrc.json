@@ -22,29 +22,18 @@
   "ignorePatterns": ["node_modules", "dist", ".publishing"],
   "rules": {
     // A value other than the one the reader expects.
-    "bun/no-negative-repeat-count": "error",
-    "bun:test/prefer-strict-equal": "error",
     "eslint/no-template-curly-in-string": "error",
-    "eslint/no-param-reassign": "error",
     // A variable that a callback reads before its one assignment has to be let.
-    "eslint/prefer-const": [
-      "error",
-      {
-        "ignoreReadBeforeAssign": true
-      }
-    ],
     // A module whose value depends on which file is loaded first.
     "bun/no-eager-dynamic-import": "error",
     "node/no-top-level-await": "error",
     "oxc/no-const-enum": "error",
     // A result that depends on the machine, the directory or the variables of the process that happened to start it.
-    "bun/no-cwd-dependent-path": "error",
     "bun/no-literal-temp-dir": "error",
     "bun/prefer-url-for-sibling-files": "error",
     // A process that waits longer than it must, or for ever.
     "typescript/promise-function-async": "error",
     "agx/spawn-needs-bound": "error",
-    "bun/no-array-just-to-count": "error",
     // Text that runs as code, and a prompt that blocks a process nobody watches.
     "eslint/no-alert": "error",
     "eslint/no-script-url": "error",

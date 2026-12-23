@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@agx/shared": "workspace:*",
-    "cleye": "catalog:"
+    "cleye": "catalog:",
+    "better-result": "catalog:"
   }
 }

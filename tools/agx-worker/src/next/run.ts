@@ -31,7 +31,7 @@ import {
   receiptReportInput,
   withReportInstruction,
 } from "#src/report.ts";
-import { type NextTicket } from "#src/next/ticket.ts";
+import type { NextTicket } from "#src/next/ticket.ts";
 import {
   resolveTicketReference,
   ticketContext,

@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@agx/shared": "workspace:*",
+    "better-result": "catalog:",
     "cleye": "catalog:"
   }
 }

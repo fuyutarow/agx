@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
-test("test preload confines temporary files to the process directory", () => {
+test("preload confines temporary files to the process directory", () => {
   const runParent = process.env["AGX_TEST_RUN_DIR"] ?? "";
   expect(basename(runParent).startsWith("agx-test-run-ns-")).toBe(true);
   expect(tmpdir().startsWith(`${runParent}/`)).toBe(true);
@@ -13,7 +13,7 @@ test("test preload confines temporary files to the process directory", () => {
   expect(existsSync(child)).toBe(true);
 });
 
-test("test preload guards reason-network on PATH", () => {
+test("preload guards reason-network on PATH", () => {
   const binary = Bun.which("reason-network", {
     PATH: process.env["PATH"] ?? "",
   });
