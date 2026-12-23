@@ -86,9 +86,6 @@
     }
   },
   "tools/agx-worker/src/next/end-notice.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    },
     "node/no-process-env": {
       "count": 1
     }
@@ -99,9 +96,6 @@
     }
   },
   "tools/agx-worker/src/next/preflight.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    },
     "node/no-process-env": {
       "count": 3
     }
@@ -112,9 +106,6 @@
     }
   },
   "tools/agx-worker/src/next/reclaim-runs.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    },
     "node/no-process-env": {
       "count": 1
     }
@@ -126,7 +117,7 @@
   },
   "tools/agx-worker/src/next/run.ts": {
     "agx/spawn-needs-bound": {
-      "count": 2
+      "count": 1
     },
     "node/no-process-env": {
       "count": 27
@@ -709,11 +700,6 @@
   },
   "tools/shared/src/jj-version.ts": {
     "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/path-dispatch.ts": {
-    "agx/spawn-needs-bound": {
       "count": 1
     }
   },

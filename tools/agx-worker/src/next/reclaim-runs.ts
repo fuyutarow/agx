@@ -47,7 +47,11 @@ function reportFailure(id: string, error: string): number {
 
 function removePaths(id: string, paths: string[]): number {
   const proc = startCommand("rip", () =>
-    Bun.spawnSync(["rip", ...paths], { stdout: "pipe", stderr: "pipe" }),
+    Bun.spawnSync(["rip", ...paths], {
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 600_000, // Moving a large run to another file system is a copy.
+    }),
   );
   if (proc.isErr()) return reportFailure(id, proc.error.message);
   return proc.value.exitCode === 0

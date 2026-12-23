@@ -42,6 +42,7 @@ export async function forwardPath(
     return 2;
   }
   // bounded: the selected CLI owns its foreground command lifetime.
+  // oxlint-disable-next-line agx/spawn-needs-bound -- a person's foreground command runs as long as they let it.
   const child = Bun.spawn([target, ...argv], {
     stdin: "inherit",
     stdout: "inherit",
