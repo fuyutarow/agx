@@ -52,6 +52,7 @@ import {
 } from "#src/next/sandbox.ts";
 import {
   inspectionTimeout,
+  ConfigInvalid,
   InspectionUnavailable,
   resolveAgxConfig,
   type ConfigFailure,
@@ -319,7 +320,7 @@ export async function preflight(
       sandbox_source: SandboxSource.enum["built-in default"],
       binding: undefined,
       pinned: undefined,
-      loaded: Result.err("ticket intake refused"),
+      loaded: undefined,
     };
   if (parsed?.success === true && parsed.warnings.length > 0)
     process.stderr.write(
@@ -365,23 +366,23 @@ export async function preflight(
       add(slug.error.message, "use the suggested agx ticket new command");
   }
   const located = await ticketContext(dirname(resolve(path)));
-  if (!located.ok && InspectionUnavailable.is(located.configurationError))
-    return { temporary: located.configurationError };
+  if (located.isErr() && InspectionUnavailable.is(located.error))
+    return { temporary: located.error };
   const repository =
-    located.ok && located.vcs === undefined
+    located.isOk() && located.value.vcs === undefined
       ? await ticketContext(cwd)
       : located;
-  if (!repository.ok && InspectionUnavailable.is(repository.configurationError))
-    return { temporary: repository.configurationError };
-  if (!repository.ok && repository.configurationError !== undefined)
-    failures.push(repository.configurationError);
-  else if (!repository.ok)
+  if (repository.isErr() && InspectionUnavailable.is(repository.error))
+    return { temporary: repository.error };
+  if (repository.isErr() && ConfigInvalid.is(repository.error))
+    failures.push(repository.error);
+  else if (repository.isErr())
     add(
-      repository.error,
+      repository.error.message,
       "repair the repository, agx.toml and the XDG_CONFIG_HOME/agx/repos/*.toml override",
     );
   else {
-    const placement = await ticketPlacement(path, repository);
+    const placement = await ticketPlacement(path, repository.value);
     if (placement !== null)
       add(
         placement,
@@ -389,31 +390,32 @@ export async function preflight(
       );
   }
   const worker = await ticketContext(cwd);
-  if (!worker.ok && InspectionUnavailable.is(worker.configurationError))
-    return { temporary: worker.configurationError };
+  if (worker.isErr() && InspectionUnavailable.is(worker.error))
+    return { temporary: worker.error };
   const ctx =
-    repository.ok && worker.ok
+    repository.isOk() && worker.isOk()
       ? {
-          ...repository,
-          base_rev: worker.base_rev,
-          revision: worker.revision,
-          vcs: worker.vcs,
-          verifyAlways: worker.verifyAlways,
-          workerWriteVcsStore: worker.workerWriteVcsStore,
-          workerWritable: worker.workerWritable,
+          ...repository.value,
+          base_rev: worker.value.base_rev,
+          revision: worker.value.revision,
+          vcs: worker.value.vcs,
+          verifyAlways: worker.value.verifyAlways,
+          workerWriteVcsStore: worker.value.workerWriteVcsStore,
+          workerWritable: worker.value.workerWritable,
         }
       : undefined;
-  if (!worker.ok && worker.configurationError !== undefined)
-    failures.push(worker.configurationError);
-  else if (!worker.ok) add(worker.error, "repair the --cd repository");
+  if (worker.isErr() && ConfigInvalid.is(worker.error))
+    failures.push(worker.error);
+  else if (worker.isErr())
+    add(worker.error.message, "repair the --cd repository");
   if (ctx !== undefined && ctx.base_rev === null && ctx.vcs !== undefined)
     add(
       "cannot resolve --cd commit for base_rev",
       "select a tree with a resolvable commit",
     );
-  if (ticket !== undefined && worker.ok) {
-    const config = await resolveAgxConfig(worker.root, {
-      vcs: worker.vcs ?? "none",
+  if (ticket !== undefined && worker.isOk()) {
+    const config = await resolveAgxConfig(worker.value.root, {
+      vcs: worker.value.vcs ?? "none",
     });
     if (config.isErr() && InspectionUnavailable.is(config.error))
       return { temporary: config.error };
@@ -431,7 +433,9 @@ export async function preflight(
       });
     // Without --cd the caller is asking about a ticket, not about one prepared tree.
     const absentAtTrunk =
-      config.isOk() && worker.vcs === "jj" && value(flags, "cd") === undefined
+      config.isOk() &&
+      worker.value.vcs === "jj" &&
+      value(flags, "cd") === undefined
         ? await parentsAbsentAtTrunk(ticket.writes, cwd, config.value.trunk)
         : [];
     process.stderr.write(
@@ -561,7 +565,7 @@ export async function preflight(
     value(flags, "sandbox"),
     ticket?.sandbox,
     continuedSandbox,
-    worker.ok ? worker.workerSandbox : undefined,
+    worker.isOk() ? worker.value.workerSandbox : undefined,
   );
   const { sandbox } = resolvedSandbox;
   let sandbox_source = resolvedSandbox.sandbox_source;

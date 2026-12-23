@@ -11,11 +11,11 @@ import { join } from "node:path";
 import { runningJobs, unattributedJobs } from "#src/index.ts";
 import { commandFixture } from "#tests/command-fixture.ts";
 
-const originalPath = process.env.PATH;
+const originalPath = process.env["PATH"];
 const dirs: string[] = [];
 afterEach(() => {
-  if (originalPath === undefined) delete process.env.PATH;
-  else process.env.PATH = originalPath;
+  if (originalPath === undefined) delete process.env["PATH"];
+  else process.env["PATH"] = originalPath;
   for (const dir of dirs.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });
@@ -46,7 +46,7 @@ function world(rows: Record<string, unknown>[]) {
   mkdirSync(bin);
   const systemctl = join(bin, "systemctl");
   systemctlFixture(systemctl, rows);
-  process.env.PATH = bin;
+  process.env["PATH"] = bin;
   return {
     root,
     systemctl,
@@ -95,7 +95,7 @@ test("jobs prefer unit session, then project cwd, and keep foreign jobs separate
   );
   systemctlFixture(join(root, "bin", "systemctl"), rows);
   const jobs = await runningJobs(ctx);
-  expect(jobs.map((job) => [job.id, job.attribution])).toEqual([
+  expect(jobs.map((job) => [job.id, job.attribution])).toStrictEqual([
     ["own.service", "session"],
     ["other-session.service", "session"],
     ["project.service", "projectUnattributed"],
@@ -106,12 +106,12 @@ test("jobs prefer unit session, then project cwd, and keep foreign jobs separate
   ]);
   expect(
     (await runningJobs(ctx, { session: "own" })).map((job) => job.id),
-  ).toEqual(["own.service"]);
-  expect((await unattributedJobs(ctx)).map((job) => job.id)).toEqual([
+  ).toStrictEqual(["own.service"]);
+  expect((await unattributedJobs(ctx)).map((job) => job.id)).toStrictEqual([
     "project.service",
     "blank-session.service",
   ]);
-  expect(await runningJobs(ctx, { session: "" })).toEqual([]);
+  expect(await runningJobs(ctx, { session: "" })).toStrictEqual([]);
 });
 
 test("job fallback reads process cwd and retains explicit kind and labels", async () => {
@@ -216,16 +216,16 @@ test("omitted job metadata remains optional without diagnostics", async () => {
 
 test("missing, failed, malformed and slow systemctl fail open within the budget", async () => {
   const { root, systemctl, ctx } = world([]);
-  process.env.PATH = root;
-  expect(await runningJobs(ctx)).toEqual([]);
-  process.env.PATH = join(root, "bin");
+  process.env["PATH"] = root;
+  expect(await runningJobs(ctx)).toStrictEqual([]);
+  process.env["PATH"] = join(root, "bin");
   commandFixture(systemctl, { exit: 1 });
-  expect(await runningJobs(ctx)).toEqual([]);
+  expect(await runningJobs(ctx)).toStrictEqual([]);
   commandFixture(systemctl, { stdout: "garbage" });
-  expect(await runningJobs(ctx)).toEqual([]);
+  expect(await runningJobs(ctx)).toStrictEqual([]);
   commandFixture(systemctl, { sleepMs: 10_000 });
   const started = performance.now();
-  expect(await runningJobs(ctx)).toEqual([]);
+  expect(await runningJobs(ctx)).toStrictEqual([]);
   expect(performance.now() - started).toBeLessThan(1_500);
 });
 
@@ -238,7 +238,7 @@ test("list and show share one deadline, including failure of the property read",
       stdout: "fixture.service loaded active running fixture\n",
     },
   });
-  expect(await runningJobs(ctx)).toEqual([]);
+  expect(await runningJobs(ctx)).toStrictEqual([]);
   const calls = join(root, "deadline-calls");
   commandFixture(systemctl, {
     appendPath: calls,
@@ -250,7 +250,7 @@ test("list and show share one deadline, including failure of the property read",
     },
   });
   const started = performance.now();
-  expect(await runningJobs(ctx)).toEqual([]);
+  expect(await runningJobs(ctx)).toStrictEqual([]);
   expect(performance.now() - started).toBeLessThan(1_500);
   expect(readFileSync(calls, "utf8")).toBe("xx");
 });

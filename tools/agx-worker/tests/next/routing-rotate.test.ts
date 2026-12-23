@@ -21,10 +21,10 @@ const event = (id: string, source: string) =>
     audit: { decision_id: id },
   }) + "\n";
 const RoutingEvent = z.object({ at: z.string() });
-const previous = process.env.AGX_STATE_DIR;
+const previous = process.env["AGX_STATE_DIR"];
 afterEach(() => {
-  if (previous === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = previous;
+  if (previous === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = previous;
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
@@ -32,7 +32,7 @@ afterEach(() => {
 test("dated writes and newest-first lookup preserve legacy bytes", () => {
   const root = mkdtempSync(join(tmpdir(), "agx-routing-rotate-"));
   roots.push(root);
-  process.env.AGX_STATE_DIR = root;
+  process.env["AGX_STATE_DIR"] = root;
   const legacyPath = join(root, "routing.jsonl");
   const legacy = event("legacy", "legacy") + event("duplicate", "legacy");
   writeFileSync(legacyPath, legacy);

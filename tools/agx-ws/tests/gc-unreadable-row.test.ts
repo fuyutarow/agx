@@ -62,7 +62,7 @@ describe("gc unreadable commit row", () => {
     expect(parsed.isOk()).toBe(true);
     if (parsed.isErr()) return;
     const graph = parsed.value;
-    expect([...graph.keys()].toSorted()).toEqual(["A", "C", "D", "T"]);
+    expect([...graph.keys()].toSorted()).toStrictEqual(["A", "C", "D", "T"]);
     expect(graph.unreadable.has("B")).toBe(true);
     expect(graph.unreadable.get("B")).toContain("Entry too large");
     expect(graph.unreadable.has("A")).toBe(false);
@@ -95,6 +95,6 @@ describe("gc unreadable commit row", () => {
     expect(landedNearTrunk.change?.id).toBe("A");
     const deeper = unlandedWorkspaceChange(workspaceAt("wsD", "D"), graph);
     expect(deeper.missing).toBeUndefined();
-    expect(deeper.changes.map((commit) => commit.id)).toEqual(["D", "A"]);
+    expect(deeper.changes.map((commit) => commit.id)).toStrictEqual(["D", "A"]);
   });
 });

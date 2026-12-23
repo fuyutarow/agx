@@ -36,7 +36,7 @@ afterAll(() => {
 // Continuations that must route (an unpublished row, a retired row) reach a loopback Jev fake; the
 // pinned continuations keep the closed port above, so a pin that routed would be refused.
 const routeJev = startFakeJev();
-afterAll(() => routeJev.stop());
+afterAll(async () => routeJev.stop());
 const ticketText = (prose: string): string =>
   `+++\nschema = 2\nname = "pin"\nwrites = []\noutcome = "continue pinned"\nverify = ["true"]\n[proposition]\nid = "PIN"\nclaim = "continue pins the row"\nrefuted_by = "continue routes"\n+++\n${prose}\n`;
 
@@ -157,9 +157,9 @@ const fixture = async (ticketName = "pin") => {
     spawnCli(
       [
         ...(compiled ? [entry] : [process.execPath]),
-        ...(overrides.AGX_TEST_PRELOAD === undefined
+        ...(overrides["AGX_TEST_PRELOAD"] === undefined
           ? []
-          : ["--preload", overrides.AGX_TEST_PRELOAD]),
+          : ["--preload", overrides["AGX_TEST_PRELOAD"]]),
         ...(compiled ? [] : [entry]),
         command,
         ticket,
@@ -171,7 +171,7 @@ const fixture = async (ticketName = "pin") => {
         cwd: process.cwd(),
         env: {
           ...subprocessEnvironment(),
-          PATH: `${bin}:${process.env.PATH}`,
+          PATH: `${bin}:${process.env["PATH"]}`,
           AGX_STATE_DIR: state,
           MISE_GLOBAL_CONFIG_FILE: join(root, "mise-config.toml"),
           XDG_CONFIG_HOME: join(root, "config"),
@@ -265,7 +265,7 @@ test.each(["check", "run"])(
       "agx: time-box-lineage: runs timeout-second, timeout-first timed out in one continuation lineage; repair: raise timeout_s above the last timed-out run and add a 'Time box raised:' line, or list split-off tickets on a 'Split into:' line\n",
     );
     expect(readFileSync(join(f.state, "records.jsonl"), "utf8")).toBe(before);
-    expect(paths()).toEqual(beforePaths);
+    expect(paths()).toStrictEqual(beforePaths);
   },
 );
 
@@ -287,7 +287,7 @@ test.each([false, true])(
         .events()
         .map((event) =>
           JSON.stringify(
-            event.id === "codex-run" && event.kind === "ended"
+            event["id"] === "codex-run" && event.kind === "ended"
               ? { ...event, exit: 3, outcome: "timeout" }
               : event,
           ),
@@ -347,7 +347,7 @@ appendFileSync(${JSON.stringify(join(f.state, "records.jsonl"))}, JSON.stringify
       expect(result.stderr.toString()).toBe(
         "agx: cannot continue run codex-run: time-box-unchanged: previous run ended by timeout and ticket sha256 is unchanged; repair: edit the ticket before continuing; check=launch-premises expected=satisfied observed=refused\n",
       );
-      expect(snapshot()).toEqual(before);
+      expect(snapshot()).toStrictEqual(before);
       // The shared check and direct run must also refuse without recording a refusal.
       for (const command of ["check", "run"]) {
         const checked = await f.resume(
@@ -360,7 +360,7 @@ appendFileSync(${JSON.stringify(join(f.state, "records.jsonl"))}, JSON.stringify
         );
         expect(checked.exitCode, checked.stderr.toString()).toBe(2);
         expect(checked.stderr.toString()).toBe(result.stderr.toString());
-        expect(snapshot()).toEqual(before);
+        expect(snapshot()).toStrictEqual(before);
       }
     }
   },
@@ -490,7 +490,7 @@ test.each([false, true])(
       expect(parsedReceipt.success).toBe(true);
       if (!parsedReceipt.success) return;
       const receipt = parsedReceipt.data;
-      expect([receipt.sandbox, receipt.sandbox_source]).toEqual([
+      expect([receipt.sandbox, receipt.sandbox_source]).toStrictEqual([
         item.mode,
         item.source,
       ]);
@@ -514,7 +514,9 @@ test.each([false, true])(
       expect(
         f
           .events()
-          .find((event) => event.id === receipt.id && event.kind === "started"),
+          .find(
+            (event) => event["id"] === receipt.id && event.kind === "started",
+          ),
       ).toMatchObject({ sandbox: item.mode, sandbox_source: item.source });
       if (item.source === "continued run") inheritedId = receipt.id;
     }
@@ -567,7 +569,7 @@ appendFileSync(${JSON.stringify(join(f.state, "records.jsonl"))}, JSON.stringify
     writeFileSync(path, `#!/usr/bin/env bun\n${body}\n`);
     chmodSync(path, 0o755);
   }
-  const env = { PATH: `${bin}:${process.env.PATH}` };
+  const env = { PATH: `${bin}:${process.env["PATH"]}` };
   for (const missing of [false, true]) {
     writeFileSync(
       f.ticket,
@@ -592,7 +594,7 @@ appendFileSync(${JSON.stringify(join(f.state, "records.jsonl"))}, JSON.stringify
     expect(
       results.map((result) => result.exitCode),
       results.map((result) => result.stderr.toString()).join("\n"),
-    ).toEqual(missing ? [2, 2] : [0, 0]);
+    ).toStrictEqual(missing ? [2, 2] : [0, 0]);
     for (const result of missing ? results : []) {
       const err = result.stderr.toString().trim();
       expect(err.split("\n")).toHaveLength(1);
@@ -643,7 +645,8 @@ describe("agx worker run --continue pins the prior row", () => {
       f
         .events()
         .find(
-          (event) => event.kind === "started" && event.id === receipt.data.id,
+          (event) =>
+            event.kind === "started" && event["id"] === receipt.data.id,
         ),
     ).toMatchObject({ continues: "codex-run" });
   });
@@ -699,8 +702,8 @@ describe("agx worker run --continue pins the prior row", () => {
     expect(receipt.row).not.toBe("opus-max");
     const ended = f
       .events()
-      .find((event) => event.kind === "ended" && event.id === receipt.id);
-    expect(ended?.vendor_session).not.toBe("next-claude-session-1");
+      .find((event) => event.kind === "ended" && event["id"] === receipt.id);
+    expect(ended?.["vendor_session"]).not.toBe("next-claude-session-1");
   });
 
   test("a continuation that routes sends the ticket verify line and refuted_by to Jev", async () => {
@@ -722,7 +725,7 @@ describe("agx worker run --continue pins the prior row", () => {
       },
     });
     await using _stop = {
-      [Symbol.asyncDispose]: () => recorder.stop(true),
+      [Symbol.asyncDispose]: async () => recorder.stop(true),
     };
     const result = await f.resume("claude-run", {
       JEV_URL: `http://127.0.0.1:${recorder.port}/choice`,
@@ -779,7 +782,7 @@ describe("agx worker run --continue pins the prior row", () => {
     const entry = join(f.root, "fixture-cli.ts");
     writeFileSync(
       entry,
-      `import { mock } from "bun:test";\nconst roster = await import(${JSON.stringify(rosterModule)});\nconst loadRoster = roster.loadRoster;\nmock.module(${JSON.stringify(rosterModule)}, () => ({ ...roster, loadRoster: (options = {}) => loadRoster({ ...options, catalogPath: ${JSON.stringify(catalog)} }) }));\nconst jev = await import(${JSON.stringify(jevModule)});\nmock.module(${JSON.stringify(jevModule)}, () => ({ ...jev, postJev: async () => ({ ok: true, status: 200, text: JSON.stringify({ answers: { worker: { choice: "cross_module" } } }), trace: { endpoint: "fixture", request: null, latency_ms: 0 } }) }));\nconst usage = await import(${JSON.stringify(usageModule)});\nconst available = { available: true, exhausted: false, usage_status: "unknown", preference: "neutral", windows: {} };\nmock.module(${JSON.stringify(usageModule)}, () => ({ ...usage, readRouteUsage: async () => ({ codex: available, claude: available }) }));\n`,
+      `import { mock } from "bun:test";\nimport { Result } from ${JSON.stringify(Bun.resolveSync("better-result", import.meta.dir))};\nconst roster = await import(${JSON.stringify(rosterModule)});\nconst loadRoster = roster.loadRoster;\nmock.module(${JSON.stringify(rosterModule)}, () => ({ ...roster, loadRoster: (options = {}) => loadRoster({ ...options, catalogPath: ${JSON.stringify(catalog)} }) }));\nconst jev = await import(${JSON.stringify(jevModule)});\nmock.module(${JSON.stringify(jevModule)}, () => ({ ...jev, postJev: async () => Result.ok({ status: 200, text: JSON.stringify({ answers: { worker: { choice: "cross_module" } } }), trace: { endpoint: "fixture", request: null, latency_ms: 0 } }) }));\nconst usage = await import(${JSON.stringify(usageModule)});\nconst available = { available: true, exhausted: false, usage_status: "unknown", preference: "neutral", windows: {} };\nmock.module(${JSON.stringify(usageModule)}, () => ({ ...usage, readRouteUsage: async () => ({ codex: available, claude: available }) }));\n`,
     );
     const env = {
       AGX_CONFIG: policy,
@@ -794,7 +797,7 @@ describe("agx worker run --continue pins the prior row", () => {
         .events()
         .map((event) =>
           JSON.stringify(
-            event.kind === "started" && event.id === "codex-run"
+            event.kind === "started" && event["id"] === "codex-run"
               ? Object.assign(event, {
                   row: "luna-max",
                   route: "codex",
@@ -831,7 +834,8 @@ describe("agx worker run --continue pins the prior row", () => {
       f
         .events()
         .find(
-          (event) => event.kind === "started" && event.id === receipt.data.id,
+          (event) =>
+            event.kind === "started" && event["id"] === receipt.data.id,
         ),
     ).toMatchObject({ vendor_session: "codex-thread-1" });
   });
@@ -843,7 +847,7 @@ describe("agx worker run --continue pins the prior row", () => {
       `${f
         .events()
         .map((event) =>
-          event.kind === "started" && event.id === "codex-run"
+          event.kind === "started" && event["id"] === "codex-run"
             ? Object.assign(event, {
                 route: "codex",
                 model: "gpt-6.1-terra",
@@ -906,7 +910,8 @@ describe("agx worker run --continue pins the prior row", () => {
       f
         .events()
         .find(
-          (event) => event.kind === "started" && event.id === receipt.data.id,
+          (event) =>
+            event.kind === "started" && event["id"] === receipt.data.id,
         ),
     ).toMatchObject({
       row: "luna-low",
@@ -920,7 +925,7 @@ describe("agx worker run --continue pins the prior row", () => {
   test("continue contract: a run whose workspace is gone is still refused", async () => {
     const f = await fixture();
     const events = f.events().map((event) =>
-      event.kind === "started" && event.id === "codex-run"
+      event.kind === "started" && event["id"] === "codex-run"
         ? Object.assign(event, {
             workspace: join(f.root, "missing-workspace"),
           })
@@ -1091,7 +1096,7 @@ if (process.argv[2] === "--internal-codex") {
       );
       expect(built.exitCode, built.stderr.toString()).toBe(0);
     }
-    const path = `${bin}:${process.env.PATH}`;
+    const path = `${bin}:${process.env["PATH"]}`;
     const result = await f.resume(
       "codex-run",
       {
@@ -1117,7 +1122,7 @@ if (process.argv[2] === "--internal-codex") {
     expect(receiptResult.success).toBe(true);
     if (!receiptResult.success) return;
     const receipt = receiptResult.data;
-    expect(receipt.execution).toEqual({
+    expect(receipt.execution).toStrictEqual({
       executable_path: compiled ? executable : process.execPath,
       executable_argv: compiled ? [executable] : [process.execPath, entry],
       path_source: "PATH from dispatcher",
@@ -1127,7 +1132,7 @@ if (process.argv[2] === "--internal-codex") {
     );
     expect(report.success).toBe(true);
     if (!report.success) return;
-    expect(report.data.execution).toEqual(receipt.execution);
+    expect(report.data.execution).toStrictEqual(receipt.execution);
     const ended = jsonOf(
       z.looseObject({
         kind: z.string(),

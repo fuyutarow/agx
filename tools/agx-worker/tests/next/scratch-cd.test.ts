@@ -10,11 +10,13 @@ import { startFakeJev } from "#tests/fake-jev.ts";
 
 // Acceptance routes through Jev; a loopback fake keeps the test off the real service.
 const jev = startFakeJev();
-afterAll(() => jev.stop());
+afterAll(async () => jev.stop());
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -50,8 +52,8 @@ test.each([
       expect(exit, err).toBe(0);
     }
     const workerContext = await ticketContext(cwd);
-    expect(workerContext.ok).toBe(true);
-    if (!workerContext.ok) return;
+    expect(workerContext.isOk()).toBe(true);
+    if (workerContext.isErr()) return;
     const ticket = join(repository, "scratch.md");
     const verify = ["pwd", "test -s work.txt", failed ? "false" : "true"];
     await writeFile(
@@ -69,7 +71,7 @@ test.each([
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         "run",
         ticket,
         "--cd",
@@ -123,30 +125,30 @@ test.each([
         expect(parsed.success).toBe(true);
         return parsed.success ? [parsed.data] : [];
       });
-    const started = events.find((event) => event.kind === "started");
+    const started = events.find((event) => event["kind"] === "started");
     expect(started).toBeDefined();
-    expect(started?.cwd).toBe(cwd);
-    expect(started?.workspace).toBe(cwd);
-    expect(started?.route).toBeString();
-    expect(started?.model).toBeString();
-    expect(started?.effort).toBeString();
-    expect(started?.sandbox_effective).toBe(
+    expect(started?.["cwd"]).toBe(cwd);
+    expect(started?.["workspace"]).toBe(cwd);
+    expect(started?.["route"]).toBeString();
+    expect(started?.["model"]).toBeString();
+    expect(started?.["effort"]).toBeString();
+    expect(started?.["sandbox_effective"]).toBe(
       kind === "git" ? "danger-full-access" : "workspace-write",
     );
-    expect(started?.sandbox_effective_source).toBe(
+    expect(started?.["sandbox_effective_source"]).toBe(
       kind === "git"
         ? `host declaration: ${hostPath}: fixture isolation`
         : "built-in default",
     );
     if (kind === "scratch") {
       expect(started).not.toHaveProperty("base_rev");
-      expect(started?.premise_commits).toEqual([]);
+      expect(started?.["premise_commits"]).toStrictEqual([]);
       expect(err).toContain("no repository");
     } else {
-      expect(started?.base_rev).toBe(workerContext.base_rev);
-      expect(started?.base_rev).toMatch(/^[a-f0-9]{40}$/u);
-      expect(started?.premise_commits).toEqual([
-        { premise: "file:input.txt", commit: workerContext.base_rev },
+      expect(started?.["base_rev"]).toBe(workerContext.value.base_rev);
+      expect(started?.["base_rev"]).toMatch(/^[a-f0-9]{40}$/u);
+      expect(started?.["premise_commits"]).toStrictEqual([
+        { premise: "file:input.txt", commit: workerContext.value.base_rev },
       ]);
     }
     const ended = z
@@ -155,12 +157,12 @@ test.each([
         changed_files: z.number(),
         verify: z.array(z.object({ exit: z.number(), log_path: z.string() })),
       })
-      .safeParse(events.find((event) => event.kind === "ended"));
+      .safeParse(events.find((event) => event["kind"] === "ended"));
     expect(ended.success).toBe(true);
     if (!ended.success) return;
     expect(ended.data.outcome).toBe(receipt.data.outcome);
     expect(ended.data.changed_files).toBe(1);
-    expect(ended.data.verify.map((check) => check.exit)).toEqual([
+    expect(ended.data.verify.map((check) => check.exit)).toStrictEqual([
       0,
       0,
       failed ? 1 : 0,

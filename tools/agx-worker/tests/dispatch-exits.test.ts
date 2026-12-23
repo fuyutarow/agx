@@ -20,7 +20,7 @@ import { startFakeJev } from "#tests/fake-jev.ts";
 const ENTRY = fileURLToPath(new URL("../src/next/cli.ts", import.meta.url));
 // Dispatch routes the ticket through Jev; the loopback fake keeps it hermetic.
 const jev = startFakeJev();
-afterAll(() => jev.stop());
+afterAll(async () => jev.stop());
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0))
@@ -84,7 +84,7 @@ function fixture() {
   ]);
   const env: NodeJS.ProcessEnv = {
     ...subprocessEnvironment(),
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     HOME: home,
     XDG_CONFIG_HOME: join(home, "config"),
     XDG_STATE_HOME: join(home, "state"),
@@ -114,8 +114,8 @@ test("dispatch exits after its receipt while the run is still going, and the run
     join(f.state, "current-runs.json"),
     f.state,
   );
-  expect(held.ok).toBe(true);
-  if (!held.ok) return;
+  expect(held.isOk()).toBe(true);
+  if (held.isErr()) return;
   const child = Bun.spawn(
     [process.execPath, ENTRY, "dispatch", f.ticket, "--json"],
     {
@@ -138,7 +138,7 @@ test("dispatch exits after its receipt while the run is still going, and the run
   const exitCode = await child.exited;
   expect(exitCode, await stderr).toBe(0);
   // dispatch is gone and the lock was held the whole time, so it did not wait for the lock.
-  await held.release();
+  await held.value.release();
   expect(receipt).toContain('"id"');
   // The unit was launched before the receipt, and the run is still going when dispatch is gone.
   expect(existsSync(f.started) || (await untilExists(f.started, 5_000))).toBe(

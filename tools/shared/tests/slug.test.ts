@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { validateSlug } from "#src/slug.ts";
 
 test.each(["arena-g3", "a", "0", "123-abc"])("accepts %s unchanged", (slug) => {
-  expect(validateSlug(slug, "agx ticket new")).toEqual(Result.ok(slug));
+  expect(validateSlug(slug, "agx ticket new")).toStrictEqual(Result.ok(slug));
 });
 
 test.each([

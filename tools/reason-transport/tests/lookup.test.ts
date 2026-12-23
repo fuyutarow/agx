@@ -17,13 +17,13 @@ afterEach(async () => {
 });
 
 test("maps both vendors and selects the is_me address", async () => {
-  expect(await lookupAddress(input)).toEqual({
+  expect(await lookupAddress(input)).toStrictEqual({
     kind: "accepted",
     value: "codex/thread-id",
   });
   expect(
     await lookupAddress({ ...input, vendor: "claude", session: "session-id" }),
-  ).toEqual({ kind: "accepted", value: "claude-code/session-id" });
+  ).toStrictEqual({ kind: "accepted", value: "claude-code/session-id" });
 });
 
 test("distinguishes absent, ambiguous, failed and timed out lookups", async () => {
@@ -51,11 +51,11 @@ test("distinguishes absent, ambiguous, failed and timed out lookups", async () =
 test("usage errors do not start a process", async () => {
   const dir = await mkdtemp(join(tmpdir(), "reason-who-"));
   const marker = join(dir, "started");
-  const previous = process.env.WHO_MARKER;
-  process.env.WHO_MARKER = marker;
+  const previous = process.env["WHO_MARKER"];
+  process.env["WHO_MARKER"] = marker;
   cleanups.push(async () => {
-    if (previous === undefined) delete process.env.WHO_MARKER;
-    else process.env.WHO_MARKER = previous;
+    if (previous === undefined) delete process.env["WHO_MARKER"];
+    else process.env["WHO_MARKER"] = previous;
     await rm(dir, { recursive: true, force: true });
   });
   for (const options of [

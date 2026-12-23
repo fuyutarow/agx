@@ -39,8 +39,8 @@ describe("agx ws rm", () => {
 
     const removedDir = wsDir(path, "removed");
     const liveDir = wsDir(path, "live");
-    const trackedDir = join(env.MISE_STATE_DIR ?? "", "tracked-configs");
-    const trustedDir = join(env.MISE_STATE_DIR ?? "", "trusted-configs");
+    const trackedDir = join(env["MISE_STATE_DIR"] ?? "", "tracked-configs");
+    const trustedDir = join(env["MISE_STATE_DIR"] ?? "", "trusted-configs");
     const trackedTargets = (): string[] => symlinkTargets(trackedDir);
     const trustedTargets = (): string[] => symlinkTargets(trustedDir);
     const removedConfig = join(removedDir, "mise.toml");
@@ -85,13 +85,13 @@ describe("agx ws rm", () => {
     }
     const withoutMise = [
       noMiseBin,
-      ...(env.PATH ?? "")
+      ...(env["PATH"] ?? "")
         .split(delimiter)
         .filter((directory) => !existsSync(join(directory, "mise"))),
     ].join(delimiter);
     const dir = wsDir(path, "no-command");
     const config = join(dir, "mise.toml");
-    const state = env.MISE_STATE_DIR ?? "";
+    const state = env["MISE_STATE_DIR"] ?? "";
     const removed = await ws(["rm", "no-command"], path, {
       ...env,
       PATH: withoutMise,
@@ -170,7 +170,7 @@ process.exitCode = await child.exited;
     const removed = await ws(
       ["rm", "registered-fallback"],
       path,
-      baseEnv({ PATH: `${wrapper}:${bin}:${process.env.PATH}` }),
+      baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
     );
     expect(removed.code, removed.err).toBe(0);
     expect(existsSync(dir)).toBe(false);
@@ -201,7 +201,7 @@ process.exitCode = await child.exited;
     const refused = await ws(
       ["rm", "registered-disk-diff"],
       path,
-      baseEnv({ PATH: `${wrapper}:${bin}:${process.env.PATH}` }),
+      baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
     );
     expect(refused.code).toBe(1);
     expect(refused.err).toContain("tracked files differ from main: a.txt");
@@ -238,7 +238,7 @@ process.exitCode = await child.exited;
     const refused = await ws(
       ["rm", "broken-diff"],
       path,
-      baseEnv({ PATH: `${wrapper}:${bin}:${process.env.PATH}` }),
+      baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
     );
     expect(refused.code).toBe(1);
     expect(refused.err).toContain("injected missing working-copy revision");
@@ -275,7 +275,7 @@ process.exitCode = await child.exited;
     const removed = await ws(
       ["rm", "broken-clean"],
       path,
-      baseEnv({ PATH: `${wrapper}:${bin}:${process.env.PATH}` }),
+      baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
     );
     expect(removed.code).toBe(1);
     expect(removed.err).toContain("injected missing working-copy revision");
@@ -327,7 +327,7 @@ process.exitCode = await child.exited;
     const report = await ws(
       ["gc", "--dry-run", "--include-unrecorded"],
       path,
-      baseEnv({ PATH: `${wrapper}:${bin}:${process.env.PATH}` }),
+      baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
     );
     expect(report.code, report.err).toBe(0);
     expect(report.out).toContain(`${dir}\tws\tremovable\t`);
@@ -358,7 +358,7 @@ process.exitCode = await child.exited;
     const report = await ws(
       ["gc", "--dry-run", "--include-unrecorded"],
       path,
-      baseEnv({ PATH: `${wrapper}:${bin}:${process.env.PATH}` }),
+      baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
     );
     expect(report.code, report.err).toBe(0);
     expect(report.out).toContain(`${dir}\tws\tremovable\t`);

@@ -42,7 +42,7 @@ test("worker and verify resolve agx in the running suite even when the link disa
     expect(child.exitCode).toBe(0);
     expect(child.stdout.toString()).toBe("old\n");
   }
-  expect(env.PATH?.split(":")[0]).toBe(suite);
+  expect(env["PATH"]?.split(":")[0]).toBe(suite);
 });
 
 test("source runs and incomplete suites leave PATH unchanged", () => {
@@ -54,10 +54,10 @@ test("source runs and incomplete suites leave PATH unchanged", () => {
   const env = { PATH: "/original/bin" };
   expect(
     withSuitePath(env, ownSuiteDirectory(worker, "/source/cli.ts")),
-  ).toEqual(env);
+  ).toStrictEqual(env);
   expect(
     withSuitePath(env, ownSuiteDirectory(worker, "/$bunfs/root/cli.js")),
-  ).toEqual(env);
+  ).toStrictEqual(env);
 });
 
 test("actual run passes its suite PATH to the worker and verify and records it", async () => {
@@ -104,7 +104,9 @@ test("actual run passes its suite PATH to the worker and verify and records it",
         },
       }),
   });
-  await using _cleanup = { [Symbol.asyncDispose]: () => server.stop(true) };
+  await using _cleanup = {
+    [Symbol.asyncDispose]: async () => server.stop(true),
+  };
   {
     const child = Bun.spawn(
       [executable, "run", ticket, "--cd", root, "--sandbox", "none"],

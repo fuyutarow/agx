@@ -19,7 +19,7 @@ const outside = "/home/someone/.cache/soks-coord/retro/candidates.md";
 describe("claude workspace-write read scope", () => {
   test("allows Read on every absolute path, so a path outside the workspace is readable", () => {
     expect(settings.permissions.allow).toContain("Read(//**)");
-    expect(settings.permissions.allow).toEqual([...CLAUDE_READ_ALLOW]);
+    expect(settings.permissions.allow).toStrictEqual([...CLAUDE_READ_ALLOW]);
     // The rule is anchored at the filesystem root ("//"), not the workspace or home.
     for (const rule of settings.permissions.allow)
       expect(rule.startsWith("Read(//")).toBe(true);
@@ -32,12 +32,12 @@ describe("claude workspace-write read scope", () => {
     const allowWrite = settings.sandbox.filesystem.allowWrite;
     expect(allowWrite).not.toContain(outside);
     expect(allowWrite).not.toContain("/");
-    expect(allowWrite).toEqual([
+    expect(allowWrite).toStrictEqual([
       resolve(input.runTemp),
       "/tmp",
       ...workerWritableRoots({ runDir: input.runDir, source: input.source }),
     ]);
-    expect(settings.permissions.additionalDirectories).toEqual([
+    expect(settings.permissions.additionalDirectories).toStrictEqual([
       resolve(input.runDir),
     ]);
   });

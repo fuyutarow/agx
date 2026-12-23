@@ -16,7 +16,7 @@ export type WaitFlags = Readonly<{
 }>;
 
 const pollMs = (): number => {
-  const raw = Number(process.env.AGX_WAIT_POLL_MS);
+  const raw = Number(process.env["AGX_WAIT_POLL_MS"]);
   return Number.isFinite(raw) && raw >= 5000 ? raw : 5000;
 };
 

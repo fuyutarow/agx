@@ -14,7 +14,7 @@ setDefaultTimeout(60_000);
 const roots: string[] = [];
 afterAll(async () => {
   await Promise.all(
-    roots.map((root) => rm(root, { recursive: true, force: true })),
+    roots.map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -119,8 +119,8 @@ test("a live run holds the current-runs lock only for the publish write", async 
       2_000,
     );
     slowest = Math.max(slowest, performance.now() - began);
-    expect(lock.ok, JSON.stringify(lock)).toBe(true);
-    if (lock.ok) await lock.release();
+    expect(lock.isOk(), JSON.stringify(lock)).toBe(true);
+    if (lock.isOk()) await lock.value.release();
     attempts += 1;
     await Promise.race([flushed, Bun.sleep(20)]);
   }

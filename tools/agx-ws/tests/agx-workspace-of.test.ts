@@ -34,7 +34,7 @@ test("jj-commit in an agx workspace refuses to pick trunk without an explicit bo
     JJ_USER: "fixture",
     JJ_EMAIL: "fixture@example.invalid",
   });
-  delete env.BOOKMARK;
+  delete env["BOOKMARK"];
   const repo = join(scratch, "repo");
   const run = async (cmd: string[], cwd: string) => {
     const child = Bun.spawn(cmd, { cwd, env, stdout: "pipe", stderr: "pipe" });

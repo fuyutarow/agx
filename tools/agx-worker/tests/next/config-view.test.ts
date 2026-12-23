@@ -112,7 +112,7 @@ function fixture(l1: string = L1_POLICY) {
       XDG_CONFIG_HOME: config,
       XDG_STATE_HOME: join(root, "xdg-state"),
       AGX_STATE_DIR: state,
-      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
       ...extra,
     });
     for (const name of [
@@ -207,18 +207,33 @@ test("each repository value reports default, L1 or L2 with its file", () => {
   expect(repository.l1_path).toBe(join(f.repo, "agx.toml"));
   expect(repository.l2_path).toBe(f.l2);
   const values = repository.values;
-  expect(values["tickets"]).toEqual({
+  expect(values["tickets"]).toStrictEqual({
     value: join(f.repo, ".l1-tickets"),
     source: l1,
   });
-  expect(values["ws.trunk"]).toEqual({ value: "main", source: l1 });
-  expect(values["ws.unjudged_warn_hours"]).toEqual({ value: 48, source: l1 });
-  expect(values["check.commands"]).toEqual({ value: ["true"], source: l1 });
-  expect(values["check.timeout_ms"]).toEqual({ value: 5000, source: l1 });
-  expect(values["route.allow"]).toEqual({ value: ["codex"], source: l1 });
-  expect(values["ws.ready"]).toEqual({ value: ["bun install"], source: l2 });
-  expect(values["verify.always"]).toEqual({ value: ["bun check"], source: l2 });
-  expect(values["ws.regenerable"]).toEqual({ value: [], source: "default" });
+  expect(values["ws.trunk"]).toStrictEqual({ value: "main", source: l1 });
+  expect(values["ws.unjudged_warn_hours"]).toStrictEqual({
+    value: 48,
+    source: l1,
+  });
+  expect(values["check.commands"]).toStrictEqual({
+    value: ["true"],
+    source: l1,
+  });
+  expect(values["check.timeout_ms"]).toStrictEqual({ value: 5000, source: l1 });
+  expect(values["route.allow"]).toStrictEqual({ value: ["codex"], source: l1 });
+  expect(values["ws.ready"]).toStrictEqual({
+    value: ["bun install"],
+    source: l2,
+  });
+  expect(values["verify.always"]).toStrictEqual({
+    value: ["bun check"],
+    source: l2,
+  });
+  expect(values["ws.regenerable"]).toStrictEqual({
+    value: [],
+    source: "default",
+  });
 });
 
 test("ws.keep entries are labelled by the layer that declares them", () => {
@@ -226,7 +241,7 @@ test("ws.keep entries are labelled by the layer that declares them", () => {
   const keep = viewOf(f).repository["ws.keep"].entries;
   const l1 = `L1 ${join(f.repo, "agx.toml")}`;
   const l2 = `L2 ${f.l2}`;
-  expect(keep).toEqual([
+  expect(keep).toStrictEqual([
     { value: "ws_from_l1", layers: ["L1"], source: l1 },
     { value: "ws_in_both", layers: ["L1", "L2"], source: `${l1} + ${l2}` },
     { value: "ws_from_l2", layers: ["L2"], source: l2 },
@@ -246,15 +261,15 @@ test("a repository without L1 or L2 reports defaults", () => {
   const { repository } = decode(View, result.stdout);
   expect(repository.l1_path).toBeNull();
   expect(repository.l2_path).toBeNull();
-  expect(repository.values["ws.trunk"]).toEqual({
+  expect(repository.values["ws.trunk"]).toStrictEqual({
     value: "trunk()",
     source: "default",
   });
-  expect(repository.values["route.allow"]).toEqual({
+  expect(repository.values["route.allow"]).toStrictEqual({
     value: null,
     source: "default",
   });
-  expect(repository["ws.keep"].entries).toEqual([]);
+  expect(repository["ws.keep"].entries).toStrictEqual([]);
 });
 
 test("routing equals roster --json policy and auto and names L3 and L1 sources", () => {
@@ -270,11 +285,11 @@ test("routing equals roster --json policy and auto and names L3 and L1 sources",
     }),
     roster.stdout,
   );
-  expect(view.routing.policy).toEqual(parsed.policy);
-  expect(view.routing.auto).toEqual(parsed.auto);
-  expect(view.routing.claude_run).toEqual(parsed.claude_run);
+  expect(view.routing.policy).toStrictEqual(parsed.policy);
+  expect(view.routing.auto).toStrictEqual(parsed.auto);
+  expect(view.routing.claude_run).toStrictEqual(parsed.claude_run);
   expect(view.routing.policy.source).toBe(`file:${f.policy}`);
-  expect(view.routing.values.codex).toEqual({
+  expect(view.routing.values["codex"]).toStrictEqual({
     value: "allowed",
     source: `L1 ${join(f.repo, "agx.toml")}`,
   });
@@ -341,7 +356,7 @@ test("the command writes nothing", () => {
   const after = [f.home, f.config, f.repo, join(f.root, "bin")].flatMap(
     (directory) => list(directory),
   );
-  expect(after).toEqual(before);
+  expect(after).toStrictEqual(before);
   expect(() => statSync(f.state)).toThrow("ENOENT");
   expect(() => statSync(join(f.root, "xdg-state"))).toThrow("ENOENT");
 });
@@ -351,7 +366,7 @@ test("--json parses and human output has one section per layer", () => {
   const human = f.run(["config"]);
   expect(human.exit, human.stderr).toBe(0);
   const headings = human.stdout.split("\n").filter((line) => /^\S/u.test(line));
-  expect(headings.map((line) => line.split(" ")[0])).toEqual([
+  expect(headings.map((line) => line.split(" ")[0])).toStrictEqual([
     "Repository",
     "Routing",
     "Credential",
@@ -362,7 +377,7 @@ test("--json parses and human output has one section per layer", () => {
     Object.keys(
       decode(z.record(z.string(), z.unknown()), json.stdout),
     ).toSorted(),
-  ).toEqual(["credential", "repository", "routing"]);
+  ).toStrictEqual(["credential", "repository", "routing"]);
 });
 
 test("a configuration error exits 2 with the reader's diagnostic", () => {
@@ -377,7 +392,7 @@ test("a configuration error exits 2 with the reader's diagnostic", () => {
 test("the human header lists each layer on its own line", () => {
   const f = fixture();
   const lines = f.run(["config"]).stdout.split("\n");
-  expect(lines.slice(0, lines.indexOf(""))).toEqual([
+  expect(lines.slice(0, lines.indexOf(""))).toStrictEqual([
     `Repository ${f.repo}`,
     `  L1 ${join(f.repo, "agx.toml")}`,
     `  L2 ${f.l2}`,

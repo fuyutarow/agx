@@ -13,7 +13,9 @@ afterEach(async () => {
   await Promise.all(
     tempDirs
       .splice(0)
-      .map((directory) => rm(directory, { recursive: true, force: true })),
+      .map(async (directory) =>
+        rm(directory, { recursive: true, force: true }),
+      ),
   );
 });
 
@@ -52,7 +54,7 @@ describe("repository [route] override", () => {
     const loaded = await loadRoster({ catalogPath, policyPath, repoRoot });
     expect(loaded.isOk()).toBe(true);
     if (loaded.isErr()) return;
-    expect(loaded.value.roster.auto.routes).toEqual(["claude-session"]);
+    expect(loaded.value.roster.auto.routes).toStrictEqual(["claude-session"]);
     expect(Object.hasOwn(loaded.value.roster, "default")).toBe(false);
     expect(routeFilterLabel(loaded.value.roster.auto)).toBe(
       'routes=["claude-session"]',
@@ -72,7 +74,7 @@ describe("repository [route] override", () => {
     });
     expect(loaded.isOk() && user.isOk()).toBe(true);
     if (loaded.isErr() || user.isErr()) return;
-    expect(loaded.value.roster.auto.on_window_exhausted).toEqual(
+    expect(loaded.value.roster.auto.on_window_exhausted).toStrictEqual(
       user.value.roster.auto.on_window_exhausted,
     );
   });
@@ -84,8 +86,8 @@ describe("repository [route] override", () => {
     const user = await loadRoster({ catalogPath, policyPath });
     expect(loaded.isOk() && user.isOk()).toBe(true);
     if (loaded.isErr() || user.isErr()) return;
-    expect(user.value.roster.auto.routes).not.toEqual(["claude-session"]);
-    expect(loaded.value.roster.auto.routes).toEqual(
+    expect(user.value.roster.auto.routes).not.toStrictEqual(["claude-session"]);
+    expect(loaded.value.roster.auto.routes).toStrictEqual(
       user.value.roster.auto.routes,
     );
     expect(Object.hasOwn(loaded.value.roster, "default")).toBe(false);
@@ -100,11 +102,13 @@ describe("repository [route] override", () => {
     const a = await loadRoster({ catalogPath, policyPath, repoRoot: repoA });
     const b = await loadRoster({ catalogPath, policyPath, repoRoot: repoB });
     const user = await loadRoster({ catalogPath, policyPath });
-    expect(a.isOk() && a.value.roster.auto.routes).toEqual(["claude-session"]);
-    expect(user.isOk() && user.value.roster.auto.routes).not.toEqual([
+    expect(a.isOk() && a.value.roster.auto.routes).toStrictEqual([
       "claude-session",
     ]);
-    expect(b.isOk() && b.value.roster.auto.routes).toEqual(
+    expect(user.isOk() && user.value.roster.auto.routes).not.toStrictEqual([
+      "claude-session",
+    ]);
+    expect(b.isOk() && b.value.roster.auto.routes).toStrictEqual(
       user.isOk() && user.value.roster.auto.routes,
     );
   });

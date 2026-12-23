@@ -125,7 +125,7 @@ function startOutsideUnit(
 ): boolean {
   const systemdRun = Bun.which(
     "systemd-run",
-    env.PATH === undefined ? {} : { PATH: env.PATH },
+    env["PATH"] === undefined ? {} : { PATH: env["PATH"] },
   );
   if (systemdRun === null) return false;
   const runtimeMaxSec = Math.ceil(
@@ -224,9 +224,9 @@ export async function sendEndNotice(
     sizeNotice(input.runDirSize) +
     "\nNo reply needed; read: agx worker ls --json";
   const executable =
-    env.PATH === undefined
+    env["PATH"] === undefined
       ? Bun.which("reason-network")
-      : Bun.which("reason-network", { PATH: env.PATH });
+      : Bun.which("reason-network", { PATH: env["PATH"] });
   if (executable === null)
     return {
       status: "unreachable",

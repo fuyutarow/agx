@@ -96,12 +96,12 @@ const MAX_TIMEOUT_S = 14400;
 const DEFAULT_TIMEOUT_S = 900;
 const IDENTICAL_TOOL_ERROR_LIMIT = 5; // Stop a worker that is retrying the same broken call indefinitely.
 const STDIN_WAIT_MS =
-  process.env.AGX_CODEX_TEST_STDIN_WAIT_MS === undefined
+  process.env["AGX_CODEX_TEST_STDIN_WAIT_MS"] === undefined
     ? 30_000
-    : Math.max(1, Number(process.env.AGX_CODEX_TEST_STDIN_WAIT_MS));
+    : Math.max(1, Number(process.env["AGX_CODEX_TEST_STDIN_WAIT_MS"]));
 const PROGRESS_INTERVAL_MS = progressIntervalMs();
 // Test seam: the codex binary to run (a fake in tests). Never a model or sandbox override.
-const CODEX_BIN = process.env.AGX_CODEX_BIN ?? "codex";
+const CODEX_BIN = process.env["AGX_CODEX_BIN"] ?? "codex";
 
 type Outcome =
   | "ok"
@@ -430,7 +430,7 @@ mkdirSync(argv.flags.receiptDir, { recursive: true });
 // --json, --skip-git-repo-check — but no --sandbox and no -C. The sandbox goes in as the config
 // override it is, and the directory is the process's own cwd, which a resumed session also expects.
 const writableRoots = workerWritableRoots({
-  runDir: process.env.AGX_RUN_DIR,
+  runDir: process.env["AGX_RUN_DIR"],
   source: environment,
   declared: argv.flags.writable,
 });
@@ -566,8 +566,8 @@ const heartbeat = setInterval(() => {
 // them PIPE_GRACE_MS after the child itself exits: a killed codex can leave a grandchild holding
 // the pipe open, and the bound must hold even then.
 const PIPE_GRACE_MS = 1_000;
-const graced = (r: Promise<string>): Promise<string> =>
-  proc.exited.then(() =>
+const graced = async (r: Promise<string>): Promise<string> =>
+  proc.exited.then(async () =>
     Promise.race([r, Bun.sleep(PIPE_GRACE_MS).then(() => "")]),
   );
 // stdout is read as it arrives: every JSONL line also feeds the statusline's progress file when
@@ -582,7 +582,7 @@ const tokenPrices =
         cachedInput: selectedPrices.price_cached_in ?? selectedPrices.price_in,
         output: selectedPrices.price_out,
       };
-const progressPath = process.env.AGX_CODEX_PROGRESS_FILE;
+const progressPath = process.env["AGX_CODEX_PROGRESS_FILE"];
 const progress =
   progressPath === undefined
     ? undefined
@@ -591,7 +591,9 @@ let streamed = "";
 const AgentMessage = z.looseObject({
   item: z.looseObject({ type: z.literal("agent_message"), text: z.string() }),
 });
-const recordInterim = interimReturnWriter(process.env.AGX_INTERIM_REPORTS_FILE);
+const recordInterim = interimReturnWriter(
+  process.env["AGX_INTERIM_REPORTS_FILE"],
+);
 const observeReturn = async (line: string): Promise<void> => {
   const message = jsonOf(AgentMessage).safeParse(line);
   if (!message.success || parseReturn(message.data.item.text).kind !== "valid")
@@ -620,7 +622,7 @@ const watchStdinWait = (line: string): void => {
     deadline.abort();
   }, STDIN_WAIT_MS);
 };
-function readEvents(): Promise<string> {
+async function readEvents(): Promise<string> {
   const decoder = new TextDecoder();
   let pending = "";
   const sink = new WritableStream<Uint8Array>({
@@ -690,7 +692,7 @@ const events = eventsRead === "" ? streamed : eventsRead;
 progress?.flush();
 if (progress !== undefined && progress.failedWrites() > 0)
   say(
-    `progress file ${process.env.AGX_CODEX_PROGRESS_FILE}: ${progress.failedWrites()} write(s) failed — the Run: row was not live for them`,
+    `progress file ${process.env["AGX_CODEX_PROGRESS_FILE"]}: ${progress.failedWrites()} write(s) failed — the Run: row was not live for them`,
   );
 
 // Usage is the sum over every turn.completed event (`--json` JSONL); a line that is not JSON, or

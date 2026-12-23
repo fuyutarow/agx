@@ -8,17 +8,17 @@ import {
 
 describe("jevEndpoint", () => {
   test("uses JEV_URL or the caller's default", () => {
-    expect(jevEndpoint("https://default.invalid", {})).toEqual(
+    expect(jevEndpoint("https://default.invalid", {})).toStrictEqual(
       Result.ok("https://default.invalid"),
     );
     expect(
       jevEndpoint("https://default.invalid", {
         JEV_URL: "https://override.invalid",
       }),
-    ).toEqual(Result.ok("https://override.invalid"));
-    expect(jevEndpoint("https://default.invalid", { JEV_URL: "" })).toEqual(
-      Result.ok(""),
-    );
+    ).toStrictEqual(Result.ok("https://override.invalid"));
+    expect(
+      jevEndpoint("https://default.invalid", { JEV_URL: "" }),
+    ).toStrictEqual(Result.ok(""));
   });
 
   test.each(
@@ -37,7 +37,7 @@ describe("jevEndpoint", () => {
         [name]: value,
         JEV_URL: override,
       }),
-    ).toEqual(
+    ).toStrictEqual(
       Result.err(
         new EndpointInvalid({
           message: `${name} is no longer supported; unset it and use JEV_URL instead`,
@@ -51,7 +51,7 @@ describe("jevEndpoint", () => {
         AGX_NEXT_JEV_URL: "",
         JEX_JEV_URL: "",
       }),
-    ).toEqual(
+    ).toStrictEqual(
       Result.err(
         new EndpointInvalid({
           message:
@@ -63,8 +63,8 @@ describe("jevEndpoint", () => {
 });
 
 const testKey = "jev-client-fixture-secret";
-const previousKey = process.env.TYPESAFE_API_KEY;
-process.env.TYPESAFE_API_KEY = testKey;
+const previousKey = process.env["TYPESAFE_API_KEY"];
+process.env["TYPESAFE_API_KEY"] = testKey;
 let connectionHeader: string | null = null;
 const server = Bun.serve({
   hostname: "127.0.0.1",
@@ -85,8 +85,8 @@ const server = Bun.serve({
 
 afterAll(() => {
   void server.stop(true);
-  if (previousKey === undefined) delete process.env.TYPESAFE_API_KEY;
-  else process.env.TYPESAFE_API_KEY = previousKey;
+  if (previousKey === undefined) delete process.env["TYPESAFE_API_KEY"];
+  else process.env["TYPESAFE_API_KEY"] = previousKey;
 });
 
 describe("postJev HTTP handling", () => {
@@ -97,11 +97,11 @@ describe("postJev HTTP handling", () => {
       2_000,
     );
 
-    expect(response.ok).toBe(true);
-    if (!response.ok) return;
-    expect(response.status).toBe(401);
-    expect(response.text).toContain("authentication_error");
-    expect(response.trace.status).toBe(401);
+    expect(response.isOk()).toBe(true);
+    if (response.isErr()) return;
+    expect(response.value.status).toBe(401);
+    expect(response.value.text).toContain("authentication_error");
+    expect(response.value.trace.status).toBe(401);
     expect(connectionHeader).toBe("close");
     expect(JSON.stringify(response)).not.toContain(testKey);
   });

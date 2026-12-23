@@ -9,7 +9,7 @@ export function createTempTracker() {
       return path;
     },
     assertRemoved: () => {
-      expect([...created].filter((path) => existsSync(path))).toEqual([]);
+      expect([...created].filter((path) => existsSync(path))).toStrictEqual([]);
     },
   };
 }

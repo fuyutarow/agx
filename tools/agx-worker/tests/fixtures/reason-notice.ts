@@ -7,7 +7,7 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 // `send` runs with an allowlisted environment (PATH, HOME, REASON_NETWORK_HOME), so it reads its settings from
 // `$REASON_NETWORK_HOME/fake.json` ({ log, mode, awaitSends }); `who` keeps the FAKE_* variables.
 const command = process.argv[2];
-const home = process.env.REASON_NETWORK_HOME;
+const home = process.env["REASON_NETWORK_HOME"];
 const settingsFile = home === undefined ? undefined : join(home, "fake.json");
 const settingsSchema = z.object({
   log: z.string().optional(),
@@ -19,8 +19,8 @@ const settingsResult =
     ? jsonOf(settingsSchema).safeParse(readFileSync(settingsFile, "utf8"))
     : undefined;
 const settings = settingsResult?.success === true ? settingsResult.data : {};
-const log = process.env.FAKE_LOG ?? settings.log ?? "";
-const mode = process.env.FAKE_MODE ?? settings.mode ?? "ok";
+const log = process.env["FAKE_LOG"] ?? settings.log ?? "";
+const mode = process.env["FAKE_MODE"] ?? settings.mode ?? "ok";
 // With awaitSends = N, a send answers only once N sends are in flight: overlap by signal, not by a sleep.
 const awaitSends = Number(settings.awaitSends ?? "0");
 const sendsInFlight = () =>
@@ -34,8 +34,8 @@ const record = (data: object) => {
 if (command === "who" && process.argv[3] === "--json") {
   record({
     command,
-    agent: process.env.REASON_NETWORK_AGENT,
-    session: process.env.REASON_NETWORK_SESSION,
+    agent: process.env["REASON_NETWORK_AGENT"],
+    session: process.env["REASON_NETWORK_SESSION"],
   });
   process.stdout.write(
     JSON.stringify({

@@ -76,7 +76,7 @@ test("reclaim modes preserve effects and JSON envelope", async () => {
     const proc = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         "reclaim-runs",
         "--older-than",
         "14",
@@ -86,7 +86,7 @@ test("reclaim modes preserve effects and JSON envelope", async () => {
         env: {
           ...subprocessEnvironment(),
           AGX_STATE_DIR: state,
-          PATH: `${bin}:${process.env.PATH}`,
+          PATH: `${bin}:${process.env["PATH"]}`,
         },
         stdout: "pipe",
         stderr: "pipe",
@@ -116,7 +116,7 @@ test("reclaim modes preserve effects and JSON envelope", async () => {
       const human = Bun.spawn(
         [
           process.execPath,
-          resolve("tools/agx-worker/src/next/cli.ts"),
+          resolve(join(import.meta.dir, "../../src/next/cli.ts")),
           "reclaim-runs",
           "--older-than",
           "14",
@@ -125,7 +125,7 @@ test("reclaim modes preserve effects and JSON envelope", async () => {
           env: {
             ...subprocessEnvironment(),
             AGX_STATE_DIR: state,
-            PATH: `${bin}:${process.env.PATH}`,
+            PATH: `${bin}:${process.env["PATH"]}`,
           },
           stdout: "pipe",
           stderr: "pipe",
@@ -148,14 +148,14 @@ test("reclaim modes preserve effects and JSON envelope", async () => {
               !line.startsWith("total:"),
           ).length,
       );
-      expect(value.counts.bytes).toBe(
+      expect(value.counts["bytes"]).toBe(
         Number(/^total: (\d+) bytes/mu.exec(humanOut)?.[1]),
       );
-      expect(value.counts.skipped).toBe(
+      expect(value.counts["skipped"]).toBe(
         humanErr.split("\n").filter((line) => line.includes(": skipped:"))
           .length,
       );
-      expect(value.broken).toEqual([]);
+      expect(value.broken).toStrictEqual([]);
       expect(value.complete).toBe(true);
     }
   }

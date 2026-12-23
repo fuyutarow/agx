@@ -20,7 +20,7 @@ test.each([
       `import { requireJjTemplateVersion as check } from ${JSON.stringify(modulePath)}; check(["jj", "log", "-T", "commit_id"]);`,
     ],
     {
-      env: subprocessEnvironment({ PATH: `${dir}:${process.env.PATH}` }),
+      env: subprocessEnvironment({ PATH: `${dir}:${process.env["PATH"]}` }),
       stdout: "pipe",
       stderr: "pipe",
     },
@@ -53,7 +53,7 @@ test("template version is checked once for multiple calls in one process", async
       `import { requireJjTemplateVersion as check } from ${JSON.stringify(modulePath)}; check(["jj", "log", "-T", "commit_id"]); check(["jj", "workspace", "list", "-T", "name"]);`,
     ],
     {
-      env: subprocessEnvironment({ PATH: `${dir}:${process.env.PATH}` }),
+      env: subprocessEnvironment({ PATH: `${dir}:${process.env["PATH"]}` }),
       stdout: "pipe",
       stderr: "pipe",
     },

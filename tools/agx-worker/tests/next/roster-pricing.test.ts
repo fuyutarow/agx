@@ -37,7 +37,9 @@ const PricingProjection = z.looseObject({
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -71,7 +73,7 @@ test("roster --json publishes pricing with missing prices omitted on a fixture",
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
   const roster = parsed.data;
-  expect(roster.auto.routes).toEqual(["codex"]);
+  expect(roster.auto.routes).toStrictEqual(["codex"]);
   expect(roster.choice.find((row) => row.id === "luna-high")).toMatchObject({
     route: "codex",
     price_in: 0.1,

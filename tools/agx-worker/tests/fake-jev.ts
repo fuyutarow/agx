@@ -10,6 +10,6 @@ export function startFakeJev(choice = "mechanical") {
   });
   return {
     url: `http://127.0.0.1:${server.port}/choice`,
-    stop: () => server.stop(true),
+    stop: async () => server.stop(true),
   };
 }

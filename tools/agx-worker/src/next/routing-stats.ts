@@ -63,13 +63,13 @@ export async function routingStats(
       const selections = selected.filter((event) => event.row !== null);
       const picks = selections.filter(
         (event) =>
-          event.audit?.selection_mode === "class" || event.source === "jev",
+          event.audit?.["selection_mode"] === "class" || event.source === "jev",
       );
       const refusals = selected.filter((event) => event.outcome === "refusal");
       const modeCounts: Record<string, number> = {};
       for (const event of [...selections, ...refusals]) {
         let mode = event.source;
-        if (event.audit?.selection_mode === "class") mode = "class";
+        if (event.audit?.["selection_mode"] === "class") mode = "class";
         if (event.outcome === "refusal") mode = "refusal";
         modeCounts[mode] = (modeCounts[mode] ?? 0) + 1;
       }
@@ -81,8 +81,8 @@ export async function routingStats(
       );
       const margins = picks
         .flatMap((event) =>
-          typeof event.audit?.top_margin === "number"
-            ? [event.audit.top_margin]
+          typeof event.audit?.["top_margin"] === "number"
+            ? [event.audit["top_margin"]]
             : [],
         )
         .toSorted((a, b) => a - b);
@@ -131,7 +131,7 @@ export async function routingStats(
           unknown: picks.length - margins.length,
         },
         tb4_removed_all_luna_pick_count: selections.filter(
-          (event) => event.audit?.tb4_removed_all_luna === true,
+          (event) => event.audit?.["tb4_removed_all_luna"] === true,
         ).length,
         refusal_count: refusals.length,
         pre_start_failure_count: selected.filter(

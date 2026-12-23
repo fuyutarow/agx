@@ -34,7 +34,7 @@ test("the contract and the implementation name the same AGX_* variables", () => 
     "in contract.md, absent from source": [
       ...contract.difference(source),
     ].toSorted(),
-  }).toEqual({
+  }).toStrictEqual({
     "in source, missing from contract.md": [],
     "in contract.md, absent from source": [],
   });

@@ -22,7 +22,9 @@ async function withPolicy(contents: string) {
 
 afterEach(async () => {
   await Promise.all(
-    tempDirs.splice(0).map((directory) => rm(directory, { recursive: true })),
+    tempDirs
+      .splice(0)
+      .map(async (directory) => rm(directory, { recursive: true })),
   );
 });
 
@@ -107,7 +109,7 @@ describe("roster loader", () => {
     );
     expect(result.isOk()).toBe(true);
     if (result.isOk())
-      expect(result.value.roster.auto.routes).toEqual(["claude-session"]);
+      expect(result.value.roster.auto.routes).toStrictEqual(["claude-session"]);
   });
 
   test("excluding a row removes it without a default to repair", async () => {

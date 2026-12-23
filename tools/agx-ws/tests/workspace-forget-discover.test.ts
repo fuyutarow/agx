@@ -170,7 +170,7 @@ test("single state directory precedence and retired startup checks preserve data
     join(stateTmpdir(), "agx-state-contract-"),
   );
   await using _cleanup = {
-    [Symbol.asyncDispose]: () =>
+    [Symbol.asyncDispose]: async () =>
       stateFs.rm(root, { recursive: true, force: true }),
   };
   {
@@ -222,7 +222,7 @@ test("single state directory precedence and retired startup checks preserve data
     expect(
       await stateFs.readFile(join(root, "agx-next/sentinel"), "utf8"),
     ).toBe("unchanged");
-    expect(await stateFs.readdir(root)).toEqual(["agx-next"]);
+    expect(await stateFs.readdir(root)).toStrictEqual(["agx-next"]);
     await stateFs.mkdir(join(root, "agx"));
     expect(await stateRefusal(migrationEnv)).toBeUndefined();
   }
@@ -289,7 +289,7 @@ describe("AGX-GC-DISCOVER-REPOS-1025", () => {
     expect(parsed.counts.total).toBe(3);
     expect(
       parsed.repositories.find((r) => r.root === recordRepo)?.sources,
-    ).toEqual(["record"]);
+    ).toStrictEqual(["record"]);
     expect(
       parsed.rows.some(
         (r) => r[0] === wsDir(stateRepo, "protected") && r[2] === "keep",

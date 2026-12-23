@@ -35,9 +35,9 @@ test("bounded tail returns the same complete recent records as a full parse", as
   const streamed = [...new JsonlLineReader(path)];
 
   expect(tail.startOffset).toBeGreaterThan(0);
-  expect(asyncTail).toEqual(tail);
-  expect(recent).toEqual(full.slice(-recent.length));
-  expect(streamed).toEqual(rows);
+  expect(asyncTail).toStrictEqual(tail);
+  expect(recent).toStrictEqual(full.slice(-recent.length));
+  expect(streamed).toStrictEqual(rows);
 });
 
 test("tail stays within the byte window when one record is oversized", () => {
@@ -49,5 +49,5 @@ test("tail stays within the byte window when one record is oversized", () => {
   const tail = readJsonlTailSync(path, 200);
 
   expect(tail.text.length).toBeLessThanOrEqual(200);
-  expect([...jsonlLines(tail.text)]).toEqual([]);
+  expect([...jsonlLines(tail.text)]).toStrictEqual([]);
 });

@@ -45,7 +45,7 @@ describe("vector table", () => {
   for (const v of formatRows) {
     test(`format ${v.cwd} ${v.role} ${v.id}`, () => {
       expect(agentNameFor(v.cwd, v.role, v.id)).toBe(v.name);
-      expect(v.name.split("_").length).toBe(2);
+      expect(v.name.split("_")).toHaveLength(2);
     });
   }
 
@@ -54,7 +54,7 @@ describe("vector table", () => {
       const parsed = parseAgentName(v.name);
       if (v.project === "-") expect(parsed).toBeNull();
       else
-        expect(parsed).toEqual({
+        expect(parsed).toStrictEqual({
           project: v.project,
           role: v.role,
           id: v.id,

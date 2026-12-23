@@ -6,6 +6,6 @@ test("inherited Claude credentials remain available to the wrapper", () => {
     ANTHROPIC_API_KEY: "key",
     ANTHROPIC_AUTH_TOKEN: "token",
   });
-  expect(env.ANTHROPIC_API_KEY).toBe("key");
-  expect(env.ANTHROPIC_AUTH_TOKEN).toBe("token");
+  expect(env["ANTHROPIC_API_KEY"]).toBe("key");
+  expect(env["ANTHROPIC_AUTH_TOKEN"]).toBe("token");
 });

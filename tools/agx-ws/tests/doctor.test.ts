@@ -6,7 +6,7 @@ import { doctorFindings, type DoctorWorkspaceRow } from "#src/doctor.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const scratch = await mkdtemp(join(tmpdir(), "ws-doctor-root-"));
-afterAll(() => rm(scratch, { recursive: true, force: true }));
+afterAll(async () => rm(scratch, { recursive: true, force: true }));
 const cli = join(import.meta.dir, "../src/ws.ts");
 
 test("unset repository override reads strict L2 config; an override bypasses it", async () => {
@@ -100,7 +100,7 @@ function row(
 
 test("workspace findings omit only timer-eligible classes and retain owner actions", () => {
   for (const verdict of ["empty", "landed"]) {
-    expect(doctorFindings([row(verdict, "ws", true)])).toEqual([]);
+    expect(doctorFindings([row(verdict, "ws", true)])).toStrictEqual([]);
     expect(doctorFindings([row(verdict, "ws", false)])).toHaveLength(1);
   }
   for (const kind of ["ws", "outside"] as const) {
@@ -114,7 +114,7 @@ test("workspace findings omit only timer-eligible classes and retain owner actio
       "\tstale\t",
     );
     for (const verdict of ["kept", "keep", "land-temp"])
-      expect(doctorFindings([row(verdict, kind, true)])).toEqual([]);
+      expect(doctorFindings([row(verdict, kind, true)])).toStrictEqual([]);
   }
 });
 
@@ -136,7 +136,7 @@ test("recent recorded workspaces cannot emit landing findings, but retain stale 
     "kept",
     "land-temp",
   ])
-    expect(doctorFindings([recent(verdict)])).toEqual([]);
+    expect(doctorFindings([recent(verdict)])).toStrictEqual([]);
   for (const verdict of ["stale", "abandoned"])
     expect(doctorFindings([recent(verdict)])).toHaveLength(1);
   expect(doctorFindings([recent("empty", "ws", false)])).toHaveLength(1);

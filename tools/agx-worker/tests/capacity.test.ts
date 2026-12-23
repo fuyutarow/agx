@@ -135,7 +135,7 @@ process.exitCode = capacity ? 75 : 0;
     AGX_DISPATCHER_SESSION: "test-dispatcher",
     HOME: f.root,
   };
-  const run = () =>
+  const run = async () =>
     execute(
       [
         "tools/agx-worker/src/next/cli.ts",

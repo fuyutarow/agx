@@ -15,9 +15,11 @@ import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 const roots: string[] = [];
 const servers: ReturnType<typeof Bun.serve>[] = [];
 afterEach(async () => {
-  await Promise.all(servers.splice(0).map((server) => server.stop(true)));
+  await Promise.all(servers.splice(0).map(async (server) => server.stop(true)));
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -30,7 +32,7 @@ test("check validates absolute external reads, not descriptions or ticket body",
   await mkdir(workspace);
   await mkdir(bin);
   await symlink(
-    resolve("tools/agx-worker/src/next/cli.ts"),
+    resolve(join(import.meta.dir, "../../src/next/cli.ts")),
     join(bin, "agx-worker"),
   );
   await writeFile(
@@ -60,17 +62,19 @@ test("check validates absolute external reads, not descriptions or ticket body",
       ...subprocessEnvironment(),
       JEV_URL: `http://127.0.0.1:${server.port}/choice`,
       TYPESAFE_API_KEY: "fixture-only",
-      PATH: `${bin}:${process.env.PATH}`,
+      PATH: `${bin}:${process.env["PATH"]}`,
       AGX_STATE_DIR: join(root, "state"),
       XDG_CONFIG_HOME: join(root, "config"),
       MISE_GLOBAL_CONFIG_FILE: join(root, "mise.toml"),
-      AGX_CONFIG: resolve("tools/agx-worker/src/roster/policy.example.toml"),
+      AGX_CONFIG: resolve(
+        join(import.meta.dir, "../../src/roster/policy.example.toml"),
+      ),
     };
     Reflect.deleteProperty(env, "AGX_NEXT_STATE_DIR");
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx/src/agx.ts"),
+        resolve(join(import.meta.dir, "../../../agx/src/agx.ts")),
         "worker",
         "check",
         ticket,

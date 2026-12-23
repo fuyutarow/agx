@@ -8,13 +8,13 @@ import {
 import { homedir } from "node:os";
 import { onPath } from "@agx/shared/system.ts";
 import { join } from "node:path";
-import { resolveSecret, type KeyLookup } from "@agx/shared/typesafe-key.ts";
+import { resolveSecret, type Secret } from "@agx/shared/typesafe-key.ts";
 import { stateDir } from "#src/state.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
 function fileCredential(): string | undefined {
   const keyPath = join(
-    process.env.HOME ?? homedir(),
+    process.env["HOME"] ?? homedir(),
     ".config",
     "agx",
     "anthropic-api-key",
@@ -32,7 +32,7 @@ function fileCredential(): string | undefined {
   return key;
 }
 
-export type CredentialSource = Extract<KeyLookup, { ok: true }>["source"];
+export type CredentialSource = Secret["source"];
 
 /** Apply the worker's credential policy to its child environment. */
 export function claudeCredential(
@@ -78,12 +78,12 @@ export function claudeCredentialDetails(environment: NodeJS.ProcessEnv): {
     fileCredential,
     "credential file absent or invalid",
   );
-  if (key.ok) {
-    environment.ANTHROPIC_API_KEY = key.key;
-    delete environment.ANTHROPIC_AUTH_TOKEN;
-    return { credential: "api_key", credential_source: key.source };
+  if (key.isOk()) {
+    environment["ANTHROPIC_API_KEY"] = key.value.key;
+    delete environment["ANTHROPIC_AUTH_TOKEN"];
+    return { credential: "api_key", credential_source: key.value.source };
   }
-  if ((environment.ANTHROPIC_AUTH_TOKEN ?? "") !== "")
+  if ((environment["ANTHROPIC_AUTH_TOKEN"] ?? "") !== "")
     return { credential: "api_key", credential_source: "env" };
   return { credential: "subscription" };
 }
@@ -101,7 +101,7 @@ export function recordAttemptCredential(
     credential: "api_key" | "subscription";
     credential_source?: CredentialSource | undefined;
   },
-  file = process.env.AGX_ATTEMPT_START_FILE,
+  file = process.env["AGX_ATTEMPT_START_FILE"],
 ): void {
   if (file === undefined || file === "" || !existsSync(file)) return;
   const existing = StartRecord.safeParse(readFileSync(file, "utf8"));

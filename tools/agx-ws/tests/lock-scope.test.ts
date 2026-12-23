@@ -19,7 +19,7 @@ setDefaultTimeout(60_000);
 const scratch = await mkdtemp(join(tmpdir(), "ws-gc-lock-scope-"));
 const ws = join(import.meta.dir, "../src/ws.ts");
 const realJj = Bun.which("jj");
-afterAll(() => rm(scratch, { recursive: true, force: true }));
+afterAll(async () => rm(scratch, { recursive: true, force: true }));
 let count = 0;
 
 async function fixture(slugs: string[]) {
@@ -31,7 +31,7 @@ async function fixture(slugs: string[]) {
   const env = {
     ...subprocessEnvironment(),
     JJ_CONFIG: "",
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     HOME: join(root, "home"),
     XDG_CONFIG_HOME: join(root, "config"),
     XDG_STATE_HOME: join(root, "state"),
@@ -56,10 +56,10 @@ async function fixture(slugs: string[]) {
     ]);
     return { out, err, code };
   };
-  const jj = (args: string[], cwd = repo) =>
+  const jj = async (args: string[], cwd = repo) =>
     run([realJj ?? "jj", ...args], cwd);
   // These lock-scope fixtures exercise collection races, not the default grace policy.
-  const command = (args: string[]) =>
+  const command = async (args: string[]) =>
     run([
       process.execPath,
       ws,
@@ -68,8 +68,8 @@ async function fixture(slugs: string[]) {
         ? ["--grace-minutes", "0"]
         : []),
     ]);
-  const commandWithEnv = (args: string[]) => {
-    const commandEnv = { ...env, PATH: `${bin}:${process.env.PATH}` };
+  const commandWithEnv = async (args: string[]) => {
+    const commandEnv = { ...env, PATH: `${bin}:${process.env["PATH"]}` };
     const child = Bun.spawn(
       [
         process.execPath,
@@ -269,7 +269,7 @@ for (const existingState of [false, true])
       expect(result.code, result.err).toBe(0);
       expect(result.out).toContain("removable");
       writable.push(result);
-      expect(await snapshot(f.root)).toEqual(before);
+      expect(await snapshot(f.root)).toStrictEqual(before);
     }
     const protectedDirs = [f.root, `${f.repo}.ws`, join(f.root, "config")];
     if (existingState) protectedDirs.push(state);
@@ -283,14 +283,14 @@ for (const existingState of [false, true])
         expect(expected).toBeDefined();
         if (expected === undefined) return;
         // Commit age advances between invocations; compare all other JSON fields.
-        expect(withoutAge(result.out)).toEqual(withoutAge(expected.out));
+        expect(withoutAge(result.out)).toStrictEqual(withoutAge(expected.out));
         // 1.22.38 emits synchronous progress with measured elapsed time.
         expect(
           result.err.replaceAll(/elapsed=\d+\.\d+s/gu, "elapsed=<time>"),
         ).toBe(
           expected.err.replaceAll(/elapsed=\d+\.\d+s/gu, "elapsed=<time>"),
         );
-        expect(await snapshot(f.root)).toEqual(readonlyBefore);
+        expect(await snapshot(f.root)).toStrictEqual(readonlyBefore);
       }
     })().finally(() => {
       for (const dir of protectedDirs) chmodSync(dir, 0o755);

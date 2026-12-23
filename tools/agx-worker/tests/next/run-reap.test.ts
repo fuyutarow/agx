@@ -15,7 +15,9 @@ afterEach(async () => {
     await child.exited;
   }
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -39,14 +41,14 @@ test.if(process.platform === "linux")(
     await Bun.sleep(100);
     const result = await reapRun(runDir);
     expect(result.reaped.count).toBe(1);
-    expect(result.reaped.processes).toEqual([
+    expect(result.reaped.processes).toStrictEqual([
       { pid: marked.pid, argv0: "sleep" },
     ]);
-    expect(result.survivors).toEqual([]);
+    expect(result.survivors).toStrictEqual([]);
     expect(result.reap_status).toBe("complete");
     expect(await marked.exited).not.toBe(0);
     expect(unmarked.exitCode).toBeNull();
-    expect(await reapRun(runDir)).toEqual({
+    expect(await reapRun(runDir)).toStrictEqual({
       reaped: { count: 0, processes: [] },
       survivors: [],
       reap_status: "complete",
@@ -122,7 +124,7 @@ test.if(process.platform === "linux")(
           AGX_CONFIG: resolve(
             "tools/agx-worker/src/roster/policy.example.toml",
           ),
-          PATH: `${root}:${process.env.PATH ?? ""}`,
+          PATH: `${root}:${process.env["PATH"] ?? ""}`,
           REASON_NETWORK_HOME: home,
         },
         stdout: "pipe",
@@ -160,12 +162,12 @@ test.if(process.platform === "linux")(
     expect(reportParsed.success).toBe(true);
     if (!reportParsed.success) return;
     const report = reportParsed.data;
-    expect(report.reaped).toEqual({
+    expect(report.reaped).toStrictEqual({
       count: 1,
       processes: [{ pid, argv0: "sleep" }],
     });
-    expect(ended?.reaped).toEqual(report.reaped);
-    expect(report.survivors).toEqual([]);
+    expect(ended?.reaped).toStrictEqual(report.reaped);
+    expect(report.survivors).toStrictEqual([]);
     for (let i = 0; i < 100; i++) {
       const text = await Bun.file(log)
         .text()

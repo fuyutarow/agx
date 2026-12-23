@@ -27,8 +27,8 @@ test("verification reads a neutral prefix file or an explicitly configured locat
     );
     expect(env).not.toBeInstanceOf(InspectionUnavailable);
     if (InspectionUnavailable.is(env)) return;
-    expect(env.PATH?.split(":")).toContain(join(expected, "bin"));
-    expect(env.PATH?.split(":")).toContain(join(expected, "sbin"));
+    expect(env["PATH"]?.split(":")).toContain(join(expected, "bin"));
+    expect(env["PATH"]?.split(":")).toContain(join(expected, "sbin"));
   }
 });
 
@@ -42,7 +42,7 @@ test("doctor inspects a registered repository and ignores an unregistered git di
   const config = join(root, "config");
   const registry = join(config, "agx/repos");
   await Promise.all(
-    [home, workspace, bin, registry].map((path) =>
+    [home, workspace, bin, registry].map(async (path) =>
       mkdir(path, { recursive: true }),
     ),
   );
@@ -57,7 +57,7 @@ test("doctor inspects a registered repository and ignores an unregistered git di
     AGX_REPOS_ROOT: join(root, "empty-override"),
     AGX_ADDITIONAL_REPO: unregistered,
     XDG_CONFIG_HOME: config,
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
   };
   async function run(
     args: string[],
@@ -114,7 +114,7 @@ test("doctor inspects a registered repository and ignores an unregistered git di
   );
   const cli = [
     process.execPath,
-    resolve("tools/agx-ticket/src/tkt.ts"),
+    resolve(join(import.meta.dir, "../agx-ticket/src/tkt.ts")),
     "doctor",
   ];
   const result = await run(cli);

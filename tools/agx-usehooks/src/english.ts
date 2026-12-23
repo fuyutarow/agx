@@ -94,6 +94,7 @@ function englishProse(text: string): string[] {
   });
 }
 
-export function englishSegments(text: string): Promise<string[]> {
-  return Promise.resolve(englishProse(text));
+// oxlint-disable-next-line typescript/require-await -- the published function returns a promise; its callers await it.
+export async function englishSegments(text: string): Promise<string[]> {
+  return englishProse(text);
 }

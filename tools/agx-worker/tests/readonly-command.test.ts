@@ -14,7 +14,7 @@ import { readonlyCommand } from "@agx/shared/readonly-command.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const root = await mkdtemp(join(tmpdir(), "agx-readonly-"));
-afterAll(() => rm(root, { recursive: true, force: true }));
+afterAll(async () => rm(root, { recursive: true, force: true }));
 
 async function capture(command: ReturnType<typeof readonlyCommand>) {
   const child = Bun.spawn(command.cmd, {
@@ -88,7 +88,7 @@ await Bun.write(${JSON.stringify(target)}, "late").catch(() => {});
   await chmod(jj, 0o755);
   const command = readonlyCommand(["jj", "read-fixture"], root, {
     ...subprocessEnvironment(),
-    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
   });
   const child = Bun.spawn(command.cmd, {
     env: command.env,

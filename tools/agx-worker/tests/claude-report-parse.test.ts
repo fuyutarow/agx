@@ -18,8 +18,8 @@ function parse(receipt: Parameters<typeof receiptReportInput>[0]) {
 describe("claude receipt report parsing", () => {
   test("a valid report in result is the report", () => {
     const parsed = parse({ result: JSON.stringify(report) });
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.report.summary).toBe("done");
+    expect(parsed.isOk()).toBe(true);
+    if (parsed.isOk()) expect(parsed.value.report.summary).toBe("done");
   });
 
   test("structured_output wins over result", () => {
@@ -27,17 +27,17 @@ describe("claude receipt report parsing", () => {
       structured_output: { ...report, summary: "structured" },
       result: JSON.stringify(report),
     });
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.report.summary).toBe("structured");
+    expect(parsed.isOk()).toBe(true);
+    if (parsed.isOk()) expect(parsed.value.report.summary).toBe("structured");
   });
 
   test("a prose result is malformed", () => {
-    expect(parse({ result: "all done, nothing to report" }).ok).toBe(false);
+    expect(parse({ result: "all done, nothing to report" }).isOk()).toBe(false);
   });
 
   test("codex receipt path is unchanged", () => {
     const parsed = parse({ last_message: JSON.stringify(report) });
-    expect(parsed.ok).toBe(true);
+    expect(parsed.isOk()).toBe(true);
     const input = receiptReportInput(
       { last_message: "codex", result: "claude" },
       "line",

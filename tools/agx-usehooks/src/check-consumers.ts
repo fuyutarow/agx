@@ -10,7 +10,11 @@ import { stripVTControlCharacters } from "node:util";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { cli } from "cleye";
-import { listAgxRepos, type ConfigFailure } from "@agx/shared/agx-config.ts";
+import {
+  CONFIG_READ_TIMEOUT_MS,
+  listAgxRepos,
+  type ConfigFailure,
+} from "@agx/shared/agx-config.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 type RegisteredRepo = InferOk<Awaited<ReturnType<typeof listAgxRepos>>>[number];
 export type Consumer = { name: string; root: string } & NonNullable<
@@ -31,7 +35,7 @@ export async function resolveUsehooksConsumers(): Promise<
 type Write = (text: string) => void;
 const stdout: Write = (text) => void process.stdout.write(text);
 
-const exists = (path: string) =>
+const exists = async (path: string) =>
   stat(path)
     .then(() => true)
     .catch(() => false);
@@ -353,7 +357,14 @@ async function jj(repo: string, argv: string[]): Promise<ArrayBuffer | Error> {
       "--at-operation=@",
       ...argv,
     ],
-    { cwd: repo, stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+    {
+      cwd: repo,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: CONFIG_READ_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+    },
   );
   const [out, err, exit] = await Promise.all([
     new Response(child.stdout).arrayBuffer(),
@@ -438,9 +449,9 @@ export async function main(): Promise<number> {
     );
     return 1;
   }
-  const repo = resolve(process.env.USEHOOKS_REPO_ROOT ?? process.cwd());
+  const repo = resolve(process.env["USEHOOKS_REPO_ROOT"] ?? process.cwd());
   const workspace = join(repo, "tools/agx-usehooks");
-  const revision = process.env.USEHOOKS_BASE ?? "alpha";
+  const revision = process.env["USEHOOKS_BASE"] ?? "alpha";
   const temporary = await mkdtemp(join(tmpdir(), "agx-usehooks-base-"));
   await using _temporary = {
     [Symbol.asyncDispose]: async () => {

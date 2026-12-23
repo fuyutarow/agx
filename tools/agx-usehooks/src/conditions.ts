@@ -12,7 +12,11 @@ import {
   parseActiveMarker,
   type ActiveMarkerReader,
 } from "@agx/shared/dispatch-state.ts";
-import { sampleGpu } from "@agx/shared/gpu-samples.ts";
+import {
+  gpuEstimate,
+  gpuStateFailure,
+  readGpuState,
+} from "@agx/shared/gpu-samples.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import type { HookContext } from "#src/runtime.ts";
 import { projectCwd } from "#src/attribution.ts";
@@ -130,7 +134,7 @@ async function runsInDir(
       .filter(
         (name) => name.endsWith(".json") && !name.endsWith(".progress.json"),
       )
-      .map((name) => liveMarker(join(dir, name), session, ctx)),
+      .map(async (name) => liveMarker(join(dir, name), session, ctx)),
   );
   return {
     runs: rows.flatMap(({ run }) => (run === undefined ? [] : [run])),
@@ -138,7 +142,7 @@ async function runsInDir(
   };
 }
 
-function selectRuns(
+async function selectRuns(
   session: string | null | undefined,
   options: RunStateOptions,
   ctx: HookContext,
@@ -147,7 +151,7 @@ function selectRuns(
     async () => {
       const roots = [...new Set(options.stateDirs ?? [dispatchStateDir()])];
       const rows = await Promise.all(
-        roots.map((root) =>
+        roots.map(async (root) =>
           onPathAsync(root, async () => runsInDir(root, session, ctx)).then(
             (found) => found.unwrapOr({ runs: [], unreadable: 0 }),
           ),
@@ -167,7 +171,7 @@ function selectRuns(
 }
 
 /** Live workers and unreadable marker count, with missing-identity markers skipped silently. */
-export function scanRuns(
+export async function scanRuns(
   ctx: HookContext,
   filter: RunFilter = {},
 ): Promise<RunScan> {
@@ -175,7 +179,7 @@ export function scanRuns(
 }
 
 /** Live PIDs, optionally restricted to the dispatcher's exact Claude session ID. */
-export function runningRuns(
+export async function runningRuns(
   ctx: HookContext,
   filter: RunFilter = {},
 ): Promise<Runs> {
@@ -185,7 +189,7 @@ export function runningRuns(
 }
 
 /** Live runs without dispatcher_session whose marker cwd belongs to this project. */
-export function unattributedRuns(
+export async function unattributedRuns(
   ctx: HookContext,
   options: RunStateOptions = {},
 ): Promise<Runs> {
@@ -232,23 +236,24 @@ async function command(
 
 /** First NVIDIA GPU, with shared jittered history; null averages need more samples. */
 export async function gpu(
-  ctx: HookContext,
+  _ctx: HookContext,
   search: { path?: string; fallbacks?: string[]; statePath?: string } = {},
 ): Promise<Gpu> {
-  const result = await sampleGpu({
-    ...search,
-    cwd: ctx.cwd,
-    timeoutMs: LIMIT_MS,
-  });
+  const state = await readGpuState(search.statePath);
+  const now = Temporal.Now.instant().epochMilliseconds;
+  const why = gpuStateFailure(state, now);
+  const estimate = gpuEstimate(state?.samples ?? [], now);
+  const stale = estimate === "unknown" ? "stale (no GPU sample)" : undefined;
+  const unavailable = why ?? stale;
   return validated(
     GpuSchema,
-    result.ok ? result.value : { unavailable: result.why },
+    unavailable === undefined ? estimate : { unavailable },
     { unavailable: "agx-usehooks contract invalid" },
   );
 }
 
 /** Hours since the oldest modified file reported by jj diff; clean/unavailable is zero. */
-export function dirtyFor(ctx: HookContext): Promise<number> {
+export async function dirtyFor(ctx: HookContext): Promise<number> {
   return bounded(async () => {
     const out = await command(
       ["jj", "diff", "--name-only", "--no-pager"],
@@ -268,7 +273,7 @@ export function dirtyFor(ctx: HookContext): Promise<number> {
       );
     });
     const times = await Promise.all(
-      safe.map((path) =>
+      safe.map(async (path) =>
         onPathAsync(path, async () => (await stat(path)).mtimeMs).then(
           (modified) => modified.unwrapOr(Infinity),
         ),
@@ -296,7 +301,7 @@ function recordAliases(
 }
 
 /** Finished returned runs without an explicit acceptance mark. */
-export function unackedReturns(_ctx: HookContext): Promise<Run[]> {
+export async function unackedReturns(_ctx: HookContext): Promise<Run[]> {
   return bounded(async () => {
     const { text } = await readJsonlTail(
       join(dispatchStateDir(), "runs.jsonl"),

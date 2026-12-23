@@ -31,7 +31,7 @@ const tabRows = (out: string) =>
     .map((line) => line.split("\t"));
 setDefaultTimeout(120_000);
 const scratch = mkdtempSync(join(tmpdir(), "agx-ws-gc-contract-"));
-const wsCli = process.env.GC_WS_CLI ?? join(import.meta.dir, "../src/ws.ts");
+const wsCli = process.env["GC_WS_CLI"] ?? join(import.meta.dir, "../src/ws.ts");
 const jj = Bun.which("jj") ?? "jj";
 let repoCount = 0;
 
@@ -94,7 +94,7 @@ async function fixture(
   const baseEnv = {
     ...subprocessEnvironment(),
     GC_CALLS_FILE: undefined,
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     HOME: home,
     XDG_STATE_HOME: state,
     AGX_STATE_DIR: join(state, "agx"),
@@ -174,13 +174,13 @@ async function expectMatchesExplicit(
   if (flags.includes("--json")) {
     const actual = envelope(result.out);
     const expected = envelope(explicit.out);
-    expect({ ...actual, rows: withoutAge(actual.rows) }).toEqual({
+    expect({ ...actual, rows: withoutAge(actual.rows) }).toStrictEqual({
       ...expected,
       rows: withoutAge(expected.rows),
     });
     return;
   }
-  expect(withoutAge(tabRows(result.out))).toEqual(
+  expect(withoutAge(tabRows(result.out))).toStrictEqual(
     withoutAge(tabRows(explicit.out)),
   );
 }
@@ -270,7 +270,7 @@ test("gc modes preserve effects and JSON envelope", async () => {
             row[2] === "collected" || row[5]?.endsWith("; removed") === true,
         ).length,
       );
-      expect(value.counts.kept.removable).toBe(
+      expect(value.counts.kept["removable"]).toBe(
         workspaces.filter((row) => row[2] === "removable").length,
       );
       const retained = workspaces.filter(
@@ -302,12 +302,12 @@ test("gc modes preserve effects and JSON envelope", async () => {
           retained.filter((row) => matches(row)).length,
         );
       });
-      expect(value.counts.kept.other).toBe(
+      expect(value.counts.kept["other"]).toBe(
         retained.filter(
           (row) => !Object.values(indicators).some((matches) => matches(row)),
         ).length,
       );
-      expect(value.broken).toEqual([]);
+      expect(value.broken).toStrictEqual([]);
       expect(value.complete).toBe(true);
     }
   }
@@ -321,13 +321,13 @@ function withoutAge(rows: string[][]) {
 
 test("report comparison ignores only the changing age column", () => {
   const row = ["/workspace", "ws", "removable", "change", "now", "reason"];
-  expect(withoutAge([row])).toEqual(
+  expect(withoutAge([row])).toStrictEqual(
     withoutAge([[...row.slice(0, 4), "1 second ago", "reason"]]),
   );
-  expect(withoutAge([row])).toEqual(
+  expect(withoutAge([row])).toStrictEqual(
     withoutAge([[...row.slice(0, 4), "2 minutes ago", "reason"]]),
   );
-  expect(withoutAge([row])).not.toEqual(
+  expect(withoutAge([row])).not.toStrictEqual(
     withoutAge([[...row.slice(0, 2), "keep", ...row.slice(3)]]),
   );
 });

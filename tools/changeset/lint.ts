@@ -11,7 +11,7 @@ export async function lintChangesets(root: string): Promise<string[]> {
   const problems: string[] = [];
   const paths = (
     await Promise.all(
-      [".changes/*.md", "tools/*/.changes/*.md"].map((pattern) =>
+      [".changes/*.md", "tools/*/.changes/*.md"].map(async (pattern) =>
         Array.fromAsync(
           new Bun.Glob(pattern).scan({ cwd: root, dot: true, onlyFiles: true }),
         ),

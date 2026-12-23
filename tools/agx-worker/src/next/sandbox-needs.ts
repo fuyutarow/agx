@@ -9,8 +9,9 @@ import {
   sep,
 } from "node:path";
 
-const text = (path: string) => readFile(path, "utf8").catch(() => null);
-const canonical = (path: string) => realpath(path).catch(() => resolve(path));
+const text = async (path: string) => readFile(path, "utf8").catch(() => null);
+const canonical = async (path: string) =>
+  realpath(path).catch(() => resolve(path));
 const inside = (root: string, path: string) => {
   const tail = relative(root, path);
   return (

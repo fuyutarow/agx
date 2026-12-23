@@ -4,17 +4,19 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 test("test preload confines temporary files to the process directory", () => {
-  const runParent = process.env.AGX_TEST_RUN_DIR ?? "";
+  const runParent = process.env["AGX_TEST_RUN_DIR"] ?? "";
   expect(basename(runParent).startsWith("agx-test-run-ns-")).toBe(true);
   expect(tmpdir().startsWith(`${runParent}/`)).toBe(true);
-  expect(process.env.TMPDIR).toBe(tmpdir());
+  expect(process.env["TMPDIR"]).toBe(tmpdir());
   const child = mkdtempSync(join(tmpdir(), "fixture-"));
   expect(dirname(child)).toBe(tmpdir());
   expect(existsSync(child)).toBe(true);
 });
 
 test("test preload guards reason-network on PATH", () => {
-  const binary = Bun.which("reason-network", { PATH: process.env.PATH ?? "" });
+  const binary = Bun.which("reason-network", {
+    PATH: process.env["PATH"] ?? "",
+  });
   expect(binary).toBe(join(tmpdir(), "guard-bin", "reason-network"));
   if (binary === null) return;
   const result = Bun.spawnSync([binary]);

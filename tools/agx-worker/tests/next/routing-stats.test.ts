@@ -112,7 +112,7 @@ const stats = (
   env: NodeJS.ProcessEnv,
   extra = ["--routing", "--window", "24h"],
 ) => {
-  const cwd = env.AGX_TEST_CWD!;
+  const cwd = env["AGX_TEST_CWD"]!;
   expect(cwd).toContain("agx-routing-stats-");
   return Bun.spawnSync([...args, "stats", ...extra], {
     env,
@@ -225,14 +225,14 @@ test("stats contract: designed selections are not counted as fallback", () => {
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
   expect(parsed.data.selection_count).toBe(4);
-  expect(parsed.data.selection_mode_counts).toEqual({
+  expect(parsed.data.selection_mode_counts).toStrictEqual({
     class: 1,
     "fallback-missing-answer": 1,
     "fallback-invalid-class": 1,
     refusal: 1,
   });
   expect(parsed.data.fallback_count).toBe(2);
-  expect(parsed.data.per_row_pick_counts).toEqual({ fixture: 3 });
+  expect(parsed.data.per_row_pick_counts).toStrictEqual({ fixture: 3 });
 });
 
 test("public CLI filters window and host, with Jev denominator excluding fallbacks", () => {
@@ -261,7 +261,7 @@ test("public CLI filters window and host, with Jev denominator excluding fallbac
     Temporal.Instant.from(data.observation.end).epochMilliseconds -
       Temporal.Instant.from(data.observation.start).epochMilliseconds,
   ).toBe(86_400_000);
-  expect(data.jev).toEqual({
+  expect(data.jev).toStrictEqual({
     pick_count: 2,
     denominator: 2,
     codex_pick_count: 1,
@@ -283,7 +283,7 @@ test("public CLI filters window and host, with Jev denominator excluding fallbac
 test("empty history has null share and unknown subscription is not capability failure", () => {
   const { env } = fixture();
   const data = report(stats(env));
-  expect(data.jev).toEqual({
+  expect(data.jev).toStrictEqual({
     pick_count: 0,
     denominator: 0,
     codex_pick_count: 0,
@@ -366,7 +366,7 @@ test("timing contract: subscription clock", () => {
     expect(result.stderr.toString()).toBe("");
     return result.stdout.toString();
   });
-  expect(verdicts).toEqual([expected, expected]);
+  expect(verdicts).toStrictEqual([expected, expected]);
 });
 
 test("incomplete journal tail is explicit, malformed complete rows fail collection", () => {
@@ -402,12 +402,12 @@ test("stats rejects invalid windows and incompatible flags", () => {
 });
 
 test("shared window parser produces exact half-open bounds", () => {
-  expect(statsWindow("24h", 100_000_000)).toEqual({
+  expect(statsWindow("24h", 100_000_000)).toStrictEqual({
     startMs: 13_600_000,
     endMs: 100_000_000,
     durationMs: 86_400_000,
   });
-  expect(statsWindow("1m", 100_000)).toEqual({
+  expect(statsWindow("1m", 100_000)).toStrictEqual({
     startMs: 40_000,
     endMs: 100_000,
     durationMs: 60_000,
@@ -423,7 +423,9 @@ test("real roster CLI selections are persisted before any worker starts", async 
     fetch: () =>
       Response.json({ answers: { worker: { choice: "mechanical" } } }),
   });
-  await using _cleanup = { [Symbol.asyncDispose]: () => server.stop(true) };
+  await using _cleanup = {
+    [Symbol.asyncDispose]: async () => server.stop(true),
+  };
   {
     const ticket = join(root, "ticket.md");
     writeFileSync(
@@ -509,8 +511,8 @@ test("audit statistics count rows and margins independently of refusals and laun
   ).safeParse(result.stdout.toString());
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
-  expect(parsed.data.per_row_pick_counts).toEqual({ [pick.row]: 2 });
-  expect(parsed.data.top1_minus_top2_margins).toEqual({
+  expect(parsed.data.per_row_pick_counts).toStrictEqual({ [pick.row]: 2 });
+  expect(parsed.data.top1_minus_top2_margins).toStrictEqual({
     count: 1,
     values: [0.04],
     unknown: 0,

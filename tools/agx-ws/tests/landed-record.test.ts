@@ -21,9 +21,9 @@ type Fixture = {
 
 const isolatedEnvironment = (): NodeJS.ProcessEnv => {
   const env = { ...subprocessEnvironment() };
-  delete env.AGX_NEXT_STATE_DIR;
-  delete env.AGX_DOCTOR_HOME;
-  delete env.AGX_DOCTOR_WORKSPACE;
+  delete env["AGX_NEXT_STATE_DIR"];
+  delete env["AGX_DOCTOR_HOME"];
+  delete env["AGX_DOCTOR_WORKSPACE"];
   return env;
 };
 
@@ -70,7 +70,7 @@ async function fixture(config = ""): Promise<Fixture> {
   ]);
   const env: NodeJS.ProcessEnv = {
     ...isolatedEnvironment(),
-    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
     HOME: home,
     XDG_STATE_HOME: join(home, "state"),
     XDG_CONFIG_HOME: join(root, "config"),
@@ -92,7 +92,7 @@ async function fixture(config = ""): Promise<Fixture> {
   await Bun.write(join(bin, "stat"), "#!/bin/sh\nprintf 'ext4\\n'\n");
   await Bun.write(join(bin, "mise"), "#!/bin/sh\nexit 0\n");
   await Promise.all(
-    ["agx", "stat", "mise"].map((name) => chmod(join(bin, name), 0o755)),
+    ["agx", "stat", "mise"].map(async (name) => chmod(join(bin, name), 0o755)),
   );
   await Bun.write(records, "[]");
 
@@ -143,7 +143,7 @@ async function withFixture(
 ): Promise<void> {
   const created = await fixture(config);
   await using _cleanup = {
-    [Symbol.asyncDispose]: () =>
+    [Symbol.asyncDispose]: async () =>
       rm(created.root, { recursive: true, force: true }),
   };
   await action(created);
@@ -218,7 +218,7 @@ test("refuses an unreachable commit without writing a record", async () => {
     const res = await wsCommand(f, "landed", "unreachable", "ws_unreachable@");
     expect(res.code).not.toBe(0);
     expect(res.err).toContain("not reachable from trunk");
-    expect(existsSync(join(f.env.AGX_STATE_DIR ?? "", "ws-landed"))).toBe(
+    expect(existsSync(join(f.env["AGX_STATE_DIR"] ?? "", "ws-landed"))).toBe(
       false,
     );
     expect(existsSync(path)).toBe(true);

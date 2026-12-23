@@ -53,7 +53,7 @@ describe("foldClaudeEvent", () => {
       JSON.stringify({ type: "system", subtype: "init" }),
       "not json",
     ])
-      expect(foldClaudeEvent(t, line)).toEqual(t);
+      expect(foldClaudeEvent(t, line)).toStrictEqual(t);
   });
 });
 
@@ -63,7 +63,7 @@ test("resultEvent: the last result event, or undefined when the run never finish
     JSON.stringify({ type: "result", result: "OK" }),
     "",
   ].join("\n");
-  expect(resultEvent(out)?.result).toBe("OK");
+  expect(resultEvent(out)?.["result"]).toBe("OK");
   expect(resultEvent(assistant([]))).toBeUndefined();
 });
 
@@ -88,7 +88,7 @@ test("the final Claude billed amount is retained alongside usage", () => {
   });
   const tally = foldClaudeEvent(emptyTally(), result);
   expect(tally.totalCostUsd).toBe(0.42);
-  expect(tally.usage).toEqual({
+  expect(tally.usage).toStrictEqual({
     input_tokens: 100,
     output_tokens: 20,
   });
@@ -106,7 +106,7 @@ test("assistant stream events expose usage before the final result arrives", () 
       content: [],
     },
   });
-  expect(foldClaudeEvent(emptyTally(), event).usage).toEqual({
+  expect(foldClaudeEvent(emptyTally(), event).usage).toStrictEqual({
     input_tokens: 80,
     cached_input_tokens: 30,
     output_tokens: 12,
@@ -123,8 +123,8 @@ test("partial Claude usage preserves unknowns and final totals replace event sum
     event("assistant", { input_tokens: 0 }),
   );
   const next = foldClaudeEvent(first, event("assistant", { output_tokens: 5 }));
-  expect(next.usage).toEqual({ input_tokens: 0, output_tokens: 5 });
+  expect(next.usage).toStrictEqual({ input_tokens: 0, output_tokens: 5 });
   expect(
     foldClaudeEvent(next, event("result", { output_tokens: 3 })).usage,
-  ).toEqual({ output_tokens: 3 });
+  ).toStrictEqual({ output_tokens: 3 });
 });

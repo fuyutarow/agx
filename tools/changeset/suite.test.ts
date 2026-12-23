@@ -9,7 +9,9 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -129,7 +131,7 @@ async function git(root: string, args: string[]) {
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
   ]);
-  expect({ exit, stderr }).toEqual({ exit: 0, stderr: "" });
+  expect({ exit, stderr }).toStrictEqual({ exit: 0, stderr: "" });
   return stdout;
 }
 

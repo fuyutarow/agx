@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const mode = process.env.AGX_OUTCOME_FIXTURE;
+const mode = process.env["AGX_OUTCOME_FIXTURE"];
 const report = {
   summary: `fixture ${mode}`,
   // Deliberately lie: workspace evidence, rather than this list, controls the outcome.
@@ -29,7 +29,10 @@ if (mode === "timeout") {
 if (mode === "capacity") receipt = { outcome: "capacity", report };
 // The first attempt reports capacity; the reroute to another row then returns the normal report.
 if (mode === "capacity-once") {
-  const marker = join(process.env.AGX_RUN_DIR ?? ".", "capacity-once.marker");
+  const marker = join(
+    process.env["AGX_RUN_DIR"] ?? ".",
+    "capacity-once.marker",
+  );
   if (existsSync(marker)) receipt = report;
   else {
     writeFileSync(marker, "first attempt\n");
@@ -43,7 +46,7 @@ if (mode === "string-report") receipt = { report: JSON.stringify(report) };
 if (mode === "trailing-text")
   receipt = { last_message: `${JSON.stringify(report)}\nextra text` };
 const writeRunResult = (contents: string): boolean => {
-  const runDir = process.env.AGX_RUN_DIR;
+  const runDir = process.env["AGX_RUN_DIR"];
   if (runDir === undefined) {
     process.stderr.write("AGX_RUN_DIR is missing\n");
     process.exitCode = 1;

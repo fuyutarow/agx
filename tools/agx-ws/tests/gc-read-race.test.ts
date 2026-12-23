@@ -36,7 +36,7 @@ test.each(["read", "exception"])(
       XDG_CONFIG_HOME: join(home, ".config"),
       XDG_STATE_HOME: join(parent, "state"),
       AGX_STATE_DIR: join(parent, "state", "agx"),
-      PATH: `${bin}:${process.env.PATH}`,
+      PATH: `${bin}:${process.env["PATH"]}`,
       JJ_USER: "test",
       JJ_EMAIL: "test@example.test",
     };

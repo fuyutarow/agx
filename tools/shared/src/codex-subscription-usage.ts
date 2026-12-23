@@ -250,7 +250,7 @@ export async function readCodexSubscriptionUsage(
   // Bound concurrent metadata reads rather than serially waiting on thousands of old files.
   for (let offset = 0; offset < paths.length; offset += 8192) {
     const batch = await Promise.all(
-      paths.slice(offset, offset + 8192).map((path) =>
+      paths.slice(offset, offset + 8192).map(async (path) =>
         stat(path).then(
           (info) =>
             info.isFile() && nowMs - info.mtimeMs <= maxAgeMs

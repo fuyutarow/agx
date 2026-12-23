@@ -57,7 +57,7 @@ test("ws contract: rm help names the discard-broken patch path and the landed ru
   const patch = removed.err.match(/ws: saved patch ([^\n]+)/u)?.[1];
   expect(patch).toBeDefined();
   expect(dirname(patch ?? "")).toBe(
-    join(fixture.env.AGX_STATE_DIR ?? "", "ws-rm"),
+    join(fixture.env["AGX_STATE_DIR"] ?? "", "ws-rm"),
   );
 });
 
@@ -85,7 +85,7 @@ test("ws contract: rm --discard-broken saves the patch then removes a broken wor
     ...new Uint8Array(
       await Bun.file(join(fixture.path, "binary.dat")).arrayBuffer(),
     ),
-  ]).toEqual([0, 1, 2, 255]);
+  ]).toStrictEqual([0, 1, 2, 255]);
   expect(existsSync(fixture.dir)).toBe(false);
   expect((await jj(["workspace", "list"], fixture.path)).out).not.toContain(
     "ws_save-patch:",
@@ -239,7 +239,7 @@ process.exitCode = await child.exited;
   const result = await ws(
     ["rm", "compare-failure"],
     path,
-    baseEnv({ PATH: `${wrapper}:${bin}:${process.env.PATH}` }),
+    baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
   );
   expect(result.code).toBe(1);
   expect(result.err).toContain("injected comparison failure");
@@ -294,7 +294,7 @@ test("ws contract: cleanup failure reports the already removed workspace as remo
   const result = await ws(
     ["rm", "cleanup-failure"],
     path,
-    baseEnv({ PATH: `${wrapper}:${bin}:${process.env.PATH}` }),
+    baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
   );
   expect(result.code, result.err).toBe(0);
   expect(result.err).toContain("tombstone cleanup failed");
@@ -440,26 +440,10 @@ describe("AGX-GC-UNTRACKED-KEEP-1024", () => {
       `#!/usr/bin/env bun\nconst args = process.argv.slice(2); const perWorkspaceInventory = process.cwd() !== ${JSON.stringify(path)} && args.includes("list") && args.includes("file"); if (perWorkspaceInventory) { await Bun.write(${JSON.stringify(trace)}, "called"); process.stderr.write("unexpected per-workspace inventory"); process.exit(1); } const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], { stdin: "ignore", stdout: "inherit", stderr: "inherit" }); process.exitCode = await child.exited;\n`,
     );
     chmodSync(fake, 0o755);
-    const workspaceList = await run(
-      [
-        "jj",
-        "--ignore-working-copy",
-        "--at-operation=@",
-        "-R",
-        path,
-        "workspace",
-        "list",
-        "-T",
-        'json({"name" => self.name(), "root" => self.root(), "target" => self.target().commit_id(), "change" => self.target().change_id().short(12), "age" => self.target().committer().timestamp().ago()}) ++ "\\n"',
-      ],
-      path,
-      baseEnv({ PATH: `${errorBin}:${bin}:${process.env.PATH}` }),
-    );
-    console.log(`workspace list debug: ${JSON.stringify(workspaceList)}`);
     const result = await ws(
       ["gc", "--include-unrecorded", "--dry-run", "--json"],
       path,
-      baseEnv({ PATH: `${errorBin}:${bin}:${process.env.PATH}` }),
+      baseEnv({ PATH: `${errorBin}:${bin}:${process.env["PATH"]}` }),
     );
     expect(result.code, result.err + result.out).toBe(0);
     expect(result.out).toContain('"removable"');
@@ -482,7 +466,7 @@ describe("AGX-GC-UNTRACKED-KEEP-1024", () => {
       `#!/usr/bin/env bun\nconst args = process.argv.slice(2); const perWorkspaceInventory = process.cwd() !== ${JSON.stringify(path)} && args.includes("list") && args.includes("file"); if (perWorkspaceInventory) { await Bun.write(${JSON.stringify(trace)}, "called"); await Bun.sleep(1250); } const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], { stdin: "ignore", stdout: "inherit", stderr: "inherit" }); process.exitCode = await child.exited;\n`,
     );
     chmodSync(fake, 0o755);
-    const env = baseEnv({ PATH: `${slowBin}:${bin}:${process.env.PATH}` });
+    const env = baseEnv({ PATH: `${slowBin}:${bin}:${process.env["PATH"]}` });
     const completed = await ws(
       ["gc", "--include-unrecorded", "--dry-run", "--inventory-seconds", "1"],
       path,
@@ -579,7 +563,7 @@ describe("ws contract: shared agx.toml [ws] policy", () => {
       `schema = 1\nroot = ${JSON.stringify(path)}\n[ws]\nkeep = "invalid"\n`,
     );
     await using _cleanup = {
-      [Symbol.asyncDispose]: () => unlink(policyPath),
+      [Symbol.asyncDispose]: async () => unlink(policyPath),
     };
     for (const args of [
       ["add", "other"],
@@ -761,7 +745,7 @@ test("ws contract: an older jj is refused before any call with the required vers
   const result = await ws(
     ["gc", "--all", "--dry-run"],
     path,
-    baseEnv({ PATH: `${fakeBin}:${bin}:${process.env.PATH}` }),
+    baseEnv({ PATH: `${fakeBin}:${bin}:${process.env["PATH"]}` }),
   );
   expect(result.code).not.toBe(0);
   expect(result.err).toBe(
@@ -830,7 +814,7 @@ test("ws contract: gc --all reports one refused row and continues", async () => 
   ).safeParse(result.out);
   expect(parsed.success, result.out).toBe(true);
   if (!parsed.success) return;
-  expect(parsed.data.refused).toEqual([legacyRepo]);
+  expect(parsed.data.refused).toStrictEqual([legacyRepo]);
   expect(parsed.data.complete).toBe(false);
   expect(
     parsed.data.rows.filter(

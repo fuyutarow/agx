@@ -11,7 +11,9 @@ import { parseNextTicket } from "#src/next/ticket.ts";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -34,7 +36,7 @@ test("routingBrief puts prose first, then outcome, writes, verify and refuted_by
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
   const brief = routingBrief(parsed.ticket, parsed.prose);
-  expect(brief.split("\n")).toEqual([
+  expect(brief.split("\n")).toStrictEqual([
     "Proposition SMOKE-1: The smoke result exists",
     "Write the smoke result file.",
     "outcome: Produce the smoke result",
@@ -87,14 +89,14 @@ test("agx worker check sends the ticket verify line to Jev in the task text", as
     },
   });
   await using _stop = {
-    [Symbol.asyncDispose]: () => server.stop(true),
+    [Symbol.asyncDispose]: async () => server.stop(true),
   };
   const path = join(root, "agx-smoke.md");
   await writeFile(path, TICKET);
   const child = Bun.spawn(
     [
       process.execPath,
-      resolve("tools/agx-worker/src/next/cli.ts"),
+      resolve(join(import.meta.dir, "../../src/next/cli.ts")),
       "check",
       path,
       "--cd",
@@ -105,14 +107,16 @@ test("agx worker check sends the ticket verify line to Jev in the task text", as
       cwd: root,
       env: {
         ...subprocessEnvironment(),
-        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        PATH: `${bin}:${process.env["PATH"] ?? ""}`,
         AGX_NEXT_STATE_DIR: undefined,
         AGX_STATE_DIR: join(root, "state"),
         XDG_STATE_HOME: join(root, "xdg-state"),
         XDG_CONFIG_HOME: join(root, "config"),
         JEV_URL: `http://127.0.0.1:${server.port}/choice`,
         TYPESAFE_API_KEY: "fixture",
-        AGX_CONFIG: resolve("tools/agx-worker/src/roster/policy.example.toml"),
+        AGX_CONFIG: resolve(
+          join(import.meta.dir, "../../src/roster/policy.example.toml"),
+        ),
       },
       stdout: "pipe",
       stderr: "pipe",

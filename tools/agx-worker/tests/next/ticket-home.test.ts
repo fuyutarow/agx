@@ -25,27 +25,29 @@ import { startFakeJev } from "#tests/fake-jev.ts";
 // `check` routes through Jev before it passes (run.ts check), so every acceptance path needs a
 // loopback endpoint; refusal paths return before routing and do not depend on it.
 const jev = startFakeJev();
-afterAll(() => jev.stop());
+afterAll(async () => jev.stop());
 const roots: string[] = [];
 function inheritedEnv() {
   const env = { ...subprocessEnvironment() };
   Reflect.deleteProperty(env, "AGX_NEXT_STATE_DIR");
   return env;
 }
-const originalXdg = process.env.XDG_CONFIG_HOME;
+const originalXdg = process.env["XDG_CONFIG_HOME"];
 beforeEach(async () => {
   const config = await mkdtemp(join(tmpdir(), "worker-xdg-"));
   roots.push(config);
-  process.env.XDG_CONFIG_HOME = config;
+  process.env["XDG_CONFIG_HOME"] = config;
 });
 afterEach(async () => {
-  if (originalXdg === undefined) delete process.env.XDG_CONFIG_HOME;
-  else process.env.XDG_CONFIG_HOME = originalXdg;
+  if (originalXdg === undefined) delete process.env["XDG_CONFIG_HOME"];
+  else process.env["XDG_CONFIG_HOME"] = originalXdg;
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
-const CLI = resolve("tools/agx-worker/src/next/cli.ts");
+const CLI = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
 const text = (extra = "") =>
   `+++\nschema = 2\nwrites = []\nname = "home"\noutcome = "recover ticket"\nverify = ["true"]\n${extra}\n[proposition]\nid = "HOME"\nclaim = "ticket is recoverable"\nrefuted_by = "bytes differ"\n+++\n原本\r\n`;
 
@@ -119,7 +121,7 @@ test.each([
   await symlink(CLI, join(bin, "agx-worker"));
   const env = {
     ...inheritedEnv(),
-    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
     JJ_CONFIG: "",
     JJ_USER: "Fixture",
     JJ_EMAIL: "fixture@example.invalid",
@@ -225,7 +227,7 @@ test.each([
   const before = await readdir(join(root, ".jj/repo/op_heads"));
   const result = await command([
     process.execPath,
-    resolve("tools/agx/src/agx.ts"),
+    resolve(join(import.meta.dir, "../../../agx/src/agx.ts")),
     "worker",
     "check",
     ticket,
@@ -234,7 +236,7 @@ test.each([
   ]);
   expect(result.exit, `${result.out}\n${result.err}`).toBe(accepted ? 0 : 2);
   if (!accepted) expect(result.err).toContain("agx: refused ticket path");
-  expect(await readdir(join(root, ".jj/repo/op_heads"))).toEqual(before);
+  expect(await readdir(join(root, ".jj/repo/op_heads"))).toStrictEqual(before);
   expect(
     await Bun.file(join(env.AGX_STATE_DIR, "records.jsonl")).exists(),
   ).toBe(!accepted);
@@ -243,7 +245,7 @@ test.each([
       env.AGX_WORKER_BIN,
       'console.log(JSON.stringify({exit:0, vendor_session:"fixture-session", report:{summary:"done",changes:[],checks:[],for_coordinator:[],open:[]}}));\n',
     );
-    const invokeWorker = (args: string[]) =>
+    const invokeWorker = async (args: string[]) =>
       command([process.execPath, CLI, ...args, ticket, "--cd", cwd]);
     const fresh = await invokeWorker(["run"]);
     expect(fresh.exit, `${fresh.out}\n${fresh.err}`).toBe(0);
@@ -454,8 +456,8 @@ test.each([".git", ".jj"])(
     const result = await f.invoke(["check", f.ticket]);
     expect(result.exit, result.err).toBe(0);
     const ctx = await ticketContext(f.directory);
-    expect(ctx.ok).toBe(true);
-    if (ctx.ok) expect(ctx.root).toBe(f.root);
+    expect(ctx.isOk()).toBe(true);
+    if (ctx.isOk()) expect(ctx.value.root).toBe(f.root);
   },
 );
 
@@ -632,11 +634,11 @@ test("a jj tree uses its recorded working-copy commit and committed home without
   await writeFile(join(root, "agx.toml"), 'schema = 1\ntickets = "dirty"\n');
   const before = await readdir(join(root, ".jj/repo/op_heads"));
   const ctx = await ticketContext(root);
-  expect(ctx.ok).toBe(true);
-  if (!ctx.ok) return;
-  expect(ctx.home).toBe(join(root, "declared"));
-  expect(ctx.base_rev).toBe(expected);
-  expect(await ctx.revision("@-")).not.toBe(expected);
+  expect(ctx.isOk()).toBe(true);
+  if (ctx.isErr()) return;
+  expect(ctx.value.home).toBe(join(root, "declared"));
+  expect(ctx.value.base_rev).toBe(expected);
+  expect(await ctx.value.revision("@-")).not.toBe(expected);
   expect(
     await command([
       "log",
@@ -648,7 +650,7 @@ test("a jj tree uses its recorded working-copy commit and committed home without
       "commit_id",
     ]),
   ).toBe(expected);
-  expect(await readdir(join(root, ".jj/repo/op_heads"))).toEqual(before);
+  expect(await readdir(join(root, ".jj/repo/op_heads"))).toStrictEqual(before);
 });
 
 test("a repository without agx.toml accepts its default home", async () => {
@@ -739,12 +741,12 @@ test("run preserves exact original bytes and hash, base and premise commits, rep
   const f = await fixture();
   await prepareTicketRepo(f.root, f.directory);
   const ctx = await ticketContext(f.root);
-  expect(ctx.ok).toBe(true);
-  if (!ctx.ok) return;
-  const previousCommit = await ctx.revision("HEAD^");
+  expect(ctx.isOk()).toBe(true);
+  if (ctx.isErr()) return;
+  const previousCommit = await ctx.value.revision("HEAD^");
   expect(typeof previousCommit).toBe("string");
   expect(previousCommit).not.toBeNull();
-  const baseRev = ctx.base_rev;
+  const baseRev = ctx.value.base_rev;
   expect(baseRev).not.toBeNull();
   if (baseRev === null || typeof previousCommit !== "string") return;
   // An absolute external read must exist on this machine (preflight), so use a file this test owns.
@@ -846,7 +848,7 @@ test("run preserves exact original bytes and hash, base and premise commits, rep
     const copy = await readFile(
       join(state, "runs", event.id, "ticket.orig.md"),
     );
-    expect(copy).toEqual(original);
+    expect(copy).toStrictEqual(original);
     expect(createHash("sha256").update(copy).digest("hex")).toBe(
       event.ticket_sha256,
     );
@@ -858,7 +860,7 @@ test("run preserves exact original bytes and hash, base and premise commits, rep
     ).toBe(`${event.ticket_sha256}  ticket.orig.md\n`);
     expect(event.base_rev).toMatch(/^[a-f0-9]{40}$/u);
     expect(event.base_rev).toBe(baseRev);
-    expect(event.premise_commits).toEqual([
+    expect(event.premise_commits).toStrictEqual([
       { premise: "file:agx.toml", commit: event.base_rev },
       { premise: "rev:HEAD^", commit: previousCommit },
     ]);

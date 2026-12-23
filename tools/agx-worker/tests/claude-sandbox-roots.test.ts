@@ -13,7 +13,9 @@ import {
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 async function fixture() {
@@ -28,7 +30,7 @@ async function fixture() {
   await mkdir(join(mainCheckout, ".git"), { recursive: true });
   const source = {
     HOME: home,
-    PATH: process.env.PATH,
+    PATH: process.env["PATH"],
     BUN_INSTALL_CACHE_DIR: join(home, ".bun", "install", "cache"),
     JULIA_DEPOT_PATH: join(home, ".julia-depot"),
     XDG_CACHE_HOME: join(home, ".cache"),
@@ -57,7 +59,7 @@ describe("claude workspace-write sandbox roots", () => {
     expect(allow).toContain("/tmp");
     for (const cache of workerSharedCaches(f.source))
       expect(allow).toContain(cache.root);
-    expect(settings.permissions.additionalDirectories).toEqual([
+    expect(settings.permissions.additionalDirectories).toStrictEqual([
       resolve(f.runDir),
     ]);
   });
@@ -68,7 +70,7 @@ describe("claude workspace-write sandbox roots", () => {
       runDir: f.runDir,
       source: f.source,
     });
-    expect(codexRoots).toEqual([
+    expect(codexRoots).toStrictEqual([
       ...workerSharedCaches(f.source).map((cache) => cache.root),
       resolve(f.runDir),
     ]);
@@ -77,7 +79,7 @@ describe("claude workspace-write sandbox roots", () => {
       runTemp: f.runTemp,
       source: f.source,
     });
-    expect(settings.sandbox.filesystem.allowWrite).toEqual([
+    expect(settings.sandbox.filesystem.allowWrite).toStrictEqual([
       resolve(f.runTemp),
       "/tmp",
       ...codexRoots,
@@ -133,6 +135,6 @@ test("a workspace-write worker buries deleted files inside a root its sandbox le
     writable.some((root) => (graveyard.GRAVEYARD ?? "").startsWith(`${root}/`)),
   ).toBe(true);
   // Without a sandbox the user's own graveyard is reachable, so it is left as inherited.
-  expect(workerGraveyard("none", runDir)).toEqual({});
-  expect(workerGraveyard("read-only", runDir)).toEqual({});
+  expect(workerGraveyard("none", runDir)).toStrictEqual({});
+  expect(workerGraveyard("read-only", runDir)).toStrictEqual({});
 });

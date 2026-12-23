@@ -5,7 +5,7 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 export async function writeLocalTicketConfig(root: string, tickets: string) {
   const directory = join(
-    process.env.XDG_CONFIG_HOME ?? join(root, "fixture-config"),
+    process.env["XDG_CONFIG_HOME"] ?? join(root, "fixture-config"),
     "agx/repos",
   );
   await mkdir(directory, { recursive: true });

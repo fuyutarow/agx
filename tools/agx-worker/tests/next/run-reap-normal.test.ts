@@ -12,7 +12,8 @@ test.if(process.platform === "linux")(
   async () => {
     const root = await mkdtemp(join(tmpdir(), "agx-reap-normal-"));
     await using _root = {
-      [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+      [Symbol.asyncDispose]: async () =>
+        rm(root, { recursive: true, force: true }),
     };
     const workspace = join(root, "workspace");
     const state = join(root, "state");
@@ -28,7 +29,7 @@ test.if(process.platform === "linux")(
     const binary = join(root, "reason-network");
     await Bun.write(
       binary,
-      `#!${process.execPath}\nimport ${JSON.stringify(resolve("tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
+      `#!${process.execPath}\nimport ${JSON.stringify(resolve(join(import.meta.dir, "../fixtures/reason-notice.ts")))};\n`,
     );
     await chmod(binary, 0o755);
     const worker = join(root, "worker.ts");
@@ -54,7 +55,7 @@ test.if(process.platform === "linux")(
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         "run",
         ticket,
         "--cd",
@@ -72,9 +73,9 @@ test.if(process.platform === "linux")(
           AGX_WORKER_BIN: worker,
           TYPESAFE_API_KEY: "test-key",
           AGX_CONFIG: resolve(
-            "tools/agx-worker/src/roster/policy.example.toml",
+            join(import.meta.dir, "../../src/roster/policy.example.toml"),
           ),
-          PATH: `${root}:${process.env.PATH ?? ""}`,
+          PATH: `${root}:${process.env["PATH"] ?? ""}`,
           REASON_NETWORK_HOME: home,
         },
         stdout: "pipe",
@@ -103,18 +104,18 @@ test.if(process.platform === "linux")(
         return parsed.success ? [parsed.data] : [];
       });
     const ended = records.findLast((row) => row.kind === "ended");
-    expect(ended?.reaped).toEqual({ count: 0, processes: [] });
-    expect(ended?.survivors).toEqual([]);
+    expect(ended?.reaped).toStrictEqual({ count: 0, processes: [] });
+    expect(ended?.survivors).toStrictEqual([]);
     const report = jsonOf(ReapResult).safeParse(
       await Bun.file(
         join(state, "runs", ended?.id ?? "missing", "report.json"),
       ).text(),
     );
-    expect(report.success && report.data.reaped).toEqual({
+    expect(report.success && report.data.reaped).toStrictEqual({
       count: 0,
       processes: [],
     });
-    expect(report.success && report.data.survivors).toEqual([]);
+    expect(report.success && report.data.survivors).toStrictEqual([]);
     let notice = "";
     for (let i = 0; i < 100; i++) {
       notice = await Bun.file(log)

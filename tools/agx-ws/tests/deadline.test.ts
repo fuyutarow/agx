@@ -84,7 +84,7 @@ test.each(["readiness", "lock"])(
       await chmod(join(bin, "stat"), 0o755);
       const env = {
         ...stateTestEnv(),
-        PATH: `${bin}:${process.env.PATH}`,
+        PATH: `${bin}:${process.env["PATH"]}`,
         JJ_USER: "test",
         JJ_EMAIL: "test@example.com",
         RIP_GRAVEYARD: join(root, "graveyard"),
@@ -177,7 +177,7 @@ test.each(["0", "-1", "NaN", "Infinity", "2147483648"])(
 // The shared preload still injects retired configuration; isolate refusal tests.
 function stateTestEnv(): NodeJS.ProcessEnv {
   const env = { ...subprocessEnvironment() };
-  delete env.AGX_NEXT_STATE_DIR;
-  env.JJ_CONFIG = "";
+  delete env["AGX_NEXT_STATE_DIR"];
+  env["JJ_CONFIG"] = "";
   return env;
 }

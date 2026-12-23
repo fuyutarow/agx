@@ -64,7 +64,7 @@ describe("agx ws add", () => {
     ).safeParse(reused.out);
     expect(reusedJson.success).toBe(true);
     if (!reusedJson.success) return;
-    expect(reusedJson.data).toEqual({
+    expect(reusedJson.data).toStrictEqual({
       workspace: wsDir(path, "fleet-line-real"),
       policy_source: "agx.toml (trunk)",
     });
@@ -310,7 +310,7 @@ describe("agx ws add", () => {
         ["add", "mise-check"],
         path,
         baseEnv({
-          PATH: `${fakeBin}:${bin}:${process.env.PATH}`,
+          PATH: `${fakeBin}:${bin}:${process.env["PATH"]}`,
           MISSING_EXIT: code,
         }),
       );
@@ -423,10 +423,10 @@ describe("agx ws add", () => {
     const before = listing(join(path, ".."));
     const added = await ws(["add", "s1"], path, env);
     expect(added.code, added.err).toBe(0);
-    expect(listing(join(path, "..", "proj.ws"))).toEqual(["ws_s1"]);
+    expect(listing(join(path, "..", "proj.ws"))).toStrictEqual(["ws_s1"]);
     expect(
       listing(join(path, "..")).filter((n) => !before.includes(n)),
-    ).toEqual(["proj.ws"]);
+    ).toStrictEqual(["proj.ws"]);
     expect(await Bun.file(verdictPath).exists()).toBe(false);
     const observed = await ws(["gc", "--dry-run"], path, env);
     expect(observed.code, observed.err).toBe(0);

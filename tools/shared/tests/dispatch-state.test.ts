@@ -34,7 +34,7 @@ test("progress writers are strict and readers ignore future fields", () => {
   expect(ProgressSchema.safeParse(future).success).toBe(false);
   const read = ProgressReaderSchema.safeParse(future);
   expect(read.success).toBe(true);
-  if (read.success) expect(read.data).toEqual(progress);
+  if (read.success) expect(read.data).toStrictEqual(progress);
   const { turns: _turns, ...legacy } = progress;
   expect(ProgressSchema.safeParse(legacy).success).toBe(true);
   expect(ProgressReaderSchema.safeParse(legacy).success).toBe(true);
@@ -74,7 +74,7 @@ test.each([
   ],
 ])("state and legacy reads share one root: %j", (env, root) => {
   expect(dispatchStateDir(env)).toBe(root);
-  expect(dispatchStateReadDirs(env)).toEqual([root]);
+  expect(dispatchStateReadDirs(env)).toStrictEqual([root]);
 });
 
 test("the strict writer and forward-compatible reader share the active marker contract", () => {
@@ -85,7 +85,7 @@ test("the strict writer and forward-compatible reader share the active marker co
   expect(read.kind).toBe("valid");
   if (read.kind === "valid") {
     expect(read.marker.kind).toBe("token");
-    expect(read.marker.labels).toEqual([]);
+    expect(read.marker.labels).toStrictEqual([]);
   }
   expect(
     ActiveMarkerSchema.safeParse({
@@ -106,7 +106,7 @@ test("the strict writer and forward-compatible reader share the active marker co
 });
 
 test("marker parsing skips missing identities and counts other unreadable markers", () => {
-  expect(parseActiveMarker(JSON.stringify(malformedMarker))).toEqual({
+  expect(parseActiveMarker(JSON.stringify(malformedMarker))).toStrictEqual({
     kind: "malformed",
   });
   expect(parseActiveMarker(JSON.stringify(unreadableMarker)).kind).toBe(

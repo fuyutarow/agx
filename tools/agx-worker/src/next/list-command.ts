@@ -62,7 +62,7 @@ export async function list(flags: Flags): Promise<number> {
     );
     return 2;
   }
-  const latest = flags.latest === true || value(flags, "latest") === "true";
+  const latest = flags["latest"] === true || value(flags, "latest") === "true";
   const ticket = value(flags, "ticket");
   if (latest || ticket !== undefined) {
     const selector = value(flags, "selector");
@@ -76,10 +76,10 @@ export async function list(flags: Flags): Promise<number> {
     }
     if (
       selector !== undefined ||
-      flags.all === true ||
-      flags.running === true ||
-      flags.wait === true ||
-      flags.summary === true ||
+      flags["all"] === true ||
+      flags["running"] === true ||
+      flags["wait"] === true ||
+      flags["summary"] === true ||
       workspace !== undefined
     ) {
       process.stderr.write(
@@ -102,7 +102,7 @@ export async function list(flags: Flags): Promise<number> {
       return 2;
     }
     const verifyExits = latestRun.verify.map((result) => result.exit);
-    if (flags.json === true || value(flags, "json") === "true") {
+    if (flags["json"] === true || value(flags, "json") === "true") {
       process.stdout.write(
         `${JSON.stringify({
           id: latestRun.id,
@@ -122,13 +122,14 @@ export async function list(flags: Flags): Promise<number> {
     }
     return 0;
   }
-  const running = flags.running === true || value(flags, "running") === "true";
+  const running =
+    flags["running"] === true || value(flags, "running") === "true";
   const history = await visibleHistory(workspace);
   const rows = history.runs.filter(
     (entry) => !running || entry.state === "running",
   );
-  const asJson = value(flags, "json") === "true" || flags.json === true;
-  const all = flags.all === true || value(flags, "all") === "true";
+  const asJson = value(flags, "json") === "true" || flags["json"] === true;
+  const all = flags["all"] === true || value(flags, "all") === "true";
   const selector = value(flags, "selector");
   const startedAt = new Map(rows.map((entry) => [entry.id, entry.started_at]));
   const selection = selectedRuns(rows, selector, startedAt);
@@ -148,7 +149,7 @@ export async function list(flags: Flags): Promise<number> {
     const selected = selector === undefined ? rows : visible;
     const projected = await listingProgress(selected);
     let payload: unknown = listingRows(projected);
-    if (flags.summary === true) {
+    if (flags["summary"] === true) {
       payload = {
         runs: payload,
         summary: { ...runningSummary(selected), hidden_legacy: history.hidden },

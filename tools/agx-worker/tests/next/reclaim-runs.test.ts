@@ -100,7 +100,7 @@ test("preview is read-only and apply retains records and ineligible runs", async
     const proc = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         "reclaim-runs",
         "--older-than",
         "14",
@@ -113,7 +113,7 @@ test("preview is read-only and apply retains records and ineligible runs", async
       {
         env: {
           ...subprocessEnvironment(),
-          PATH: `${bin}:${process.env.PATH}`,
+          PATH: `${bin}:${process.env["PATH"]}`,
           AGX_STATE_DIR: state,
           GRAVEYARD: join(root, "graveyard"),
         },
@@ -171,7 +171,7 @@ test("preview is read-only and apply retains records and ineligible runs", async
         ? readFileSync(join(pinnedDir, String(name)), "utf8")
         : null,
     ]);
-  expect(pinnedAfter).toEqual(pinnedBefore);
+  expect(pinnedAfter).toStrictEqual(pinnedBefore);
 });
 
 test("invalid pin input refuses before any removal", async () => {
@@ -221,7 +221,7 @@ test("invalid pin input refuses before any removal", async () => {
     const proc = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         "reclaim-runs",
         "--older-than",
         "14",
@@ -312,7 +312,7 @@ test("explicit pins, shared files, failure and rerun", async () => {
     const proc = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         "reclaim-runs",
         "--older-than",
         "1",
@@ -321,7 +321,7 @@ test("explicit pins, shared files, failure and rerun", async () => {
       {
         env: {
           ...subprocessEnvironment(),
-          PATH: `${bin}:${process.env.PATH}`,
+          PATH: `${bin}:${process.env["PATH"]}`,
           AGX_STATE_DIR: state,
         },
         stdout: "pipe",
@@ -401,7 +401,7 @@ test("unreadable entry is reported and skipped", async () => {
   const proc = Bun.spawn(
     [
       process.execPath,
-      resolve("tools/agx-worker/src/next/cli.ts"),
+      resolve(join(import.meta.dir, "../../src/next/cli.ts")),
       "reclaim-runs",
       "--older-than",
       "1",

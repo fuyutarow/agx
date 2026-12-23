@@ -20,21 +20,21 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { list } from "#src/next/run.ts";
 import { createRunTemp } from "#src/temp.ts";
 
-const previous = process.env.AGX_STATE_DIR;
+const previous = process.env["AGX_STATE_DIR"];
 const roots: string[] = [];
 const spyRestorers: Array<() => void> = [];
 afterEach(async () => {
   for (const restore of spyRestorers.splice(0)) restore();
   await flushRunPublications();
-  if (previous === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = previous;
+  if (previous === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = previous;
   for (const root of roots.splice(0))
     fs.rmSync(root, { recursive: true, force: true });
 });
 const fixture = () => {
   const root = fs.mkdtempSync(join(tmpdir(), "agx-incremental-fold-"));
   roots.push(root);
-  process.env.AGX_STATE_DIR = root;
+  process.env["AGX_STATE_DIR"] = root;
   return root;
 };
 const started = (id: string, pid = 2147483647): NextEvent => ({
@@ -120,7 +120,7 @@ test("store contract: a record with an end_notice.status written before 1.20.2 i
   );
 
   const rows = await foldedRuns(root);
-  expect(rows.map((row) => [row.id, row.end_notice?.status])).toEqual(
+  expect(rows.map((row) => [row.id, row.end_notice?.status])).toStrictEqual(
     cases.map(({ id, status }) => [id, status]),
   );
 });
@@ -143,7 +143,7 @@ test("store contract: one unreadable record line is skipped and named with its f
   fs.writeFileSync(recordPath(root), `${records.join("\n")}\n`);
 
   const decoded = events(root);
-  expect(decoded.map(({ kind }) => kind)).toEqual(["started", "ended"]);
+  expect(decoded.map(({ kind }) => kind)).toStrictEqual(["started", "ended"]);
   expect((await foldedRuns(root))[0]?.state).toBe("ended");
 
   const listed = Bun.spawnSync(
@@ -173,9 +173,9 @@ test.each([127, 137])(
     const kind = exit === 127 ? "unrunnable" : "killed";
     expect((await fullFoldedRuns())[0]?.verify[0]?.kind).toBe(kind);
     expect((await fullFoldedRuns())[0]?.outcome).toBe(`verify-${kind}`);
-    expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+    expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
     expect(fs.existsSync(join(root, "records.fold.json"))).toBe(false);
-    expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+    expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
   },
 );
 
@@ -234,7 +234,7 @@ test("seeded random append batches equal a full fold after every batch", async (
     for (let i = 0, n = random(9) + 1; i < n; i++) {
       appendRandom(batch);
     }
-    expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+    expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
   }
 });
 
@@ -293,7 +293,7 @@ test("fold contract: the incremental fold equals a full fold while publication r
       appendRandom(batch);
     }
     await flushRunPublications();
-    expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+    expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
   }
 });
 
@@ -325,7 +325,7 @@ test("warm fold reads exactly appended record bytes and zero for unchanged histo
   output.mockRestore();
   whole.mockRestore();
   read.mockRestore();
-  expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+  expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
 });
 
 test("freeing an ended run reuses the warm recorded fold", async () => {
@@ -407,13 +407,13 @@ test("warm listing retains malformed imports without rereading history, while fo
     },
   };
   const history = await listingHistory();
-  expect(history.runs.map((run) => run.id)).toEqual(["native"]);
-  expect(history.malformed).toEqual([malformed]);
+  expect(history.runs.map((run) => run.id)).toStrictEqual(["native"]);
+  expect(history.malformed).toStrictEqual([malformed]);
   expect(read.mock.calls).toHaveLength(1);
   expect(read.mock.calls[0]?.[2]?.length).toBe(appended);
   expect(read.mock.calls[0]?.[2]?.position).toBe(before);
   read.mockClear();
-  expect(await listingHistory()).toEqual(history);
+  expect(await listingHistory()).toStrictEqual(history);
   expect(await list({ json: true })).toBe(0);
   expect(output.mock.calls.at(-1)?.[0]).not.toContain('"row":42');
   expect(read.mock.calls).toHaveLength(0);
@@ -429,7 +429,7 @@ test("warm listing retains malformed imports without rereading history, while fo
   expect(strict.exitCode).toBe(0);
   expect(strict.stderr.toString()).toContain(`${recordPath(root)}:2`);
   fs.writeFileSync(recordPath(), "");
-  expect(await listingHistory()).toEqual({ runs: [], malformed: [] });
+  expect(await listingHistory()).toStrictEqual({ runs: [], malformed: [] });
 });
 
 test("partial UTF-8 tail is reread, and rotation, truncation, corrupt cache and version changes rebuild", async () => {
@@ -446,21 +446,21 @@ test("partial UTF-8 tail is reread, and rotation, truncation, corrupt cache and 
   );
   const split = tail.indexOf(Buffer.from("本")) + 1;
   fs.appendFileSync(recordPath(), tail.subarray(0, split));
-  expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+  expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
   expect(fs.existsSync(join(root, "records.fold.json"))).toBe(false);
   fs.appendFileSync(recordPath(), tail.subarray(split));
-  expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+  expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
   fs.renameSync(recordPath(), join(root, "rotated.jsonl"));
   append(started("rotated"));
-  expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+  expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
   fs.writeFileSync(recordPath(), "");
-  expect(await foldedRuns()).toEqual([]);
+  expect(await foldedRuns()).toStrictEqual([]);
   append(started("new"));
-  expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+  expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
   fs.writeFileSync(join(root, "records.fold.json"), '{"version":999}');
-  expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+  expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
   fs.writeFileSync(join(root, "records.fold.json"), "broken");
-  expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+  expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
 });
 
 test("ls --running combines with JSON, all and selector; cached liveness is refreshed", async () => {
@@ -506,14 +506,14 @@ test("ls --running combines with JSON, all and selector; cached liveness is refr
   };
   expect(await list({ running: true, json: true })).toBe(0);
   expect(output.mock.calls.at(-1)?.[0]).toBe("[]\n");
-  expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+  expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
 });
 
 test("unwritable snapshot falls back safely and malformed complete tail is skipped", async () => {
   const root = fixture();
   append(started("run"));
   fs.mkdirSync(join(root, "records.fold.json"));
-  expect(await foldedRuns()).toEqual(await fullFoldedRuns());
+  expect(await foldedRuns()).toStrictEqual(await fullFoldedRuns());
   await flushRunPublications();
   expect(fs.readdirSync(root).some((name) => name.endsWith(".tmp"))).toBe(
     false,

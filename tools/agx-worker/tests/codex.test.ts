@@ -167,17 +167,17 @@ function run(
   env: NodeJS.ProcessEnv,
   prompt = "Audit this.",
 ): Run {
-  const fakeBin = env.AGX_CODEX_BIN;
+  const fakeBin = env["AGX_CODEX_BIN"];
   if (fakeBin !== undefined) {
     const fixtureDir = dirname(fakeBin);
-    if (env.FAKE_CODEX_MODE !== undefined)
-      writeFileSync(join(fixtureDir, "fake-mode"), env.FAKE_CODEX_MODE);
-    if (env.FAKE_CODEX_SLEEP !== undefined)
-      writeFileSync(join(fixtureDir, "fake-sleep"), env.FAKE_CODEX_SLEEP);
-    if (env.FAKE_CODEX_STDIN_LOG !== undefined)
+    if (env["FAKE_CODEX_MODE"] !== undefined)
+      writeFileSync(join(fixtureDir, "fake-mode"), env["FAKE_CODEX_MODE"]);
+    if (env["FAKE_CODEX_SLEEP"] !== undefined)
+      writeFileSync(join(fixtureDir, "fake-sleep"), env["FAKE_CODEX_SLEEP"]);
+    if (env["FAKE_CODEX_STDIN_LOG"] !== undefined)
       writeFileSync(
         join(fixtureDir, "fake-stdin-log"),
-        env.FAKE_CODEX_STDIN_LOG,
+        env["FAKE_CODEX_STDIN_LOG"],
       );
   }
   const dir = scratch();
@@ -234,7 +234,7 @@ describe("agx", () => {
     expect(r.code).toBe(0);
     expect(r.stdout.trim().split("\n")).toHaveLength(1);
     expect(r.receipt.outcome).toBe("ok");
-    expect(r.receipt.usage).toEqual({
+    expect(r.receipt.usage).toStrictEqual({
       input_tokens: 110,
       cached_input_tokens: 40,
       output_tokens: 9,
@@ -243,7 +243,7 @@ describe("agx", () => {
     expect(r.receipt.last_message).toBe("VERDICT: fine");
     const file = r.receipt.receipt_file ?? "";
     expect(existsSync(file)).toBe(true);
-    expect(decodedJson(Receipt, readFileSync(file, "utf8"))).toEqual(
+    expect(decodedJson(Receipt, readFileSync(file, "utf8"))).toStrictEqual(
       decodedJson(Receipt, r.stdout),
     );
     // C2: the triplet reaches codex explicitly, with --json and -o.
@@ -296,8 +296,8 @@ describe("agx", () => {
     });
     expect(r.code).toBe(0);
     const childEnv = readFileSync(join(fixtureDir, "worker-env.log"), "utf8");
-    expect(childEnv).toContain(`PATH=${process.env.PATH}`);
-    expect(childEnv).toContain(`HOME=${process.env.HOME}`);
+    expect(childEnv).toContain(`PATH=${process.env["PATH"]}`);
+    expect(childEnv).toContain(`HOME=${process.env["HOME"]}`);
     expect(childEnv).toContain(
       "AGX_DISPATCHER_SESSION=dispatcher-session-fixture",
     );
@@ -391,7 +391,7 @@ describe("agx", () => {
             Receipt,
             readFileSync(r.receipt.receipt_file ?? "", "utf8"),
           ),
-        ).toEqual(r.receipt);
+        ).toStrictEqual(r.receipt);
         expect(
           r.stderr
             .split("\n")
@@ -450,8 +450,10 @@ describe("agx", () => {
         expect(roots).toHaveLength(1);
         expect(launch[launch.indexOf(roots[0] ?? "") - 1]).toBe("-c");
         const runTemp =
-          process.env.TMPDIR === undefined ? [] : [resolve(process.env.TMPDIR)];
-        expect(Bun.TOML.parse(roots[0] ?? "")).toEqual({
+          process.env["TMPDIR"] === undefined
+            ? []
+            : [resolve(process.env["TMPDIR"])];
+        expect(Bun.TOML.parse(roots[0] ?? "")).toStrictEqual({
           sandbox_workspace_write: {
             writable_roots: [
               cache,
@@ -469,12 +471,12 @@ describe("agx", () => {
           readFileSync(join(fixtureDir, "worker-env.log"), "utf8")
             .split("\n")
             .filter((line) => line.startsWith("BUN_INSTALL_CACHE_DIR=")),
-        ).toEqual([`BUN_INSTALL_CACHE_DIR=${cache}`]);
+        ).toStrictEqual([`BUN_INSTALL_CACHE_DIR=${cache}`]);
         expect(
           readFileSync(join(fixtureDir, "worker-env.log"), "utf8")
             .split("\n")
             .filter((line) => line.startsWith("XDG_CACHE_HOME=")),
-        ).toEqual(
+        ).toStrictEqual(
           xdgCacheHome === undefined ? [] : [`XDG_CACHE_HOME=${xdgCacheHome}`],
         );
       }
@@ -588,7 +590,7 @@ describe("agx", () => {
       sandbox_effective: z.string(),
       unsandboxed_reason: z.string(),
     });
-    expect(decodedJson(Sandbox, r.stdout.trim())).toEqual({
+    expect(decodedJson(Sandbox, r.stdout.trim())).toStrictEqual({
       sandbox: "read-only",
       sandbox_effective: "danger-full-access",
       unsandboxed_reason: "Vast container: seccomp blocks user namespaces",
@@ -610,7 +612,7 @@ describe("agx", () => {
       commands: z.number(),
       files: z.number(),
     });
-    expect(decodedJson(Progress, readFileSync(file, "utf8"))).toEqual({
+    expect(decodedJson(Progress, readFileSync(file, "utf8"))).toStrictEqual({
       schema: 1,
       last: "✎ kernel.ts",
       commands: 1,
@@ -627,7 +629,7 @@ describe("agx", () => {
       sandbox_effective: z.string(),
       unsandboxed_reason: z.null(),
     });
-    expect(decodedJson(Sandbox, r.stdout.trim())).toEqual({
+    expect(decodedJson(Sandbox, r.stdout.trim())).toStrictEqual({
       sandbox_effective: "read-only",
       unsandboxed_reason: null,
     });
@@ -948,7 +950,7 @@ describe("agx", () => {
   test("progress: every receipt says what the worker did (ok here: one command, one file)", () => {
     const { bin } = fakeCodex(scratch());
     const r = run(FULL, { AGX_CODEX_BIN: bin });
-    expect(r.receipt.progress).toEqual({
+    expect(r.receipt.progress).toStrictEqual({
       last: "✎ kernel.ts",
       commands: 1,
       files: 1,
@@ -1001,7 +1003,7 @@ describe("agx", () => {
     });
     expect(r.code).toBe(3);
     expect(r.receipt.outcome).toBe("timeout");
-    expect(r.receipt.progress).toEqual({
+    expect(r.receipt.progress).toStrictEqual({
       last: "$ bun test",
       commands: 1,
       files: 0,
@@ -1056,7 +1058,7 @@ describe("agx", () => {
     expect(r.code).toBe(0);
     expect(r.receipt.outcome).toBe("ok");
     const argv = readFileSync(log, "utf8").split("\n");
-    expect(argv.slice(0, 2)).toEqual(["exec", "resume"]);
+    expect(argv.slice(0, 2)).toStrictEqual(["exec", "resume"]);
     // Every resume keeps the roster-selected model explicit on the codex exec line.
     expect(argv[argv.indexOf("-m") + 1]).toBe("gpt-6-luna");
     expect(argv).toContain('model_reasoning_effort="medium"');
@@ -1067,7 +1069,7 @@ describe("agx", () => {
     expect(argv).toContain("--json");
     expect(argv).toContain("-o");
     // the session id, then the prompt, last
-    expect(argv.slice(-3, -1)).toEqual(["thread-abc-123", "Carry on."]);
+    expect(argv.slice(-3, -1)).toStrictEqual(["thread-abc-123", "Carry on."]);
   });
 
   test("--resume: the fake codex runs in --cd (the session's own directory)", () => {

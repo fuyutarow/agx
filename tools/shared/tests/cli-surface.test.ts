@@ -23,7 +23,8 @@ const ROOT = resolve(import.meta.dir, "../../..");
 test("cli contract: an unknown command prints usage on stderr with exit 2", async () => {
   const root = await mkdtemp(join(tmpdir(), "cli-unknown-"));
   await using _cleanup = {
-    [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+    [Symbol.asyncDispose]: async () =>
+      rm(root, { recursive: true, force: true }),
   };
   for (const [name, source] of Object.entries({
     "agx-worker": "tools/agx-worker/src/next/cli.ts",
@@ -32,7 +33,7 @@ test("cli contract: an unknown command prints usage on stderr with exit 2", asyn
     "agx-status": "tools/agx-status/src/status.ts",
   }))
     await symlink(join(ROOT, source), join(root, name));
-  const env = { PATH: `${root}:${process.env.PATH ?? ""}` };
+  const env = { PATH: `${root}:${process.env["PATH"] ?? ""}` };
   const cases = [
     ["tools/agx/src/agx.ts", []],
     ["tools/agx/src/agx.ts", ["worker"]],
@@ -104,9 +105,9 @@ async function run(
     ...extraEnv,
     TERM: "xterm-256color",
   };
-  delete env.NO_COLOR;
-  delete env.FORCE_COLOR;
-  if (color) env.FORCE_COLOR = "1";
+  delete env["NO_COLOR"];
+  delete env["FORCE_COLOR"];
+  if (color) env["FORCE_COLOR"] = "1";
   let output = "";
   const command = [process.execPath, entry, ...args];
   const child = tty
@@ -164,14 +165,15 @@ for await (const packagePath of new Bun.Glob("tools/*/package.json").scan({
     test(`${name}: version aliases, typed short flag, deterministic plain help`, async () => {
       const root = await mkdtemp(join(tmpdir(), "cli-surface-"));
       await using _cleanup = {
-        [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+        [Symbol.asyncDispose]: async () =>
+          rm(root, { recursive: true, force: true }),
       };
       {
         const entry = join(root, name);
         await symlink(resolve(ROOT, packagePath, "..", source), entry);
         for (const flag of ["-V", "--version"]) {
           const result = await run(entry, [flag]);
-          expect(result).toEqual({
+          expect(result).toStrictEqual({
             stdout: `${canonicalName} ${suite.version}\n`,
             stderr: "",
             exit: 0,
@@ -184,7 +186,7 @@ for await (const packagePath of new Bun.Glob("tools/*/package.json").scan({
         expect(plain.stdout).not.toContain("\u001B");
         for (const { tty, color } of environments) {
           const rendered = await run(entry, ["--help"], tty, color);
-          expect(rendered).toEqual(plain);
+          expect(rendered).toStrictEqual(plain);
         }
         // The forwarding wrapper must deliver the typed token to its downstream diagnostic.
         const extraEnv: NodeJS.ProcessEnv = {};
@@ -194,8 +196,8 @@ for await (const packagePath of new Bun.Glob("tools/*/package.json").scan({
             "#!/usr/bin/env bun\nprocess.stderr.write(`Error: Unknown flag: ${process.argv[2]}.\\n`);\nprocess.exit(1);\n",
             { mode: 0o755 },
           );
-          extraEnv.PATH = `${root}:${process.env.PATH ?? ""}`;
-          extraEnv.HERDR_ENV = "";
+          extraEnv["PATH"] = `${root}:${process.env["PATH"] ?? ""}`;
+          extraEnv["HERDR_ENV"] = "";
         }
         const error = await run(entry, ["-Z"], false, false, extraEnv);
         expect(error.exit).toBeGreaterThan(0);
@@ -223,6 +225,6 @@ for (const command of [
     expect(plain.exit, plain.stderr).toBe(0);
     expect(plain.stdout).not.toContain("\u001B");
     for (const { tty, color } of environments)
-      expect(await run(entry, args, tty, color)).toEqual(plain);
+      expect(await run(entry, args, tty, color)).toStrictEqual(plain);
   });
 }

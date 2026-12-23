@@ -49,7 +49,7 @@ function bashPattern(rule: unknown): string | undefined {
  */
 export function claudeBashDenies(
   cwd: string,
-  home: string = process.env.HOME ?? homedir(),
+  home: string = process.env["HOME"] ?? homedir(),
 ): string[] {
   const patterns = settingsFiles(cwd, home)
     .flatMap((file) => denyEntries(file))

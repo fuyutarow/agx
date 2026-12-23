@@ -44,12 +44,12 @@ describe("gc integration branches", () => {
     expect(collected.code, collected.err).toBe(0);
     expect(existsSync(dir)).toBe(false);
     const target = join(
-      env.AGX_STATE_DIR!,
+      env["AGX_STATE_DIR"]!,
       "runs/preserve/harvest/results/result.md",
     );
     expect(await Bun.file(target).text()).toBe("durable finding");
     expect(collected.out).toContain(
-      join(env.AGX_STATE_DIR!, "runs/preserve/harvest"),
+      join(env["AGX_STATE_DIR"]!, "runs/preserve/harvest"),
     );
   });
 
@@ -73,7 +73,7 @@ describe("gc integration branches", () => {
       ),
     );
     await Bun.write(
-      join(env.AGX_STATE_DIR!, "runs/conflict/harvest/results/result.md"),
+      join(env["AGX_STATE_DIR"]!, "runs/conflict/harvest/results/result.md"),
       "old result",
     );
     const collected = await ws(["gc", "--apply"], path, env);
@@ -85,7 +85,7 @@ describe("gc integration branches", () => {
     );
     expect(
       await Bun.file(
-        join(env.AGX_STATE_DIR!, "runs/success/harvest/results/result.md"),
+        join(env["AGX_STATE_DIR"]!, "runs/success/harvest/results/result.md"),
       ).text(),
     ).toBe("new result");
   });
@@ -138,7 +138,7 @@ describe("gc integration branches", () => {
     const dryRow = dry.out
       .split("\n")
       .find((line) => line.startsWith(`${dir}\t`));
-    expect(realRow?.split("\t").slice(0, 4)).toEqual(
+    expect(realRow?.split("\t").slice(0, 4)).toStrictEqual(
       dryRow?.split("\t").slice(0, 4),
     );
     expect(
@@ -171,7 +171,7 @@ describe("gc integration branches", () => {
       await Bun.write(join(path, `${i}.result.md`), `result-${i}`);
       await Bun.write(join(runDir, "results", `${i}.result.md`), `result-${i}`);
     }
-    const inventory = () => untrackedContent(path, [], 10_000, [runDir]);
+    const inventory = async () => untrackedContent(path, [], 10_000, [runDir]);
     const complete = await inventory();
     expect(complete.isOk() && complete.value.count).toBe(0);
     await Bun.write(join(runDir, "results", "6.result.md"), "different bytes");
@@ -253,7 +253,7 @@ describe("gc integration branches", () => {
       );
     }
     const copied = join(
-      baseEnv().AGX_STATE_DIR!,
+      baseEnv()["AGX_STATE_DIR"]!,
       "runs",
       "reject-copy",
       "results",
@@ -487,7 +487,7 @@ describe("gc integration branches", () => {
     await chmod(wrapper, 0o755);
     const env = baseEnv({
       AGX_STATE_DIR: state,
-      PATH: `${realBin}:${bin}:${process.env.PATH}`,
+      PATH: `${realBin}:${bin}:${process.env["PATH"]}`,
     });
     const old = Temporal.Now.instant().subtract({ hours: 48 }).toString();
     const id = "immutable-abandoned-first";
@@ -572,7 +572,7 @@ describe("gc integration branches", () => {
     await chmod(wrapper, 0o755);
     const env = baseEnv({
       AGX_STATE_DIR: state,
-      PATH: `${realBin}:${bin}:${process.env.PATH}`,
+      PATH: `${realBin}:${bin}:${process.env["PATH"]}`,
     });
     const old = Temporal.Now.instant().subtract({ hours: 48 }).toString();
     const recent = Temporal.Now.instant().subtract({ hours: 1 }).toString();
@@ -975,13 +975,13 @@ describe("gc integration branches", () => {
     ).safeParse(result.out);
     expect(parsed.success, result.out).toBe(true);
     if (!parsed.success) return;
-    expect(parsed.data.failed, result.out).toEqual([]);
+    expect(parsed.data.failed, result.out).toStrictEqual([]);
     expect(
       parsed.data.repositories.find((r) => r.root === pending)?.sources,
-    ).toEqual(["L2"]);
+    ).toStrictEqual(["L2"]);
     expect(
       parsed.data.repositories.find((r) => r.root === primary)?.sources,
-    ).toEqual(["L2", "state"]);
+    ).toStrictEqual(["L2", "state"]);
     expect(parsed.data.lines).toHaveLength(3);
     const counts = jsonOf(
       z.object({

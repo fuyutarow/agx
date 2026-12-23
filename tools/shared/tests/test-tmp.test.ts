@@ -24,7 +24,7 @@ import { subprocessEnvironment } from "#src/subprocess-env.ts";
 
 const MODULE = join(import.meta.dir, "../src/test-tmp.ts");
 const BUN = process.execPath;
-const importHome = process.env.HOME;
+const importHome = process.env["HOME"];
 let previousHome: string | undefined;
 
 function scratch(): string {
@@ -52,10 +52,10 @@ test("this test process runs with its own TMPDIR under a run parent", () => {
   const parent = process.env[RUN_DIR_ENV] ?? "";
   expect(parent).toContain(RUN_PREFIX);
   expect(tmpdir().startsWith(`${parent}/`)).toBe(true);
-  expect(process.env.HOME).toContain("agx-test-");
+  expect(process.env["HOME"]).toContain("agx-test-");
   expect(importHome?.startsWith(`${parent}/`)).toBe(true);
-  expect(importHome).not.toBe(process.env.HOME);
-  expect(process.env.CLAUDE_BASH_DURATIONS_DIR).toContain("agx-test-");
+  expect(importHome).not.toBe(process.env["HOME"]);
+  expect(process.env["CLAUDE_BASH_DURATIONS_DIR"]).toContain("agx-test-");
   for (const key of [
     "XDG_CACHE_HOME",
     "XDG_CONFIG_HOME",
@@ -67,16 +67,16 @@ test("this test process runs with its own TMPDIR under a run parent", () => {
 });
 
 test("a test may persist state only in its own home", async () => {
-  previousHome = process.env.HOME;
+  previousHome = process.env["HOME"];
   const state = join(previousHome ?? "", "hidden-state");
   await writeFile(state, "fixture");
   expect(await Bun.file(state).text()).toBe("fixture");
 });
 
 test("the next test has a fresh home and child processes inherit its paths", async () => {
-  expect(process.env.HOME).not.toBe(previousHome);
+  expect(process.env["HOME"]).not.toBe(previousHome);
   expect(
-    await access(join(process.env.HOME ?? "", "hidden-state")).then(
+    await access(join(process.env["HOME"] ?? "", "hidden-state")).then(
       () => true,
       () => false,
     ),
@@ -93,9 +93,9 @@ test("the next test has a fresh home and child processes inherit its paths", asy
   expect(await child.exited).toBe(0);
   expect(output.trim()).toBe(
     JSON.stringify([
-      process.env.HOME,
-      process.env.XDG_STATE_HOME,
-      process.env.TMPDIR,
+      process.env["HOME"],
+      process.env["XDG_STATE_HOME"],
+      process.env["TMPDIR"],
     ]),
   );
 });
@@ -118,7 +118,7 @@ test("normal exit removes the run parent", () => {
     `(await import('node:fs')).mkdirSync(process.env.TMPDIR + "/leftover");`,
   );
   expect(result.exitCode).toBe(0);
-  expect(readdirSync(root)).toEqual([]);
+  expect(readdirSync(root)).toStrictEqual([]);
 });
 
 test("normal exit repairs and removes a read-only directory under TMPDIR", () => {
@@ -137,7 +137,7 @@ test("normal exit repairs and removes a read-only directory under TMPDIR", () =>
     ].join("\n"),
   );
   expect(result.exitCode).toBe(0);
-  expect(readdirSync(root)).toEqual([]);
+  expect(readdirSync(root)).toStrictEqual([]);
 });
 
 test("process.exit with a nonzero code still removes the run parent", () => {
@@ -147,7 +147,7 @@ test("process.exit with a nonzero code still removes the run parent", () => {
     `(await import('node:fs')).mkdirSync(process.env.TMPDIR + "/x");\nprocess.exit(3);`,
   );
   expect(result.exitCode).toBe(3);
-  expect(readdirSync(root)).toEqual([]);
+  expect(readdirSync(root)).toStrictEqual([]);
 });
 
 test("SIGTERM removes the run parent where the runtime delivers it", async () => {
@@ -166,7 +166,7 @@ test("SIGTERM removes the run parent where the runtime delivers it", async () =>
   expect(readdirSync(root).length).toBe(1);
   child.kill("SIGTERM");
   expect(await child.exited).toBe(143);
-  expect(readdirSync(root)).toEqual([]);
+  expect(readdirSync(root)).toStrictEqual([]);
 });
 
 test("a nested bun test removes its parent even when a fixture forgets to restore 0555", () => {
@@ -192,7 +192,7 @@ test("a nested bun test removes its parent even when a fixture forgets to restor
     timeout: 60_000,
   });
   expect(result.exitCode, result.stderr.toString()).toBe(0);
-  expect(readdirSync(root)).toEqual([]);
+  expect(readdirSync(root)).toStrictEqual([]);
 });
 
 test("temp cleanup does not follow directory symlinks", () => {
@@ -207,7 +207,7 @@ test("temp cleanup does not follow directory symlinks", () => {
   });
   expect(removeTree(root)).toBe(true);
   expect(lstatSync(outside).mode & 0o777).toBe(0o555);
-  expect(readdirSync(outside)).toEqual(["keep"]);
+  expect(readdirSync(outside)).toStrictEqual(["keep"]);
 });
 
 test("failed temp removal prints one warning naming the path", () => {
@@ -228,7 +228,7 @@ test("failed temp removal prints one warning naming the path", () => {
   expect(warnings[0]).toMatch(
     /^WARNING: could not remove test temp path .*\/file\/child$/u,
   );
-  expect(readdirSync(root)).toEqual([]);
+  expect(readdirSync(root)).toStrictEqual([]);
 });
 
 test("a process with an inherited run parent joins it and leaves it for the owner", () => {
@@ -241,8 +241,10 @@ test("a process with an inherited run parent joins it and leaves it for the owne
     { [RUN_DIR_ENV]: parent },
   );
   expect(result.exitCode).toBe(0);
-  expect(readdirSync(root)).toEqual([`${RUN_PREFIX}${process.pid}-owner`]);
-  expect(readdirSync(parent)).toEqual([]);
+  expect(readdirSync(root)).toStrictEqual([
+    `${RUN_PREFIX}${process.pid}-owner`,
+  ]);
+  expect(readdirSync(parent)).toStrictEqual([]);
 });
 
 test("a SIGKILLed run is removed by the next run, and only that", () => {
@@ -257,7 +259,7 @@ test("a SIGKILLed run is removed by the next run, and only that", () => {
 
   const next = runScript(root, "");
   expect(next.exitCode).toBe(0);
-  expect(readdirSync(root)).toEqual(["someone-elses-dir"]);
+  expect(readdirSync(root)).toStrictEqual(["someone-elses-dir"]);
 });
 
 test("sweepStaleRuns keeps a live owner's parent and unrelated names", () => {
@@ -270,9 +272,9 @@ test("sweepStaleRuns keeps a live owner's parent and unrelated names", () => {
   expect(dead.exitCode).toBe(0);
   const gone = `${RUN_PREFIX}2147483646-dead`;
   mkdirSync(join(root, gone));
-  expect(sweepStaleRuns(root)).toEqual([gone]);
+  expect(sweepStaleRuns(root)).toStrictEqual([gone]);
   expect(existsSync(join(root, live))).toBe(true);
-  expect(readdirSync(root).toSorted()).toEqual(
+  expect(readdirSync(root).toSorted()).toStrictEqual(
     [live, "claude-1000", `${RUN_PREFIX}notapid-x`].toSorted(),
   );
 });
@@ -284,21 +286,21 @@ test("a foreign PID namespace and legacy run cannot be swept by a local dead-PID
     "agx-test-run-2147483646-legacy",
   ];
   for (const name of names) await mkdir(join(root, name));
-  expect(sweepStaleRuns(root)).toEqual([]);
-  expect((await readdir(root)).toSorted()).toEqual(names.toSorted());
+  expect(sweepStaleRuns(root)).toStrictEqual([]);
+  expect((await readdir(root)).toSorted()).toStrictEqual(names.toSorted());
   const old =
     (Temporal.Now.instant().epochMilliseconds - 13 * 60 * 60 * 1000) / 1000;
   for (const name of names) await utimes(join(root, name), old, old);
-  expect(sweepStaleRuns(root).toSorted()).toEqual(names.toSorted());
+  expect(sweepStaleRuns(root).toSorted()).toStrictEqual(names.toSorted());
 });
 
 test("createTestTmp exports TMPDIR and the run parent into the given env", () => {
   const root = scratch();
   const env: Record<string, string | undefined> = {};
   const tmp = createTestTmp(env, root);
-  expect(env.TMPDIR).toBe(tmp.dir);
+  expect(env["TMPDIR"]).toBe(tmp.dir);
   expect(env[RUN_DIR_ENV]).toBe(tmp.parent);
   expect(tmp.ownsParent).toBe(true);
   tmp.cleanup();
-  expect(readdirSync(root)).toEqual([]);
+  expect(readdirSync(root)).toStrictEqual([]);
 });

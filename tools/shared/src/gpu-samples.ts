@@ -190,30 +190,3 @@ export function gpuStateFailure(
   if (state.paused === true) return undefined;
   return state.why;
 }
-export type GpuRead =
-  { ok: true; value: GpuReading } | { ok: false; why: string };
-export function gpuReadFromState(
-  state: GpuState | undefined,
-  now = Temporal.Now.instant().epochMilliseconds,
-): GpuRead {
-  const why = gpuStateFailure(state, now);
-  if (why !== undefined) return { ok: false, why };
-  const value = gpuEstimate(state?.samples ?? [], now);
-  return value === "unknown"
-    ? { ok: false, why: "stale (no GPU sample)" }
-    : { ok: true, value };
-}
-/** Compatibility name: this reads only; it never samples or starts a process. */
-export async function sampleGpu(
-  options: {
-    statePath?: string;
-    now?: number;
-    cwd?: string;
-    path?: string;
-    fallbacks?: string[];
-    timeoutMs?: number;
-    random?: () => number;
-  } = {},
-): Promise<GpuRead> {
-  return gpuReadFromState(await readGpuState(options.statePath), options.now);
-}

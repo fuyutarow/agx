@@ -22,7 +22,7 @@ test("WS-ADD-HANG-2: three piped adds have a fixed jj budget as history and work
   await mkdir(bin);
   const env: NodeJS.ProcessEnv = {
     ...stateTestEnv(),
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     HOME: home,
     XDG_CONFIG_HOME: xdgConfig,
     JJ_USER: "test",
@@ -36,7 +36,7 @@ test("WS-ADD-HANG-2: three piped adds have a fixed jj budget as history and work
     join(xdgConfig, "jjconfig.toml"),
     '[revset-aliases]\n"trunk()" = "bookmarks(main)"\n',
   );
-  env.JJ_CONFIG = join(xdgConfig, "jjconfig.toml");
+  env["JJ_CONFIG"] = join(xdgConfig, "jjconfig.toml");
   for (const [name, body] of [
     ["stat", 'process.stdout.write("ext4\\n");'],
     ["agx", 'process.stdout.write("[]\\n");'],
@@ -161,10 +161,10 @@ process.exitCode = code;`,
         diffs.push(...invocations.filter((line) => line.includes('"diff"')));
       }
     }
-    expect(budgets, JSON.stringify(budgets)).toEqual(
+    expect(budgets, JSON.stringify(budgets)).toStrictEqual(
       Array.from({ length: 9 }, () => 7),
     );
-    expect(diffs).toEqual([]);
+    expect(diffs).toStrictEqual([]);
   });
   await rm(root, { recursive: true, force: true });
   await rm(calls, { force: true });
@@ -177,7 +177,7 @@ process.exitCode = code;`,
 // The shared preload still injects retired configuration; isolate refusal tests.
 function stateTestEnv(): NodeJS.ProcessEnv {
   const env = { ...subprocessEnvironment() };
-  delete env.AGX_NEXT_STATE_DIR;
-  delete env.JJ_CONFIG;
+  delete env["AGX_NEXT_STATE_DIR"];
+  delete env["JJ_CONFIG"];
   return env;
 }

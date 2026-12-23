@@ -24,29 +24,29 @@ test("fnox precedence, fallback and actual credential receipt", async () => {
       if (!Object.hasOwn(old, key)) delete process.env[key];
     Object.assign(process.env, old);
   });
-  process.env.HOME = root;
-  process.env.AGX_STATE_DIR = join(root, "state");
-  process.env.PATH = `${root}:${old.PATH ?? ""}`;
-  delete process.env.ANTHROPIC_API_KEY;
-  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  process.env["HOME"] = root;
+  process.env["AGX_STATE_DIR"] = join(root, "state");
+  process.env["PATH"] = `${root}:${old["PATH"] ?? ""}`;
+  delete process.env["ANTHROPIC_API_KEY"];
+  delete process.env["ANTHROPIC_AUTH_TOKEN"];
   const fnox = join(root, "fnox");
   writeFileSync(fnox, '#!/bin/sh\nprintf "fnox-secret\\n"\n', { mode: 0o755 });
   const dir = join(root, ".config", "agx");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "anthropic-api-key"), "file-secret", { mode: 0o600 });
   const env: NodeJS.ProcessEnv = { ANTHROPIC_API_KEY: "env-secret" };
-  expect(claudeCredentialDetails(env)).toEqual({
+  expect(claudeCredentialDetails(env)).toStrictEqual({
     credential: "api_key",
     credential_source: "env",
   });
-  expect(env.ANTHROPIC_API_KEY).toBe("env-secret");
+  expect(env["ANTHROPIC_API_KEY"]).toBe("env-secret");
   const fromFnox: NodeJS.ProcessEnv = {};
   expect(claudeCredentialDetails(fromFnox).credential_source).toBe("fnox");
-  expect(fromFnox.ANTHROPIC_API_KEY).toBe("fnox-secret");
+  expect(fromFnox["ANTHROPIC_API_KEY"]).toBe("fnox-secret");
   writeFileSync(fnox, "#!/bin/sh\nexit 1\n");
   const fromFile: NodeJS.ProcessEnv = {};
   expect(claudeCredentialDetails(fromFile).credential_source).toBe("file");
-  expect(fromFile.ANTHROPIC_API_KEY).toBe("file-secret");
+  expect(fromFile["ANTHROPIC_API_KEY"]).toBe("file-secret");
   writeFileSync(fnox, '#!/bin/sh\nprintf "fnox-secret\\n"\n');
   const claude = join(root, "claude");
   writeFileSync(
@@ -72,7 +72,7 @@ test("fnox precedence, fallback and actual credential receipt", async () => {
     credential_source: "fnox",
   });
   expect(JSON.stringify(toRelay(result))).not.toContain("fnox-secret");
-  process.env.AGX_FAKE_FAIL = "1";
+  process.env["AGX_FAKE_FAIL"] = "1";
   result = await runClaude(config);
   expect(toRelay(result).credential).toBe("api_key");
   expect(toRelay(result).credential_source).toBe("fnox");

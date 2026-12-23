@@ -193,10 +193,10 @@ type PolicyLocation = Readonly<{ path: string; explicit: boolean }>;
 /** An `AGX_CONFIG` or library-selected path is explicit; the XDG path is the default location. */
 function policyLocation(selected: string | undefined): PolicyLocation {
   if (selected !== undefined) return { path: selected, explicit: true };
-  const explicit = Bun.env.AGX_CONFIG;
+  const explicit = process.env["AGX_CONFIG"];
   if (explicit !== undefined && explicit.length > 0)
     return { path: explicit, explicit: true };
-  const xdg = Bun.env.XDG_CONFIG_HOME;
+  const xdg = process.env["XDG_CONFIG_HOME"];
   const configHome =
     xdg !== undefined && xdg.length > 0 ? xdg : join(homedir(), ".config");
   return { path: join(configHome, "agx", "agx.toml"), explicit: false };

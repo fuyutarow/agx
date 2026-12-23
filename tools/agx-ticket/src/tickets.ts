@@ -30,6 +30,7 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
 import { requireJjTemplateVersion } from "@agx/shared/jj-version.ts";
 import {
+  CONFIG_READ_TIMEOUT_MS,
   listAgxRepos,
   resolveAgxConfig,
   type ConfigFailure,
@@ -228,6 +229,8 @@ async function command(
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
+        timeout: CONFIG_READ_TIMEOUT_MS,
+        killSignal: "SIGKILL",
       });
       const [out, err, code] = await Promise.all([
         new Response(child.stdout).text(),
@@ -252,7 +255,7 @@ async function command(
 }
 function repositoryReader() {
   const cache = new Map<string, ReturnType<typeof repository>>();
-  return (path: string) => {
+  return async (path: string) => {
     let read = cache.get(path);
     if (read === undefined) {
       read = repository(path);
@@ -388,7 +391,7 @@ async function listWithRuns(
       (key) => byTicket.get(key) ?? [],
     );
     const membership = await Promise.all(
-      matching.map((run) => belongs(run, ctx, readRepository)),
+      matching.map(async (run) => belongs(run, ctx, readRepository)),
     );
     const own = matching.filter((_run, index) => membership[index] === true);
     own.sort((a, b) => Temporal.Instant.compare(b.started_at, a.started_at));
@@ -557,7 +560,9 @@ export async function doctor(): Promise<Result<string[], TicketError>> {
   for (const run of actionable) {
     const path = resolve(run.cwd, run.ticket_path ?? run.ticket);
     const membership = await Promise.all(
-      contexts.map((candidate) => belongs(run, candidate, readRepository)),
+      contexts.map(async (candidate) =>
+        belongs(run, candidate, readRepository),
+      ),
     );
     const ctx = contexts.find(
       (_candidate, index) => membership[index] === true,

@@ -105,7 +105,6 @@ test("public ls hides malformed imports, counts them and normalizes moved report
     expect(
       invoke("--ticket", "ticket-0", "--latest", "--json").stdout.toString(),
     ).toContain(report);
-    console.info("ls fixture CPU milliseconds:", timings);
     // The latency contract covers default plain and JSON listing. The remaining
     // calls above exercise selection and visibility rather than add timing samples.
     expect(Math.max(...timings.slice(0, 2))).toBeLessThan(1000);

@@ -21,70 +21,71 @@ const gitCommands = new Set([
 export async function fixtureRun(
   cmd: string[],
   cwd: string,
-  realGitOrOptions: boolean | { deadline?: number } = process.env
-    .RELEASE_TEST_REAL_GIT === "1",
+  realGitOrOptions: boolean | { deadline?: number } = process.env[
+    "RELEASE_TEST_REAL_GIT"
+  ] === "1",
   timeout = 10_000,
 ) {
   const realGit =
     typeof realGitOrOptions === "boolean"
       ? realGitOrOptions
-      : process.env.RELEASE_TEST_REAL_GIT === "1";
+      : process.env["RELEASE_TEST_REAL_GIT"] === "1";
   const [binary, ...args] = cmd;
-  const logRoot = process.env.RELEASE_TEST_LOG_ROOT ?? cwd;
+  const logRoot = process.env["RELEASE_TEST_LOG_ROOT"] ?? cwd;
   if (
-    process.env.RELEASE_TEST_GH_MODE !== undefined &&
+    process.env["RELEASE_TEST_GH_MODE"] !== undefined &&
     binary === "gh" &&
     args[0] === "api"
   ) {
     await appendFile(join(logRoot, "calls"), JSON.stringify(args) + "\n");
     return { ...success, stdout: "alpha\n" };
   }
-  if (process.env.RELEASE_TEST_GH_MODE !== undefined && binary === "curl") {
+  if (process.env["RELEASE_TEST_GH_MODE"] !== undefined && binary === "curl") {
     await appendFile(join(logRoot, "calls"), JSON.stringify(args) + "\n");
-    const old = Number(process.env.RELEASE_TEST_FORMULA_OLD_COUNT ?? 0);
+    const old = Number(process.env["RELEASE_TEST_FORMULA_OLD_COUNT"] ?? 0);
     if (old > 0) {
-      process.env.RELEASE_TEST_FORMULA_OLD_COUNT = String(old - 1);
+      process.env["RELEASE_TEST_FORMULA_OLD_COUNT"] = String(old - 1);
       await Bun.write(join(logRoot, "polled"), "formula not ready\n");
       return {
         ...success,
         stdout: 'class Agx < Formula\n  version "2.3.3"\nend\n',
       };
     }
-    return process.env.RELEASE_TEST_FORMULA_FAIL === "1"
+    return process.env["RELEASE_TEST_FORMULA_FAIL"] === "1"
       ? { exit: 1, stdout: "", stderr: "formula fetch failed\n" }
       : { ...success, stdout: 'class Agx < Formula\n  version "2.3.4"\nend\n' };
   }
   if (
-    process.env.RELEASE_TEST_GH_MODE !== undefined &&
+    process.env["RELEASE_TEST_GH_MODE"] !== undefined &&
     binary === "/home/linuxbrew/.linuxbrew/bin/brew"
   ) {
     await appendFile(join(logRoot, "calls"), JSON.stringify(cmd) + "\n");
     if (args[0] === "list")
-      return process.env.RELEASE_TEST_BREW_ABSENT === "1"
+      return process.env["RELEASE_TEST_BREW_ABSENT"] === "1"
         ? { exit: 1, stdout: "", stderr: "not installed\n" }
         : { ...success, stdout: "agx\n" };
     if (args[0] === "--prefix")
       return {
         ...success,
-        stdout: `${process.env.RELEASE_TEST_BREW_PREFIX}\n`,
+        stdout: `${process.env["RELEASE_TEST_BREW_PREFIX"]}\n`,
       };
-    if (args[0] === "update" && process.env.RELEASE_TEST_BREW_FAIL === "1")
+    if (args[0] === "update" && process.env["RELEASE_TEST_BREW_FAIL"] === "1")
       return { exit: 1, stdout: "", stderr: "brew update failed\n" };
     return success;
   }
   if (
-    process.env.RELEASE_TEST_GH_MODE !== undefined &&
+    process.env["RELEASE_TEST_GH_MODE"] !== undefined &&
     binary === "which" &&
     args[0] === "agx"
   ) {
     await appendFile(join(logRoot, "calls"), JSON.stringify(cmd) + "\n");
     return {
       ...success,
-      stdout: `${process.env.RELEASE_TEST_NON_BREW_PATH === "1" ? "/usr/local/bin/agx" : `${process.env.RELEASE_TEST_BREW_PREFIX}/bin/agx`}\n`,
+      stdout: `${process.env["RELEASE_TEST_NON_BREW_PATH"] === "1" ? "/usr/local/bin/agx" : `${process.env["RELEASE_TEST_BREW_PREFIX"]}/bin/agx`}\n`,
     };
   }
   if (
-    process.env.RELEASE_TEST_GH_MODE !== undefined &&
+    process.env["RELEASE_TEST_GH_MODE"] !== undefined &&
     binary === "agx" &&
     args[0] === "-V"
   ) {
@@ -92,7 +93,7 @@ export async function fixtureRun(
     return {
       ...success,
       stdout:
-        cwd === process.env.RELEASE_TEST_STALE_DIR
+        cwd === process.env["RELEASE_TEST_STALE_DIR"]
           ? "agx 2.3.3\n"
           : "agx 2.3.4\n",
     };
@@ -101,7 +102,7 @@ export async function fixtureRun(
     binary === "git" &&
     args[0] === "push" &&
     !realGit &&
-    process.env.RELEASE_TEST_GH_MODE !== undefined
+    process.env["RELEASE_TEST_GH_MODE"] !== undefined
   ) {
     await appendFile(join(cwd, "calls"), JSON.stringify(args) + "\n");
     return success;
@@ -110,34 +111,34 @@ export async function fixtureRun(
     binary === "gh" &&
     args[0] === "workflow" &&
     args[1] === "run" &&
-    process.env.RELEASE_TEST_GH_MODE !== undefined
+    process.env["RELEASE_TEST_GH_MODE"] !== undefined
   ) {
     await appendFile(join(cwd, "calls"), JSON.stringify(args) + "\n");
-    return process.env.RELEASE_TEST_WORKFLOW_FAIL === "1"
+    return process.env["RELEASE_TEST_WORKFLOW_FAIL"] === "1"
       ? { exit: 1, stdout: "", stderr: "workflow dispatch fixture failure\n" }
       : success;
   }
   if (
     binary === "gh" &&
     args[0] === "run" &&
-    process.env.RELEASE_TEST_GH_MODE !== undefined
+    process.env["RELEASE_TEST_GH_MODE"] !== undefined
   ) {
     await appendFile(join(cwd, "calls"), JSON.stringify(args) + "\n");
     return {
       ...success,
       stdout: JSON.stringify(
-        process.env.RELEASE_TEST_NO_RUN === "1"
+        process.env["RELEASE_TEST_NO_RUN"] === "1"
           ? []
           : [{ url: "https://github.com/fuyutarow/agx/actions/runs/123" }],
       ),
     };
   }
   const fakeGh =
-    binary === "gh" && process.env.RELEASE_TEST_GH_MODE !== undefined;
+    binary === "gh" && process.env["RELEASE_TEST_GH_MODE"] !== undefined;
   // Publish tests exercise planning and preconditions. The dedicated library test
   // below this boundary still builds and checks the real public declarations.
   const fastLibrary =
-    process.env.RELEASE_TEST_FAST_LIBRARY === "1" &&
+    process.env["RELEASE_TEST_FAST_LIBRARY"] === "1" &&
     binary === process.execPath;
   if (fastLibrary && args[0] === "build" && !args.includes("--compile")) {
     const outfile = args[args.indexOf("--outfile") + 1];
@@ -184,7 +185,7 @@ export async function fixtureRun(
     await appendFile(join(cwd, "calls"), JSON.stringify(args) + "\n");
     return {
       ...success,
-      exit: process.env.RELEASE_TEST_GH_MODE !== undefined ? 0 : 99,
+      exit: process.env["RELEASE_TEST_GH_MODE"] !== undefined ? 0 : 99,
     };
   }
   if (binary === "git" && !gitCommands.has(args[0] ?? ""))
@@ -245,13 +246,13 @@ export async function fixtureRun(
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
   ]);
-  if (process.env.RELEASE_TEST_TIMINGS === "1")
-    console.error(
+  if (process.env["RELEASE_TEST_TIMINGS"] === "1")
+    process.stderr.write(
       JSON.stringify({
         cmd,
         ms: Math.round(performance.now() - started),
         exit,
-      }),
+      }) + "\n",
     );
   return { exit, stdout, stderr };
 }
@@ -260,19 +261,19 @@ async function fakeGit(args: string[], cwd: string) {
   if (args[0] === "status")
     return {
       ...success,
-      stdout: process.env.RELEASE_TEST_DIRTY === "1" ? " M changed\n" : "",
+      stdout: process.env["RELEASE_TEST_DIRTY"] === "1" ? " M changed\n" : "",
     };
   if (args[0] === "show-ref")
     return {
       ...success,
       exit:
         args.at(-1) === "refs/remotes/origin/alpha" &&
-        process.env.RELEASE_TEST_REMOTE !== "1"
+        process.env["RELEASE_TEST_REMOTE"] !== "1"
           ? 1
-          : Number(process.env.RELEASE_TEST_TAG !== "1"),
+          : Number(process.env["RELEASE_TEST_TAG"] !== "1"),
     };
   if (args[0] === "describe")
-    return process.env.RELEASE_TEST_PREVIOUS === "1"
+    return process.env["RELEASE_TEST_PREVIOUS"] === "1"
       ? { ...success, stdout: "v2.3.2" }
       : { ...success, exit: 128 };
   if (args[0] === "show")

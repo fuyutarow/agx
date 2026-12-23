@@ -63,7 +63,7 @@ test("wait cursor reads only appended bytes across N appends, including partial 
   expect((await cursor.read())[0]?.state).toBe("running");
   clear();
   await cursor.read();
-  expect(reads()).toEqual([]);
+  expect(reads()).toStrictEqual([]);
   let position = Buffer.byteLength(line(started));
   // N counts progress records, each split across two byte-appending writes.
   const n = 20;
@@ -76,14 +76,14 @@ test("wait cursor reads only appended bytes across N appends, including partial 
       await fs.appendFile(path, part);
       clear();
       await cursor.read();
-      expect(reads()).toEqual([{ position, length: part.length }]);
+      expect(reads()).toStrictEqual([{ position, length: part.length }]);
       position += part.length;
     }
   }
   await fs.appendFile(path, line(ended));
   clear();
   expect((await cursor.read())[0]?.state).toBe("ended");
-  expect(reads()).toEqual([
+  expect(reads()).toStrictEqual([
     { position, length: Buffer.byteLength(line(ended)) },
   ]);
   opened.mockRestore();
@@ -91,8 +91,8 @@ test("wait cursor reads only appended bytes across N appends, including partial 
   await fs.writeFile(path, line(started));
   expect((await cursor.read())[0]?.state).toBe("running");
   await fs.writeFile(path, "");
-  expect(await cursor.read()).toEqual([]);
-  expect((await fs.readdir(root)).toSorted()).toEqual([
+  expect(await cursor.read()).toStrictEqual([]);
+  expect((await fs.readdir(root)).toSorted()).toStrictEqual([
     "old.jsonl",
     "records.jsonl",
   ]);

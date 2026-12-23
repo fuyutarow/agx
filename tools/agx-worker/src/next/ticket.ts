@@ -137,8 +137,10 @@ export function parseNextTicket(
     intake.push(
       'remand writes: "writes" is missing. Fix: declare writes = ["relative/path/**"] or writes = [] for read-only work',
     );
-  const commands = z.array(oneLine).safeParse(fields.data.verify);
-  const oracle = oneLine.safeParse(rowOf(fields.data.proposition)?.refuted_by);
+  const commands = z.array(oneLine).safeParse(fields.data["verify"]);
+  const oracle = oneLine.safeParse(
+    rowOf(fields.data["proposition"])?.["refuted_by"],
+  );
   if (!(commands.success && commands.data.length > 0) && !oracle.success)
     intake.push(
       'remand acceptance: "verify" and "proposition.refuted_by" declare no acceptance basis. Fix: add a verify command or declare a human review criterion, evidence or diff oracle in proposition.refuted_by, tied to outcome',
@@ -196,7 +198,7 @@ export function parseNextTicket(
         (key) => `ticket front matter ${key}: unsupported key`,
       ),
     );
-    const writes = z.array(z.string()).safeParse(fields.data.writes);
+    const writes = z.array(z.string()).safeParse(fields.data["writes"]);
     reasons.push(
       ...(writes.success ? writes.data : []).flatMap((glob, index) =>
         writeGlob.safeParse(glob).success
@@ -221,7 +223,7 @@ export function parseNextTicket(
   }
   const warnings = new Set<string>();
   for (const key of unsupported) warnings.add(key);
-  const propositionFields = rowOf(fields.data.proposition);
+  const propositionFields = rowOf(fields.data["proposition"]);
   for (const key of Object.keys(propositionFields ?? {}))
     if (!["id", "claim", "refuted_by"].includes(key))
       warnings.add(`proposition.${key}`);

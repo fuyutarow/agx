@@ -20,7 +20,7 @@ export function probeSandboxResources(
   hostGpu: (path: string) => boolean = existsSync,
 ): SandboxProbeResult {
   if (cached !== undefined) return cached;
-  const wsl = process.env.WSL_DISTRO_NAME !== undefined;
+  const wsl = process.env["WSL_DISTRO_NAME"] !== undefined;
   const gpuPath = wsl ? "/dev/dxg" : "/dev/nvidia0";
   cached = {
     sandboxBus: run(
@@ -39,7 +39,7 @@ export function resetSandboxProbeCacheForTests(): void {
 }
 
 function hostBusReachable(): boolean {
-  const runtime = process.env.XDG_RUNTIME_DIR;
+  const runtime = process.env["XDG_RUNTIME_DIR"];
   if (runtime !== undefined && existsSync(`${runtime}/bus`)) return true;
   return (
     spawnSync("systemctl", ["--user", "is-system-running"], {
@@ -51,7 +51,7 @@ function hostBusReachable(): boolean {
 
 function defaultProbeCommand(command: string, sandbox?: string): boolean {
   const result = spawnSync(
-    process.env.AGX_CODEX_BIN ?? "codex",
+    process.env["AGX_CODEX_BIN"] ?? "codex",
     ["exec", "--sandbox", sandbox ?? "read-only", "--", command],
     { stdio: "ignore", timeout: 5_000 },
   );

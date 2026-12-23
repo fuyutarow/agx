@@ -34,12 +34,12 @@ export function validated<S extends z.ZodType>(
   schema: S,
   value: unknown,
   fallback: z.output<S>,
-): Promise<z.output<S>> {
+): z.output<S> {
   const parsed = schema.safeParse(value);
-  if (parsed.success) return Promise.resolve(parsed.data);
+  if (parsed.success) return parsed.data;
   process.stderr.write(`agx-usehooks contract: ${parsed.error.message}\n`);
   const recovery = schema.safeParse(fallback);
-  if (recovery.success) return Promise.resolve(recovery.data);
+  if (recovery.success) return recovery.data;
   process.stderr.write("agx-usehooks contract: invalid recovery value\n");
   return process.exit(2);
 }

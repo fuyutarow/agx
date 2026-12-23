@@ -1,8 +1,10 @@
 // A cross-process, cross-session lock that works the same on Linux and macOS (no flock(1) there):
 // whoever creates the lock DIRECTORY owns it, and writes who it is inside it. A holder whose pid
 // is gone (same host) left a stale lock, which the next caller takes over — a crash never wedges
-// it. A busy lock is waited for, not refused. Zero-dep (node: + the committed bundle).
+// it. A busy lock is waited for, not refused.
 
+import { Result, TaggedError } from "better-result";
+import { onPath, ProcessGone, sendSignal } from "#src/system.ts";
 import {
   mkdirSync,
   readFileSync,
@@ -11,7 +13,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { onPath, ProcessGone, sendSignal } from "#src/system.ts";
 import { jsonOf, z } from "#src/zod.ts";
 
 const HolderSchema = z.looseObject({
@@ -52,31 +53,40 @@ export function isStale(lock: string, host: string, graceMs: number): boolean {
   );
 }
 
-export type Acquired =
-  | { readonly ok: true; readonly release: () => void }
-  | { readonly ok: false; readonly holder: Holder | undefined };
+/** Another live process owns the lock; the holder is unknown while it is still writing its name. */
+export class LockHeld extends TaggedError("LockHeld")<{
+  message: string;
+  holder: Holder | undefined;
+}> {}
 
 /** One atomic attempt: take the lock (taking over a stale one), or report who holds it. */
 export function tryAcquire(
   lock: string,
   me: Holder,
   graceMs = 10_000,
-): Acquired {
+): Result<{ release: () => void }, LockHeld> {
   mkdirSync(dirname(lock), { recursive: true });
   if (isStale(lock, me.host, graceMs))
     rmSync(lock, { recursive: true, force: true });
   const made = onPath(lock, () => {
     mkdirSync(lock, { mode: 0o700 });
   });
-  if (made.isErr()) return { ok: false, holder: holderOf(lock) };
+  if (made.isErr()) {
+    const holder = holderOf(lock);
+    return Result.err(
+      new LockHeld({
+        message: `${lock} is held by ${holder?.what ?? "an unnamed process"}`,
+        holder,
+      }),
+    );
+  }
   writeFileSync(ownerFile(lock), `${JSON.stringify(me)}\n`, { mode: 0o600 });
-  return {
-    ok: true,
+  return Result.ok({
     release: () => {
       if (holderOf(lock)?.pid === me.pid)
         rmSync(lock, { recursive: true, force: true });
     },
-  };
+  });
 }
 
 export type WaitOptions = {
@@ -99,11 +109,11 @@ export async function acquire(
   let notified = false;
   for (;;) {
     const result = tryAcquire(lock, me, options.graceMs);
-    if (result.ok) return result.release;
+    if (result.isOk()) return result.value.release;
     if (Temporal.Now.instant().epochMilliseconds >= deadline)
-      return result.holder;
+      return result.error.holder;
     if (!notified) {
-      options.onWait?.(result.holder);
+      options.onWait?.(result.error.holder);
       notified = true;
     }
     await Bun.sleep(pollMs);

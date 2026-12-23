@@ -61,7 +61,7 @@ function fixture() {
   mkdirSync(join(root, "bin"));
   mkdirSync(join(root, "target"));
   symlinkSync(
-    resolve("tools/agx-worker/src/next/cli.ts"),
+    resolve(join(import.meta.dir, "../../src/next/cli.ts")),
     join(root, "bin/agx-worker"),
   );
   const env = {
@@ -69,12 +69,10 @@ function fixture() {
     AGX_STATE_DIR: join(root, "state"),
     XDG_STATE_HOME: join(root, "xdg"),
     AGX_CODEX_HOST_FILE: join(root, "host.toml"),
-    AGX_CODEX_BIN: resolve(
-      "tools/agx-worker/tests/next/fixtures/probe-codex.ts",
-    ),
+    AGX_CODEX_BIN: resolve(join(import.meta.dir, "fixtures/probe-codex.ts")),
     PROBE_CAPTURE: join(root, "capture.json"),
     PROBE_PID: join(root, "pid"),
-    PATH: `${join(root, "bin")}:${dirname(process.execPath)}:${process.env.PATH ?? ""}`,
+    PATH: `${join(root, "bin")}:${dirname(process.execPath)}:${process.env["PATH"] ?? ""}`,
   };
   const args = [
     "--vendor",
@@ -94,7 +92,7 @@ function fixture() {
     );
     expect(existsSync(env.AGX_STATE_DIR)).toBe(false);
     expect(existsSync(env.XDG_STATE_HOME)).toBe(false);
-    expect(readdirSync(join(root, "target"))).toEqual([]);
+    expect(readdirSync(join(root, "target"))).toStrictEqual([]);
     const parsed = Schema.safeParse(result.stdout.toString());
     assert.ok(
       parsed.success,
@@ -126,7 +124,7 @@ test("umbrella probe publishes real JSON and launches only the fixed diagnostic"
   assert.ok(captured.success);
   const capture = captured.data;
   expect(capture.cwd).toBe(join(root, "target"));
-  expect(capture.args.slice(0, 4)).toEqual([
+  expect(capture.args.slice(0, 4)).toStrictEqual([
     "exec",
     "--sandbox",
     "workspace-write",
@@ -154,7 +152,7 @@ test("host override distinguishes requested and effective sandbox; invalid decla
   expect(refused.report.outcome).toBe("refused");
   expect(refused.report.started_at).toBeNull();
   expect(existsSync(env.PROBE_CAPTURE)).toBe(false);
-  expect(readdirSync(join(root, "target"))).toEqual([]);
+  expect(readdirSync(join(root, "target"))).toStrictEqual([]);
 });
 test("timeouts before startup and after a result never succeed", () => {
   for (const mode of ["hang", "late-hang"]) {

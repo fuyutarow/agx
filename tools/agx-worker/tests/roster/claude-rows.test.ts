@@ -19,7 +19,7 @@ test("haiku, sonnet and opus rows can be compared: every effort, one reading dat
       rows
         .filter((row) => row.id.startsWith(`${family}-`))
         .map((row) => row.effort),
-    ).toEqual([...EFFORTS]);
+    ).toStrictEqual([...EFFORTS]);
   for (const row of rows)
     for (const value of [
       row.aa_time_per_task_s,

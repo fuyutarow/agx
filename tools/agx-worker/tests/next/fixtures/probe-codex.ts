@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 import { spawn } from "bun";
-const mode = process.env.PROBE_MODE;
-if (process.env.PROBE_CAPTURE !== undefined)
+const mode = process.env["PROBE_MODE"];
+if (process.env["PROBE_CAPTURE"] !== undefined)
   await Bun.write(
-    process.env.PROBE_CAPTURE,
+    process.env["PROBE_CAPTURE"],
     JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd() }),
   );
 const emit = (value: unknown) =>
@@ -29,8 +29,8 @@ if (mode === "descendant") {
     stdout: "inherit",
     stderr: "inherit",
   });
-  if (process.env.PROBE_PID !== undefined)
-    await Bun.write(process.env.PROBE_PID, String(child.pid));
+  if (process.env["PROBE_PID"] !== undefined)
+    await Bun.write(process.env["PROBE_PID"], String(child.pid));
   await Bun.sleep(60_000);
 }
 emit({ type: "thread.started", thread_id: "fake-probe" });

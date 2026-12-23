@@ -51,7 +51,8 @@ async function fixture() {
     state,
     member,
     run,
-    [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+    [Symbol.asyncDispose]: async () =>
+      rm(root, { recursive: true, force: true }),
   };
 }
 function decode(text: string): DoctorResponse {
@@ -101,7 +102,7 @@ test("doctor reports only unknown state-root entries without changing them", asy
   const before = await stat(unknown);
   const result = await f.run();
   expect(result.exit, result.stderr).toBe(1);
-  expect(decode(result.stdout).findings).toEqual([
+  expect(decode(result.stdout).findings).toStrictEqual([
     {
       tool: "agx",
       object: "llu_api-commit.log",
@@ -110,12 +111,12 @@ test("doctor reports only unknown state-root entries without changing them", asy
       size_bytes: 16,
     },
   ]);
-  expect(await stat(unknown)).toEqual(before);
+  expect(await stat(unknown)).toStrictEqual(before);
   expect(await Bun.file(unknown).text()).toBe("foreign contents");
   await rm(unknown);
   const clean = await f.run();
   expect(clean.exit, clean.stderr).toBe(0);
-  expect(decode(clean.stdout).findings).toEqual([]);
+  expect(decode(clean.stdout).findings).toStrictEqual([]);
 });
 
 test("default deadlines allow real-inventory durations and exit 1 findings", async () => {
@@ -213,7 +214,7 @@ test("public doctor refreshes, publishes exact output, and status reads the owne
   expect(await Bun.file(path).text()).toBe(result.stdout);
   expect((await stat(path)).ino).not.toBe(before.ino);
   expect((await stat(path)).mode & 0o777).toBe(0o600);
-  expect((await readdir(f.state)).toSorted()).toEqual([
+  expect((await readdir(f.state)).toSorted()).toStrictEqual([
     "doctor-aggregate.json",
     "doctor-refresh.sqlite",
     "doctor-refresh.sqlite.lock",
@@ -246,7 +247,7 @@ test("public doctor refreshes, publishes exact output, and status reads the owne
   expect(exit, err).toBe(0);
   const status = jsonOf(z.object({ findings: DoctorResponse })).safeParse(out);
   expect(status.success).toBe(true);
-  if (status.success) expect(status.data.findings).toEqual(data);
+  if (status.success) expect(status.data.findings).toStrictEqual(data);
 });
 
 for (const [name, body] of [
@@ -284,7 +285,7 @@ for (const [name, body] of [
       status.stdout,
     );
     expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.findings).toEqual(data);
+    if (parsed.success) expect(parsed.data.findings).toStrictEqual(data);
   });
 
 test("valid findings survive invalid JSONL from another member", async () => {
@@ -315,7 +316,7 @@ test("failed publication exits 2 and leaves the old target intact", async () => 
   expect(await Bun.file(join(path, "sentinel")).text()).toBe("old");
   // C11 retains the coordination database; directory iteration order is unspecified.
   // Compare every entry so a leaked publication temporary file still fails.
-  expect((await readdir(f.state)).toSorted()).toEqual([
+  expect((await readdir(f.state)).toSorted()).toStrictEqual([
     "doctor-aggregate.json",
     "doctor-refresh.sqlite",
     "doctor-refresh.sqlite.lock",
@@ -338,7 +339,7 @@ test("doctor owns help and rejects invalid deadlines and operands before collect
     expect(result.exit).toBe(2);
     expect(result.stdout).toBe("");
   }
-  expect(await readdir(f.state)).toEqual([]);
+  expect(await readdir(f.state)).toStrictEqual([]);
 });
 
 test("missing member is incomplete while other member observations survive", async () => {
@@ -351,7 +352,7 @@ test("missing member is incomplete while other member observations survive", asy
     exit: null,
     complete: false,
   });
-  expect(decode(result.stdout).findings).toEqual([]);
+  expect(decode(result.stdout).findings).toStrictEqual([]);
 });
 
 test("status exposes incomplete snapshots and refuses malformed ones over legacy success", async () => {
@@ -433,7 +434,7 @@ test("failed refresh retains last-good findings and reports the error through pu
   ).safeParse(status.stdout);
   expect(parsed.success).toBe(true);
   if (parsed.success) {
-    expect(parsed.data.findings).toEqual(bad);
+    expect(parsed.data.findings).toStrictEqual(bad);
     expect(parsed.data.poll_after_ms).toBe(60000);
   }
   await f.member("worker", "process.exitCode = 0;");
@@ -469,12 +470,12 @@ function barrier() {
 
 test("doctor contract: a caller that arrives during a refresh returns the next refresh, never the one already running", async () => {
   await using f = await fixture();
-  const previous = process.env.AGX_STATE_DIR;
-  process.env.AGX_STATE_DIR = f.state;
+  const previous = process.env["AGX_STATE_DIR"];
+  process.env["AGX_STATE_DIR"] = f.state;
   using _restoreEnv = {
     [Symbol.dispose]: () => {
-      if (previous === undefined) delete process.env.AGX_STATE_DIR;
-      else process.env.AGX_STATE_DIR = previous;
+      if (previous === undefined) delete process.env["AGX_STATE_DIR"];
+      else process.env["AGX_STATE_DIR"] = previous;
     },
   };
   const firstStarted = barrier();
@@ -561,11 +562,11 @@ test("concurrent CLI refreshes serialize all members and coalesce callers into o
   }
   const first = f.run(["doctor", "--json", "--refresh"]);
   await Promise.all(
-    ["worker", "ws", "ticket"].map((tool) =>
+    ["worker", "ws", "ticket"].map(async (tool) =>
       waitFor(join(f.root, `started-${tool}`)),
     ),
   );
-  const pending = Array.from({ length: 6 }, () =>
+  const pending = Array.from({ length: 6 }, async () =>
     f.run(["doctor", "--json", "--refresh"]),
   );
   // Hold every member until all concurrent source CLIs have had time to join the queue.
@@ -682,6 +683,6 @@ test("doctor contract: ws counts and the oldest unjudged run age per repository"
   const result = await f.run();
   expect(result.exit, result.stderr).toBe(1);
   const data = decode(result.stdout);
-  expect(data.workspaces).toEqual([summary]);
+  expect(data.workspaces).toStrictEqual([summary]);
   expect(data.kinds["unjudged-age"]).toBe(1);
 });

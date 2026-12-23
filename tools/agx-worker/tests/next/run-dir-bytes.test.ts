@@ -54,7 +54,10 @@ test("measures a 300 MiB run and counts hard links once", () => {
 });
 
 test("brief directs large output to reclaimable artifacts", () => {
-  const source = readFileSync("tools/agx-worker/src/next/run.ts", "utf8");
+  const source = readFileSync(
+    join(import.meta.dir, "../../src/next/run.ts"),
+    "utf8",
+  );
   expect(source).toContain("Put large outputs in $AGX_RUN_DIR/artifacts/");
 });
 
@@ -292,7 +295,7 @@ test("worker run measures its 300 MiB output and delivers the size notice", asyn
   chmodSync(reason, 0o755);
   const env = {
     ...localSubprocessEnvironment(),
-    PATH: `${root}:${process.env.PATH ?? ""}`,
+    PATH: `${root}:${process.env["PATH"] ?? ""}`,
     AGX_STATE_DIR: state,
     XDG_STATE_HOME: join(root, "xdg"),
     XDG_CONFIG_HOME: join(root, "config"),

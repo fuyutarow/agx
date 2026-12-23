@@ -126,7 +126,7 @@ async function performReap(runDir: string): Promise<ReapResult> {
 }
 
 /** Failures are reported without changing the run outcome. */
-export function reapRun(runDir: string): Promise<ReapResult> {
+export async function reapRun(runDir: string): Promise<ReapResult> {
   return performReap(runDir).catch((error: unknown) => ({
     reaped: { count: 0, processes: [] },
     survivors: [],

@@ -5,6 +5,7 @@
   // (arr[i] is T | undefined) and `exactOptionalPropertyTypes` ({a?: T} refuses explicit undefined).
   // Both remain ON; the measured migration paid down the resulting errors rather than weakening them.
   "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.vendored.json",
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext"],
@@ -24,8 +25,7 @@
     "noImplicitOverride": true,
     // `import "x"` with an unresolvable path is an error; a bad path otherwise fails only at runtime.
     "noUncheckedSideEffectImports": true,
-    // Kept OFF: ON was 1345 errors, almost all process.env.X -> process.env["X"], for little gain.
-    "noPropertyAccessFromIndexSignature": false,
+    "noPropertyAccessFromIndexSignature": true,
     "allowUnusedLabels": false,
     "allowUnreachableCode": false,
     "useUnknownInCatchVariables": true,
@@ -37,6 +37,5 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": ["**/*.ts"]
 }

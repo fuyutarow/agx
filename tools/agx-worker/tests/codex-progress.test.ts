@@ -119,7 +119,7 @@ describe("foldEvent", () => {
         item: { type: "file_change", changes: [] },
       }),
     ].reduce((t, l) => foldEvent(t, l), before);
-    expect(after).toEqual(before);
+    expect(after).toStrictEqual(before);
   });
 });
 
@@ -135,7 +135,7 @@ test("turn completion adds cumulative usage to progress", () => {
       },
     }),
   ]);
-  expect(toProgress(t, "2026-10-06T00:00:00Z").usage).toEqual({
+  expect(toProgress(t, "2026-10-06T00:00:00Z").usage).toStrictEqual({
     input_tokens: 100,
     cached_input_tokens: 40,
     output_tokens: 20,
@@ -153,7 +153,7 @@ test("partial and empty usage do not invent zero token counts", () => {
     ev({ type: "turn.completed", usage: { output_tokens: 5 } }),
     ev({ type: "turn.completed", usage: { output_tokens: 2 } }),
   ]);
-  expect(tally.usage).toEqual({ input_tokens: 0, output_tokens: 7 });
+  expect(tally.usage).toStrictEqual({ input_tokens: 0, output_tokens: 7 });
 });
 
 test("progress writer persists usage and row-priced cost immediately", () => {
@@ -222,7 +222,7 @@ test("toProgress is the state.ts record: counts, not the path set", () => {
       item: { type: "file_change", changes: [{ path: "a" }] },
     }),
   ]);
-  expect(toProgress(t, "2026-10-06T00:00:00Z")).toEqual({
+  expect(toProgress(t, "2026-10-06T00:00:00Z")).toStrictEqual({
     schema: 1,
     at: "2026-10-06T00:00:00Z",
     last: "✎ a",

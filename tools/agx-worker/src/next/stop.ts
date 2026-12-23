@@ -37,8 +37,8 @@ export async function stopRun(selector: string): Promise<number> {
   const run = (await listingProgress([resolved.row]))[0];
   if (run === undefined) return refuse(`unknown run '${resolved.row.id}'`);
   const lock = await acquireWorkspaceLock(`agx-stop:${run.id}`);
-  if (!lock.ok) return refuse(`stop already in progress for ${run.id}`);
-  await using _cleanup = { [Symbol.asyncDispose]: lock.release };
+  if (lock.isErr()) return refuse(`stop already in progress for ${run.id}`);
+  await using _cleanup = { [Symbol.asyncDispose]: lock.value.release };
   return await stopOwnedRun(run);
 }
 
@@ -132,9 +132,9 @@ async function stopOwnedRun(run: ListedRun): Promise<number> {
       );
   }
   const actor =
-    process.env.AGX_DISPATCHER_SESSION ??
-    process.env.CLAUDE_CODE_SESSION_ID ??
-    process.env.CODEX_SESSION_ID ??
+    process.env["AGX_DISPATCHER_SESSION"] ??
+    process.env["CLAUDE_CODE_SESSION_ID"] ??
+    process.env["CODEX_SESSION_ID"] ??
     `${userInfo().username}:pid:${process.pid}`;
   append({
     kind: "stop-requested",

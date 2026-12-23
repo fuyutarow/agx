@@ -53,7 +53,7 @@ describe("claude sandbox stub cleanup", () => {
     writeFileSync(join(dir, "notes.txt"), "");
 
     const removed = removeClaudeSandboxStubs(dir, before);
-    expect(removed).toEqual([".claude/hooks", ".zshrc"]);
+    expect(removed).toStrictEqual([".claude/hooks", ".zshrc"]);
     expect(existsSync(join(dir, ".zshrc"))).toBe(false);
     expect(existsSync(join(dir, ".claude/hooks"))).toBe(false);
     expect(existsSync(join(dir, ".bashrc"))).toBe(true);
@@ -66,7 +66,7 @@ describe("claude sandbox stub cleanup", () => {
     writeFileSync(join(dir, ".gitconfig"), "");
     mkdirSync(join(dir, ".vscode"));
     const before = snapshot(dir);
-    expect(removeClaudeSandboxStubs(dir, before)).toEqual([]);
+    expect(removeClaudeSandboxStubs(dir, before)).toStrictEqual([]);
     expect(existsSync(join(dir, ".gitconfig"))).toBe(true);
     expect(statSync(join(dir, ".vscode")).isDirectory()).toBe(true);
   });
@@ -74,7 +74,7 @@ describe("claude sandbox stub cleanup", () => {
   test("removes nothing when the pre-run snapshot is unavailable", () => {
     const dir = workspace();
     stub(dir, ".zshrc");
-    expect(removeClaudeSandboxStubs(dir, undefined)).toEqual([]);
+    expect(removeClaudeSandboxStubs(dir, undefined)).toStrictEqual([]);
     expect(existsSync(join(dir, ".zshrc"))).toBe(true);
   });
 

@@ -29,14 +29,14 @@ const fixture = () => {
   mkdirSync(join(root, "state"));
   mkdirSync(join(root, "bin"));
   symlinkSync(
-    resolve("tools/agx-worker/src/next/cli.ts"),
+    resolve(join(import.meta.dir, "../../src/next/cli.ts")),
     join(root, "bin/agx-worker"),
   );
   const env = {
     ...subprocessEnvironment(),
     AGX_STATE_DIR: join(root, "state"),
     XDG_STATE_HOME: join(root, "xdg"),
-    PATH: `${join(root, "bin")}:${dirname(process.execPath)}:${process.env.PATH ?? ""}`,
+    PATH: `${join(root, "bin")}:${dirname(process.execPath)}:${process.env["PATH"] ?? ""}`,
   };
   Reflect.deleteProperty(env, "AGX_NEXT_STATE_DIR");
   return { root, env };
@@ -88,12 +88,12 @@ test("public stats reports empty and populated land entries without writing or i
     const report = reportSchema.safeParse(result.stdout.toString());
     expect(report.success).toBe(true);
     if (!report.success) return;
-    expect(report.data.legacy_land).toEqual({
+    expect(report.data.legacy_land).toStrictEqual({
       present: true,
       status: "present",
       reason: "legacy land entry exists; owner migration evidence is required",
     });
-    expect(snapshot(root)).toEqual(before);
+    expect(snapshot(root)).toStrictEqual(before);
   }
 });
 
@@ -109,7 +109,7 @@ test("public stats reports confirmed absence without creating state", () => {
     if (!report.success) return;
     expect(report.data.legacy_land.present).toBe(false);
     expect(report.data.legacy_land.status).toBe("absent");
-    expect(snapshot(root)).toEqual(before);
+    expect(snapshot(root)).toStrictEqual(before);
   }
 });
 
@@ -124,20 +124,20 @@ test("public stats refuses unreadable state and preserves it", () => {
   const report = reportSchema.safeParse(result.stdout.toString());
   expect(report.success).toBe(true);
   if (!report.success) return;
-  expect(report.data.legacy_land).toEqual({
+  expect(report.data.legacy_land).toStrictEqual({
     present: null,
     status: "refused",
     reason: "cannot inspect state directory: EACCES",
   });
   const after = lstatSync(env.AGX_STATE_DIR);
-  expect([after.mode, after.mtimeMs, after.ctimeMs]).toEqual([
+  expect([after.mode, after.mtimeMs, after.ctimeMs]).toStrictEqual([
     before.mode,
     before.mtimeMs,
     before.ctimeMs,
   ]);
   chmodSync(env.AGX_STATE_DIR, 0o700);
-  expect(readdirSync(env.AGX_STATE_DIR)).toEqual(["land"]);
-  expect(readdirSync(join(root, "state/land"))).toEqual([]);
+  expect(readdirSync(env.AGX_STATE_DIR)).toStrictEqual(["land"]);
+  expect(readdirSync(join(root, "state/land"))).toStrictEqual([]);
 });
 
 test("public stats refuses dangling and non-directory state paths", () => {

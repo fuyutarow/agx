@@ -59,7 +59,7 @@ test("repeatable evidence appends exactly one opaque judgment with byte digests 
     "\uFEFFopaque evidence 世界\r\n",
   ];
   const paths = contents.map((_, i) => join(root, `evidence-${i}.txt`));
-  await Promise.all(paths.map((p, i) => writeFile(p, contents[i] ?? "")));
+  await Promise.all(paths.map(async (p, i) => writeFile(p, contents[i] ?? "")));
   const firstPath = paths[0];
   const secondPath = paths[1];
   if (firstPath === undefined || secondPath === undefined)
@@ -91,7 +91,7 @@ test("repeatable evidence appends exactly one opaque judgment with byte digests 
       content,
     };
   });
-  expect(event.evidence).toEqual(evidence);
+  expect(event.evidence).toStrictEqual(evidence);
 });
 test("missing evidence appends no partial judgment", async () => {
   await writeFile(records, base);
@@ -113,7 +113,7 @@ test("judge success prints the recorded receipt", async () => {
   const parsedReceipt = Receipt.safeParse(result.stdout);
   if (!parsedReceipt.success) expect.unreachable(parsedReceipt.error.message);
   const receipt = parsedReceipt.data;
-  expect(receipt).toEqual({
+  expect(receipt).toStrictEqual({
     id,
     verdict: "reject",
     note: "manual",

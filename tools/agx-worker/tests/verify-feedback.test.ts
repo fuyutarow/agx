@@ -242,6 +242,8 @@ test("refused capacity reroute does not verify or resume", async () => {
   expect(calls).toHaveLength(1);
   expect(calls[0]?.args).not.toContain("--resume");
   expect(report.verify_rounds).toHaveLength(0);
-  expect(ended?.verify).toEqual([]);
-  expect(runFiles.filter((name) => /^verify-.*\.log$/u.test(name))).toEqual([]);
+  expect(ended?.verify).toStrictEqual([]);
+  expect(
+    runFiles.filter((name) => /^verify-.*\.log$/u.test(name)),
+  ).toStrictEqual([]);
 });

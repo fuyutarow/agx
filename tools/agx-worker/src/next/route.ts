@@ -344,8 +344,8 @@ export async function route(
     code: number,
     source = "refusal",
   ): CapacityRetryRouteResult | never => {
-    audit.reason = message;
-    audit.outcome_kind = "held";
+    audit["reason"] = message;
+    audit["outcome_kind"] = "held";
     if (options?.inspect !== true)
       recordRoutingPick(null, source, audit, "refusal");
     if (options?.capacityRetry === true)
@@ -377,15 +377,15 @@ export async function route(
       1,
     );
   const roster = loaded.value.roster;
-  audit.policy_version = loaded.value.provenance.policy_version;
-  audit.catalog_version = loaded.value.provenance.catalog_version;
-  audit.pick_temperature = roster.auto.pick_temperature;
+  audit["policy_version"] = loaded.value.provenance.policy_version;
+  audit["catalog_version"] = loaded.value.provenance.catalog_version;
+  audit["pick_temperature"] = roster.auto.pick_temperature;
   const endpoint = jevEndpoint(roster.auto.jev.url);
   if (endpoint.isErr()) return refuse(`agx: ${endpoint.error.message}\n`, 2);
   let timeoutClass = "standard";
   if (timeoutS > 600) timeoutClass = "extended";
   if (timeoutS >= 3600) timeoutClass = "multi-hour";
-  audit.timeout_class = timeoutClass;
+  audit["timeout_class"] = timeoutClass;
   const filters: {
     reason: string;
     before: string[];
@@ -418,7 +418,7 @@ export async function route(
       detail: "policy.route.exclude",
     })),
   });
-  audit.filters = filters;
+  audit["filters"] = filters;
   let eligible = filter(roster.choice, "route not allowed", (row) =>
     roster.auto.routes.includes(row.route),
   );
@@ -490,8 +490,8 @@ export async function route(
       timeout_s: timeoutS,
     }),
   );
-  audit.filters = filters;
-  audit.usage_snapshot = usage;
+  audit["filters"] = filters;
+  audit["usage_snapshot"] = usage;
   if (candidates.length === 0 && eligible.length === 0 && options !== undefined)
     return { kind: "exhausted" };
   if (availableCandidates.length === 0)
@@ -565,10 +565,11 @@ export async function route(
       },
     },
   };
-  if (roster.auto.jev.api === "typesafe") request.model = roster.auto.jev.model;
-  audit.input = request;
-  audit.input_sha256 = hash(request);
-  audit.input_truncated = truncated;
+  if (roster.auto.jev.api === "typesafe")
+    request["model"] = roster.auto.jev.model;
+  audit["input"] = request;
+  audit["input_sha256"] = hash(request);
+  audit["input_truncated"] = truncated;
   const post = await postJev(
     endpoint.value,
     request,
@@ -578,11 +579,12 @@ export async function route(
   );
   const usageId =
     options?.inspect === true ? undefined : recordJevUsage(post, roster);
-  audit.usage_id = usageId;
-  audit.raw_reply = post.ok ? post.text : null;
-  audit.jev_model_version = post.ok ? (post.model ?? null) : null;
-  audit.request_failure = post.ok ? null : post.reason;
-  audit.http_status = post.ok ? post.status : null;
+  audit["usage_id"] = usageId;
+  const answered = post.isOk() ? post.value : undefined;
+  audit["raw_reply"] = answered?.text ?? null;
+  audit["jev_model_version"] = answered?.model ?? null;
+  audit["request_failure"] = post.isErr() ? post.error.message : null;
+  audit["http_status"] = answered?.status ?? null;
   let rawAnswer: unknown = null;
   const pickAudit = (
     source: string,
@@ -600,19 +602,19 @@ export async function route(
     source: string,
     probabilities: Record<string, number> | undefined,
   ): Choice => {
-    audit.selected_row = row.id;
-    audit.answer = rawAnswer;
-    audit.selection_mode = "class";
-    audit.choice_probabilities = probabilities ?? null;
+    audit["selected_row"] = row.id;
+    audit["answer"] = rawAnswer;
+    audit["selection_mode"] = "class";
+    audit["choice_probabilities"] = probabilities ?? null;
     const ranked = Object.values(probabilities ?? {}).toSorted((a, b) => b - a);
-    audit.top_margin =
+    audit["top_margin"] =
       ranked.length >= 2 &&
       Object.values(probabilities ?? {}).every(
         (value) => Number.isFinite(value) && value >= 0 && value <= 1,
       )
         ? (ranked[0] ?? 0) - (ranked[1] ?? 0)
         : null;
-    audit.outcome_kind = "selected";
+    audit["outcome_kind"] = "selected";
     if (options?.inspect !== true)
       recordRoutingPick(row, source, audit, "selected");
     if (options?.inspect !== true)
@@ -630,39 +632,41 @@ export async function route(
     source: string,
     probabilities?: Record<string, number>,
   ) => {
-    audit.selection_mode = "refusal";
-    audit.answer = rawAnswer;
-    audit.choice_probabilities = probabilities ?? null;
-    const reply = post.ok ? post.text : null;
+    audit["selection_mode"] = "refusal";
+    audit["answer"] = rawAnswer;
+    audit["choice_probabilities"] = probabilities ?? null;
+    const reply = answered?.text ?? null;
     const bounded = reply === null ? "unavailable" : reply.slice(0, 8192);
     const replyTruncated =
       reply !== null && reply.length > 8192 ? " [truncated]" : "";
     // A missing credential ends the one-line refusal with the command that stores it.
     const recover =
-      post.ok || post.recover === undefined ? "" : `; recover: ${post.recover}`;
+      post.isErr() && post.error.recover !== undefined
+        ? `; recover: ${post.error.recover}`
+        : "";
     return refuse(
       `${message.trimEnd()}; Jev reply: ${JSON.stringify(bounded)}${replyTruncated}${recover}\n`,
       2,
       source,
     );
   };
-  if (!post.ok)
+  if (post.isErr())
     return refuseReply(
-      `route refused: Jev request failed: ${oneLine(post.reason)}; no row is substituted\n`,
+      `route refused: Jev request failed: ${oneLine(post.error.message)}; no row is substituted\n`,
       "refused-request-failed",
     );
-  const decoded = jsonOf(Reply).safeParse(post.text);
-  if (post.status !== 200)
+  const decoded = jsonOf(Reply).safeParse(post.value.text);
+  if (post.value.status !== 200)
     return refuseReply(
-      `route refused: Jev answered HTTP ${post.status}; no row is substituted\n`,
-      `refused-http-${post.status}`,
+      `route refused: Jev answered HTTP ${post.value.status}; no row is substituted\n`,
+      `refused-http-${post.value.status}`,
     );
   if (!decoded.success)
     return refuseReply(
       `route refused: Jev reply is not a valid answer: ${oneLine(decoded.error.message)}; no row is substituted\n`,
       "refused-invalid-response",
     );
-  const answer = decoded.data.answers.worker;
+  const answer = decoded.data.answers["worker"];
   rawAnswer = answer ?? null;
   const selected = answer?.choice;
   const probabilities = answer?.probabilities;
@@ -680,17 +684,17 @@ export async function route(
     likeliestClass !== undefined
       ? { reason: reason.data, margin: lead.margin, class: likeliestClass }
       : undefined;
-  audit.set_aside_return = setAside?.reason ?? null;
-  audit.set_aside_margin = setAside?.margin ?? null;
+  audit["set_aside_return"] = setAside?.reason ?? null;
+  audit["set_aside_margin"] = setAside?.margin ?? null;
   if (setAside !== undefined)
     process.stderr.write(
       `agx: return ${setAside.reason} set aside: it leads by ${setAside.margin.toFixed(2)} (below ${CLOSE_CLASS_MARGIN}); routing as ${setAside.class}. Review the ticket: ${returns[setAside.reason].fix}\n`,
     );
   if (reason.success && setAside === undefined) {
-    audit.outcome_kind = "held";
-    audit.selection_mode = "return";
-    audit.answer = rawAnswer;
-    audit.choice_probabilities = probabilities ?? null;
+    audit["outcome_kind"] = "held";
+    audit["selection_mode"] = "return";
+    audit["answer"] = rawAnswer;
+    audit["choice_probabilities"] = probabilities ?? null;
     if (options?.inspect !== true)
       recordRoutingPick(null, "jev-return", audit, "refusal");
     if (options?.inspect !== true)
@@ -730,9 +734,9 @@ export async function route(
     REQUIREMENT_BARS[minClass] > REQUIREMENT_BARS[jevClass]
       ? minClass
       : jevClass;
-  audit.jev_requirement_class = jevClass;
-  audit.min_class = minClass ?? null;
-  audit.requirement_class = requirementClass;
+  audit["jev_requirement_class"] = jevClass;
+  audit["min_class"] = minClass ?? null;
+  audit["requirement_class"] = requirementClass;
   // After a return is set aside, the close call is measured among the work classes alone.
   const close = classMargin(
     setAside === undefined ? probabilities : classProbabilities(probabilities),
@@ -747,7 +751,7 @@ export async function route(
       `agx: requirement class is a close call: ${close.first} over ${close.second} by ${close.margin.toFixed(2)} (below ${CLOSE_CLASS_MARGIN}); if the work needs a floor, set min_class in the ticket (${REQUIREMENT_CLASSES.join(" | ")})\n`,
     );
   const bar = REQUIREMENT_BARS[requirementClass];
-  audit.tb4_bar = bar;
+  audit["tb4_bar"] = bar;
   const qualifying = candidates.filter((row) => meetsBar(row, bar));
   if (minClass !== undefined) {
     process.stderr.write(
@@ -757,8 +761,8 @@ export async function route(
     // the ticket ruled out, so the run is refused instead.
     const floorBar = REQUIREMENT_BARS[minClass];
     if (!candidates.some((row) => meetsBar(row, floorBar))) {
-      audit.qualifying_rows = [];
-      audit.bar_unmet = true;
+      audit["qualifying_rows"] = [];
+      audit["bar_unmet"] = true;
       return refuseReply(
         `route refused: no roster row meets ticket min_class ${minClass} (TB4 bar ${floorBar}); candidates: ${listOrNone(candidates.map((row) => `${row.id} tb4=${row.tb4 ?? "none"}`))}; no lower row is substituted\n`,
         "refused-min-class-unmet",
@@ -768,16 +772,16 @@ export async function route(
   }
 
   const ordered = orderCandidates(candidates, requirementClass, apiCovered);
-  audit.credit_covered = ordered.some((row) => apiCovered(row));
-  audit.ordered_candidate_ids = ordered.map((row) => row.id);
+  audit["credit_covered"] = ordered.some((row) => apiCovered(row));
+  audit["ordered_candidate_ids"] = ordered.map((row) => row.id);
   const chosen = ordered[0];
   if (chosen === undefined)
     return refuseReply(
       "route refused: no candidate remained after the requirement bar; no row is substituted\n",
       "refused-no-candidate",
     );
-  audit.qualifying_rows = qualifying.map((row) => row.id);
-  audit.bar_unmet = qualifying.length === 0;
-  audit.choice_probabilities = probabilities ?? null;
+  audit["qualifying_rows"] = qualifying.map((row) => row.id);
+  audit["bar_unmet"] = qualifying.length === 0;
+  audit["choice_probabilities"] = probabilities ?? null;
   return routeChoice(recordPick(chosen, "jev-classified", probabilities));
 }

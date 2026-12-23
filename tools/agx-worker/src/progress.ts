@@ -5,7 +5,7 @@ const MAX_PROGRESS_EVERY_S = Math.floor(2_147_483_647 / 1000);
 export function progressIntervalMs(
   env: Record<string, string | undefined> = process.env,
 ): number {
-  const raw = env.AGX_PROGRESS_EVERY_S;
+  const raw = env["AGX_PROGRESS_EVERY_S"];
   if (raw === undefined) return DEFAULT_PROGRESS_EVERY_S * 1000;
   const seconds = Number(raw);
   return Number.isInteger(seconds) &&

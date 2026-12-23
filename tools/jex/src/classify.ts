@@ -109,7 +109,7 @@ export async function buildRequest(q: Questions, paths: string[]) {
       enumerable: true,
     });
   const request = {
-    model: process.env.JEX_JEV_MODEL ?? "jev-latest",
+    model: process.env["JEX_JEV_MODEL"] ?? "jev-latest",
     state: { files: decodedFiles },
     questions,
   };
@@ -154,19 +154,20 @@ export async function classify(
     return 0;
   }
   const post = await postJev(endpoint.value, built.value, 30_000);
-  if (!post.ok) {
-    diagnostic(post.reason);
-    if (post.recover !== undefined) diagnostic(`recover: ${post.recover}`);
+  if (post.isErr()) {
+    diagnostic(post.error.message);
+    if (post.error.recover !== undefined)
+      diagnostic(`recover: ${post.error.recover}`);
     return 3;
   }
-  const model = post.model ?? {
+  const model = post.value.model ?? {
     na: true,
     why: "Jev response did not report a usable model",
   };
-  const answer = jsonOf(Answer).safeParse(post.text);
+  const answer = jsonOf(Answer).safeParse(post.value.text);
   if (!answer.success) {
     process.stdout.write(`${JSON.stringify({ model, bits: [] })}\n`);
-    diagnostic(`invalid Jev answer (HTTP ${post.status})`);
+    diagnostic(`invalid Jev answer (HTTP ${post.value.status})`);
     return 4;
   }
   const normalized = Object.entries(answer.data.answers).map(([id, a]) => ({
@@ -183,11 +184,13 @@ export async function classify(
   );
   const expected = Object.keys(built.value.questions);
   if (
-    post.status !== 200 ||
+    post.value.status !== 200 ||
     normalized.length !== expected.length ||
     normalized.some((bit) => !expected.includes(bit.id))
   ) {
-    diagnostic(`Jev answer ids or HTTP status mismatch (HTTP ${post.status})`);
+    diagnostic(
+      `Jev answer ids or HTTP status mismatch (HTTP ${post.value.status})`,
+    );
     return 4;
   }
   const no = normalized.some((bit) => bit !== refuted && bit.p < 0.5);

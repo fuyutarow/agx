@@ -1,3 +1,4 @@
+import { Result } from "better-result";
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +14,7 @@ import {
   EMPTY_FINAL_MESSAGE,
   managerReport,
   parseReport,
+  ReportMissing,
   receiptReportInput,
   interimReturnWriter,
   parseReturn,
@@ -60,11 +62,11 @@ describe("report", () => {
     await recordInterim(first);
     await recordInterim(final);
     expect(readFileSync(path, "utf8").trim().split("\n")).toHaveLength(1);
-    expect(parseReturn(`${first}\n${final}`)).toEqual({
+    expect(parseReturn(`${first}\n${final}`)).toStrictEqual({
       kind: "valid",
       record,
     });
-    expect(parseReturn(`${final}\n${first}`)).toEqual({
+    expect(parseReturn(`${final}\n${first}`)).toStrictEqual({
       kind: "valid",
       record: { ...record, interim: true },
     });
@@ -81,7 +83,7 @@ describe("report", () => {
     const writes = [record(first), record(first), record(second)];
     await record.flush();
     await Promise.all(writes);
-    expect(readFileSync(path, "utf8").trim().split("\n")).toEqual([
+    expect(readFileSync(path, "utf8").trim().split("\n")).toStrictEqual([
       JSON.stringify({ last_message: first }),
       JSON.stringify({ last_message: second }),
     ]);
@@ -96,11 +98,11 @@ describe("report", () => {
     };
     const fenced = (interim: unknown): string =>
       `\`\`\`agx-return\n${JSON.stringify({ ...record, interim })}\n\`\`\``;
-    expect(parseReturn(fenced(true))).toEqual({
+    expect(parseReturn(fenced(true))).toStrictEqual({
       kind: "valid",
       record: { ...record, interim: true },
     });
-    expect(parseReturn(fenced(false))).toEqual({
+    expect(parseReturn(fenced(false))).toStrictEqual({
       kind: "valid",
       record: { ...record, interim: false },
     });
@@ -109,19 +111,24 @@ describe("report", () => {
   });
   test("a JSON message, a fenced one and a structured value all validate", () => {
     const text = JSON.stringify(GOOD);
-    expect(parseReport(undefined, text)).toEqual({ ok: true, report: GOOD });
-    expect(parseReport(undefined, `\`\`\`json\n${text}\n\`\`\``).ok).toBe(true);
-    expect(parseReport(GOOD, "").ok).toBe(true);
+    expect(parseReport(undefined, text)).toStrictEqual(
+      Result.ok({ report: GOOD, warnings: [] }),
+    );
+    expect(parseReport(undefined, `\`\`\`json\n${text}\n\`\`\``).isOk()).toBe(
+      true,
+    );
+    expect(parseReport(GOOD, "").isOk()).toBe(true);
   });
 
   test("uses the last complete valid report and warns about trailing text", () => {
     const earlier = { ...GOOD, summary: "earlier" };
     const message = `${JSON.stringify(earlier)}\n${JSON.stringify(GOOD)}\nextra text`;
-    expect(parseReport(undefined, message)).toEqual({
-      ok: true,
-      report: GOOD,
-      warnings: ["trailing text after report JSON: extra text"],
-    });
+    expect(parseReport(undefined, message)).toStrictEqual(
+      Result.ok({
+        report: GOOD,
+        warnings: ["trailing text after report JSON: extra text"],
+      }),
+    );
   });
 
   test("parses the tagged RETURN record from a final message", () => {
@@ -133,8 +140,10 @@ describe("report", () => {
       artifacts: ["notes.md"],
     };
     const message = `${JSON.stringify(GOOD)}\n\n\`\`\`agx-return\n${JSON.stringify(record)}\n\`\`\``;
-    expect(parseReturn(message)).toEqual({ kind: "valid", record });
-    expect(parseReport(undefined, message)).toEqual({ ok: true, report: GOOD });
+    expect(parseReturn(message)).toStrictEqual({ kind: "valid", record });
+    expect(parseReport(undefined, message)).toStrictEqual(
+      Result.ok({ report: GOOD, warnings: [] }),
+    );
   });
 
   test("names malformed RETURN blocks", () => {
@@ -147,15 +156,18 @@ describe("report", () => {
 
   test("empty, non-JSON and wrong-shape messages are errors that say which", () => {
     const empty = parseReport(undefined, "  ");
-    expect(empty).toEqual({
-      ok: false,
-      error: "the worker's final message is empty",
-    });
+    expect(empty).toStrictEqual(
+      Result.err(
+        new ReportMissing({ message: "the worker's final message is empty" }),
+      ),
+    );
     const prose = parseReport(undefined, "finished the task");
-    expect(!prose.ok && prose.error).toContain("the final message is not JSON");
+    expect(prose.isErr() && prose.error.message).toContain(
+      "the final message is not JSON",
+    );
     const shape = parseReport(undefined, '{"summary":1}');
-    expect(!shape.ok && shape.error).toContain("wrong shape");
-    expect(!shape.ok && shape.error).toContain("summary");
+    expect(shape.isErr() && shape.error.message).toContain("wrong shape");
+    expect(shape.isErr() && shape.error.message).toContain("summary");
   });
 
   test("a wrapper receipt without a final message is an empty message, not a wrong shape", () => {
@@ -168,16 +180,14 @@ describe("report", () => {
       num_turns: 60,
     };
     const input = receiptReportInput(receipt, JSON.stringify(receipt));
-    expect(parseReport(input.structured, input.message)).toEqual({
-      ok: false,
-      error: EMPTY_FINAL_MESSAGE,
-    });
+    expect(parseReport(input.structured, input.message)).toStrictEqual(
+      Result.err(new ReportMissing({ message: EMPTY_FINAL_MESSAGE })),
+    );
     // A worker that prints its report as its last line has no wrapper receipt around it.
     const direct = receiptReportInput({}, JSON.stringify(GOOD));
-    expect(parseReport(direct.structured, direct.message)).toEqual({
-      ok: true,
-      report: GOOD,
-    });
+    expect(parseReport(direct.structured, direct.message)).toStrictEqual(
+      Result.ok({ report: GOOD, warnings: [] }),
+    );
   });
 
   test("the manager's report names the vendor turn limit and what to change", () => {
@@ -200,7 +210,7 @@ describe("report", () => {
     expect(limited.for_coordinator.join("\n")).toContain(
       "claude_run.max_turns",
     );
-    expect(limited.observed.vendor_stop).toEqual({
+    expect(limited.observed["vendor_stop"]).toStrictEqual({
       kind: "error_max_turns",
       turns: 60,
     });
@@ -227,8 +237,8 @@ describe("report", () => {
       }),
       reportJsonSchema(),
     );
-    expect(schema.$schema).toBe("http://json-schema.org/draft-07/schema#");
-    expect(schema.required).toEqual([
+    expect(schema["$schema"]).toBe("http://json-schema.org/draft-07/schema#");
+    expect(schema.required).toStrictEqual([
       "summary",
       "changes",
       "checks",

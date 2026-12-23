@@ -22,7 +22,7 @@ const logRecordSchema = jsonOf(
 
 afterAll(async () => {
   await Promise.all(
-    roots.map((root) => rm(root, { recursive: true, force: true })),
+    roots.map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -115,14 +115,14 @@ import { acquireWorkspaceLock } from ${JSON.stringify(store)};
 const root = process.argv[2];
 if (root === undefined) throw new Error("missing lock fixture root");
 const lock = await acquireWorkspaceLock(join(root, "current-runs.json"), root);
-if (!lock.ok) throw new Error(lock.error);
+if (lock.isErr()) throw lock.error;
 const released = new Promise<void>((resolve) => {
   process.stdin.once("data", () => resolve());
   process.stdin.once("end", () => resolve());
 });
 process.stdout.write(String(process.pid) + "\\n");
 await released;
-await lock.release();
+await lock.value.release();
 `,
   );
   return script;
@@ -260,8 +260,8 @@ await child.exited;
       join(root, "current-runs.json"),
       root,
     );
-    expect(contention.ok).toBe(false);
-    if (contention.ok) await contention.release();
+    expect(contention.isOk()).toBe(false);
+    if (contention.isOk()) await contention.value.release();
     let holderReleased = false;
     const clock = virtualClock(500, async (now) => {
       if (now >= 2000 && !holderReleased) {
@@ -289,8 +289,8 @@ await child.exited;
       join(root, "current-runs.json"),
       root,
     );
-    expect(contention.ok).toBe(false);
-    if (contention.ok) await contention.release();
+    expect(contention.isOk()).toBe(false);
+    if (contention.isOk()) await contention.value.release();
     const clock = virtualClock(5000);
     const result = capturedJudge(root, "judge-lock-fixture", clock.clock);
     expect(await result.result).toBe(2);
@@ -329,7 +329,7 @@ await child.exited;
         const record = logRecordSchema.safeParse(line);
         return record.success ? [record.data.kind] : [];
       }),
-    ).toEqual(["started", "ended", "judged"]);
+    ).toStrictEqual(["started", "ended", "judged"]);
     const { foldedRuns } = await import("#src/next/store.ts");
     expect((await foldedRuns(root)).find((run) => run.id === id)).toMatchObject(
       {
@@ -374,7 +374,9 @@ async function stalledPublication(root: string) {
       `import { publishCurrentRuns } from ${JSON.stringify(store)}; await publishCurrentRuns(${JSON.stringify(root)});`,
     ],
     {
-      env: subprocessEnvironment({ PATH: `${root}:${process.env.PATH ?? ""}` }),
+      env: subprocessEnvironment({
+        PATH: `${root}:${process.env["PATH"] ?? ""}`,
+      }),
       stdout: "pipe",
       stderr: "pipe",
       timeout: 10000,
@@ -389,7 +391,7 @@ async function stalledPublication(root: string) {
     release: async () => {
       await Bun.write(release, "release");
     },
-    stderr: () => child.stderr.text(),
+    stderr: async () => child.stderr.text(),
   };
 }
 
@@ -438,7 +440,7 @@ test("worker contract: publication does not lose a concurrent judge", async () =
   if (!snapshot.success) expect.unreachable("invalid snapshot");
   expect(
     snapshot.data.acceptedRuns.find((run) => run.id === id)?.judgment,
-  ).toEqual({ decision: "accept" });
+  ).toStrictEqual({ decision: "accept" });
   expect(await readFile(join(root, "records.jsonl"), "utf8")).toContain(
     '"decision":"accept"',
   );

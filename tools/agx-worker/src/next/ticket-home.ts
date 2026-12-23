@@ -1,4 +1,4 @@
-import { Result } from "better-result";
+import { Result, TaggedError } from "better-result";
 import { CommandNotStarted, errorMessage } from "@agx/shared/system.ts";
 import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -125,24 +125,24 @@ async function repositoryKind(root: string) {
   return null;
 }
 
+/** The directory of the ticket or of --cd does not exist or cannot be read. */
+export class TicketRepositoryUnread extends TaggedError(
+  "TicketRepositoryUnread",
+)<{ message: string }> {}
+
 export async function ticketContext(cwd: string) {
   const physical = await realpath(cwd).catch(() => null);
   if (physical === null)
-    return {
-      ok: false,
-      error: `cannot examine ticket repository at ${resolve(cwd)}`,
-      configurationError: undefined,
-    } as const;
+    return Result.err(
+      new TicketRepositoryUnread({
+        message: `cannot examine ticket repository at ${resolve(cwd)}`,
+      }),
+    );
   let root = physical;
   let vcs: "jj" | "git" | undefined;
   while (true) {
     const kind = await repositoryKind(root);
-    if (InspectionUnavailable.is(kind))
-      return {
-        ok: false,
-        error: kind.message,
-        configurationError: kind,
-      } as const;
+    if (InspectionUnavailable.is(kind)) return Result.err(kind);
     if (kind !== null) {
       vcs = kind;
       break;
@@ -187,23 +187,12 @@ export async function ticketContext(cwd: string) {
       : null;
   };
   const base_rev = await revision(vcs === "jj" ? "@" : "HEAD");
-  if (InspectionUnavailable.is(base_rev))
-    return {
-      ok: false,
-      error: base_rev.message,
-      configurationError: base_rev,
-    } as const;
+  if (InspectionUnavailable.is(base_rev)) return Result.err(base_rev);
   const config = await resolveAgxConfig(root, { vcs: vcs ?? "none" });
-  if (config.isErr())
-    return {
-      ok: false,
-      configurationError: config.error,
-      error: config.error.message,
-    } as const;
+  if (config.isErr()) return Result.err(config.error);
   root = config.value.root;
   const home = config.value.tickets;
-  return {
-    ok: true,
+  return Result.ok({
     root,
     home,
     base_rev,
@@ -213,7 +202,7 @@ export async function ticketContext(cwd: string) {
     workerSandbox: config.value.workerSandbox,
     workerWriteVcsStore: config.value.workerWriteVcsStore,
     workerWritable: config.value.workerWritable,
-  } as const;
+  });
 }
 
 export type TicketReferenceResolution = Readonly<{
@@ -237,18 +226,16 @@ export async function resolveTicketReference(
   if (!bareName) return { path: input, input, searchedPaths: [] };
 
   const context = await ticketContext(cwd);
-  if (!context.ok)
+  if (context.isErr())
     return {
       path: input,
       input,
       searchedPaths: [],
-      contextError: context.error,
-      contextExitCode: InspectionUnavailable.is(context.configurationError)
-        ? 75
-        : 2,
+      contextError: context.error.message,
+      contextExitCode: InspectionUnavailable.is(context.error) ? 75 : 2,
     };
 
-  const path = join(context.home, `${input}.md`);
+  const path = join(context.value.home, `${input}.md`);
   return { path, input, searchedPaths: [path] };
 }
 

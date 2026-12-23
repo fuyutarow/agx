@@ -7,7 +7,9 @@ import { sandboxNeeds } from "#src/next/sandbox-needs.ts";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 async function fixture() {
@@ -48,7 +50,7 @@ test("systemd and known wrapper evidence names exact verify entries without exec
       [],
       ["systemctl --user status fixture"],
     ),
-  ).toEqual([]);
+  ).toStrictEqual([]);
   expect(
     await sandboxNeeds(
       workspace,
@@ -56,7 +58,7 @@ test("systemd and known wrapper evidence names exact verify entries without exec
       [],
       ["systemctl status fixture", "bun check"],
     ),
-  ).toEqual([]);
+  ).toStrictEqual([]);
 });
 
 test("external Git worktree and common stores, relative jj pointer, and symlinks are canonicalized", async () => {
@@ -94,7 +96,7 @@ test("local stores stay quiet; subdirectories use workspace boundary, not reposi
   await mkdir(join(workspace, "src"));
   expect(
     await sandboxNeeds(workspace, "workspace-write", ["src/**"], ["jj status"]),
-  ).toEqual([]);
+  ).toStrictEqual([]);
   expect(
     await sandboxNeeds(join(workspace, "src"), "workspace-write", ["**"], []),
   ).toHaveLength(2);

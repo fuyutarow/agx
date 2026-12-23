@@ -78,14 +78,14 @@ afterAll(async () => {
 });
 
 test("compiled suite dispatches siblings with a system-only PATH and inherits streams and status", async () => {
-  expect(await run(["worker", "--version"])).toEqual({
+  expect(await run(["worker", "--version"])).toStrictEqual({
     stdout: "sibling --version\n",
     stderr: "",
     code: 0,
   });
   expect(
     await run(["worker", "a b", "--", "-Z", "雪"], undefined, true),
-  ).toEqual({
+  ).toStrictEqual({
     stdout: "sibling a b|--|-Z|雪\nmember stdin\n",
     stderr: "member stderr\n",
     code: 37,
@@ -93,7 +93,7 @@ test("compiled suite dispatches siblings with a system-only PATH and inherits st
 });
 
 test("compiled suite prefers siblings over competing PATH members for dispatch and help", async () => {
-  expect(await run(["worker", "--version"], pathBin)).toEqual({
+  expect(await run(["worker", "--version"], pathBin)).toStrictEqual({
     stdout: "sibling --version\n",
     stderr: "",
     code: 0,

@@ -3,18 +3,22 @@ import { placement, rawSchema } from "#tools/code-size.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
 test("places representative paths in each group", () => {
-  expect(placement({ path: "tools/agx/src/main.ts", isTest: false })).toEqual({
+  expect(
+    placement({ path: "tools/agx/src/main.ts", isTest: false }),
+  ).toStrictEqual({
     group: 0,
     row: "agx",
   });
   expect(
     placement({ path: "tools/agx/tests/main.test.ts", isTest: true }),
-  ).toEqual({ group: 1, row: "agx" });
-  expect(placement({ path: "tools/release/build.ts", isTest: false })).toEqual({
+  ).toStrictEqual({ group: 1, row: "agx" });
+  expect(
+    placement({ path: "tools/release/build.ts", isTest: false }),
+  ).toStrictEqual({
     group: 2,
     row: "release",
   });
-  expect(placement({ path: "docs/example.ts", isTest: false })).toEqual({
+  expect(placement({ path: "docs/example.ts", isTest: false })).toStrictEqual({
     group: 3,
     row: "docs",
   });
@@ -46,7 +50,7 @@ test("live report reconciles and classifies every path", async () => {
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
   const result = parsed.data;
-  expect(result.unclassified).toEqual([]);
+  expect(result.unclassified).toStrictEqual([]);
   expect(result.composition.reconciled).toBe(true);
   expect(
     result.composition.groups.reduce((sum, group) => sum + group.code, 0),

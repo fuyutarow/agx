@@ -114,7 +114,8 @@ async function checkSnapshot(
   }
   const tmp = await mkdtemp(join(tmpdir(), "fmt-jj-"));
   await using _cleanupTmp = {
-    [Symbol.asyncDispose]: () => rm(tmp, { recursive: true, force: true }),
+    [Symbol.asyncDispose]: async () =>
+      rm(tmp, { recursive: true, force: true }),
   };
   // Format a complete candidate copy, so formatters following module children are confined
   // to the temporary tree. The checked revision and the user's working copy stay immutable.
@@ -142,7 +143,7 @@ async function checkSnapshot(
         env: {
           ...process.env,
           MISE_TRUSTED_CONFIG_PATHS: [
-            process.env.MISE_TRUSTED_CONFIG_PATHS,
+            process.env["MISE_TRUSTED_CONFIG_PATHS"],
             tmp,
           ]
             .filter((path) => path !== undefined && path !== "")
@@ -268,7 +269,7 @@ async function main(): Promise<number> {
     return 0;
   }
   const before = await Promise.all(
-    targets.map((path) => readFile(join(root, path))),
+    targets.map(async (path) => readFile(join(root, path))),
   );
   let failed = false;
   for (const tool of tools) {

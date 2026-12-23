@@ -44,9 +44,9 @@ test("outcome contract: a complete return whose check result is not a string is 
         checks: [{ cmd: "check", exit: 0, result }],
       }),
     );
-    expect(report.ok).toBe(true);
-    if (!report.ok) continue;
-    expect(report.report.checks[0]?.result).toBe(
+    expect(report.isOk()).toBe(true);
+    if (report.isErr()) continue;
+    expect(report.value.report.checks[0]?.result).toBe(
       typeof result === "string" ? result : JSON.stringify(result),
     );
     expect(
@@ -54,7 +54,7 @@ test("outcome contract: a complete return whose check result is not a string is 
         timedOut: false,
         refused: false,
         verify: [],
-        reportValid: report.ok,
+        reportValid: report.isOk(),
         changed: 1,
       }),
     ).toBe("ok");
@@ -66,13 +66,13 @@ test("outcome contract: a complete return whose check result is not a string is 
       checks: [{ cmd: "check", exit: 0 }],
     }),
   );
-  expect(missing.ok).toBe(false);
+  expect(missing.isOk()).toBe(false);
   expect(
     deriveOutcome({
       timedOut: false,
       refused: false,
       verify: [],
-      reportValid: missing.ok,
+      reportValid: missing.isOk(),
       changed: 1,
     }),
   ).toBe("malformed");
@@ -171,12 +171,12 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
       expect(stderr).toContain(
         "WARN trailing text after report JSON: extra text",
       );
-    expect(captured?.state.history).toBeUndefined();
+    expect(captured?.state["history"]).toBeUndefined();
     // Local grades are audit data; only the roster's published evidence enters routing.
-    expect(captured?.questions.worker.criteria.mechanical).toContain(
+    expect(captured?.questions.worker.criteria["mechanical"]).toContain(
       "Classify only the ticket",
     );
-    expect(captured?.questions.worker.criteria.split).toContain(
+    expect(captured?.questions.worker.criteria["split"]).toContain(
       "independent outcomes",
     );
     expected.push(outcome);
@@ -196,8 +196,8 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
   ).safeParse(listed.stdout.toString());
   expect(rows.success).toBe(true);
   if (rows.success) {
-    expect(rows.data.map((row) => row.outcome)).toEqual(expected);
-    expect(rows.data.map((row) => row.changed_files)).toEqual([
+    expect(rows.data.map((row) => row.outcome)).toStrictEqual(expected);
+    expect(rows.data.map((row) => row.changed_files)).toStrictEqual([
       0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ]);
   }
@@ -210,7 +210,7 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
     ).safeParse(line);
     return parsed.success ? [parsed.data.outcome] : [];
   });
-  expect(ended).toEqual(expected);
+  expect(ended).toStrictEqual(expected);
   const stats = Bun.spawnSync(
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "stats"],
     { env },
@@ -241,7 +241,7 @@ test("workspace evidence detects added, deleted and edited files without countin
   if (before.isOk() && after.isOk()) {
     expect(changedFiles(before.value, before.value)).toBe(0);
     expect(changedFiles(before.value, after.value)).toBe(3);
-    expect(changedPaths(before.value, after.value)).toEqual([
+    expect(changedPaths(before.value, after.value)).toStrictEqual([
       "added.txt",
       "delete.txt",
       "dirty.txt",
@@ -258,7 +258,7 @@ test("outcome contract: a continuation that edits outside writes is not no-chang
   expect(before.isOk() && after.isOk()).toBe(true);
   if (!before.isOk() || !after.isOk()) return;
   const paths = changedPaths(before.value, after.value);
-  expect(paths).toEqual(["packages/heritage/source.ts"]);
+  expect(paths).toStrictEqual(["packages/heritage/source.ts"]);
   expect(
     deriveOutcome({
       timedOut: false,
@@ -278,7 +278,7 @@ test("outcome contract: a run whose tree is unchanged is no-change", () => {
   expect(before.isOk() && after.isOk()).toBe(true);
   if (!before.isOk() || !after.isOk()) return;
   const paths = changedPaths(before.value, after.value);
-  expect(paths).toEqual([]);
+  expect(paths).toStrictEqual([]);
   expect(
     deriveOutcome({
       timedOut: false,
@@ -399,7 +399,7 @@ test("outcome contract: malformed only when the returned report is unreadable", 
     ).safeParse(reportText);
     expect(workspaceChanges.success).toBe(true);
     if (workspaceChanges.success)
-      expect(workspaceChanges.data.workspace_changes).toEqual({
+      expect(workspaceChanges.data.workspace_changes).toStrictEqual({
         changed_files: 1,
         changed_paths: ["work.txt"],
       });
@@ -502,7 +502,7 @@ test("outcome contract: only changes within writes count, so verification caches
     "wsl/drive-mount.ts",
   ];
   const writes = ["scripts/**", "wsl/drive-mount.ts", "$AGX_RUN_DIR/**"];
-  expect(promisedPaths(changed, writes, cwd)).toEqual([
+  expect(promisedPaths(changed, writes, cwd)).toStrictEqual([
     "scripts/a.ts",
     "scripts/deep/b.ts",
     "wsl/drive-mount.ts",
@@ -510,7 +510,7 @@ test("outcome contract: only changes within writes count, so verification caches
   // An absolute glob inside the workspace counts; one outside it matches nothing there.
   expect(
     promisedPaths(changed, [join(cwd, "tools/*.ts"), "/elsewhere/**"], cwd),
-  ).toEqual(["tools/other.ts"]);
+  ).toStrictEqual(["tools/other.ts"]);
   // The reported failure: verification wrote only a lint cache, so the run changed nothing promised.
   const promised = promisedPaths([".rumdl_cache/0.2.78/a.json"], writes, cwd);
   expect(

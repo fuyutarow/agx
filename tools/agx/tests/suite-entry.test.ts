@@ -53,14 +53,14 @@ test("suite forwards exact argv through PATH and preserves exit status", async (
     if (tool === "ticket") {
       expect(result.stdout).toContain("ticket description from owner");
     } else {
-      expect(decode(result.stdout)).toEqual({ tool, args: [...args] });
+      expect(decode(result.stdout)).toStrictEqual({ tool, args: [...args] });
       expect(result.code).toBe(37);
     }
     expect(result.code).toBe(37);
   }
   const raw = ["run", "a b.md", "--", "-Z", "雪"];
   const result = await run(f.bin, ["worker", ...raw], 23);
-  expect(decode(result.stdout)).toEqual({ tool: "worker", args: raw });
+  expect(decode(result.stdout)).toStrictEqual({ tool: "worker", args: raw });
   expect(result.code).toBe(23);
 });
 test.each([

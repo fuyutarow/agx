@@ -57,15 +57,15 @@ const nonEmpty = (value: string | undefined) =>
 
 /** XDG state home, ignoring relative and empty XDG_STATE_HOME values. */
 export function xdgStateHome(env: NodeJS.ProcessEnv = process.env): string {
-  const xdg = nonEmpty(env.XDG_STATE_HOME);
+  const xdg = nonEmpty(env["XDG_STATE_HOME"]);
   return xdg !== undefined && isAbsolute(xdg)
     ? xdg
-    : join(nonEmpty(env.HOME) ?? homedir(), ".local", "state");
+    : join(nonEmpty(env["HOME"]) ?? homedir(), ".local", "state");
 }
 
 /** The sole live state directory; legacy-v1 beneath it is read-only. */
 export function stateDir(env: NodeJS.ProcessEnv = process.env): string {
-  const explicit = nonEmpty(env.AGX_STATE_DIR);
+  const explicit = nonEmpty(env["AGX_STATE_DIR"]);
   if (explicit !== undefined) return resolve(explicit);
   return join(xdgStateHome(env), "agx");
 }
@@ -78,6 +78,4 @@ export async function stateRefusal(
   return undefined;
 }
 
-export function checkState(): Promise<void> {
-  return Promise.resolve();
-}
+export async function checkState(): Promise<void> {}

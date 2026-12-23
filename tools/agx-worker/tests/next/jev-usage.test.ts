@@ -56,7 +56,7 @@ const stats = (
   env: NodeJS.ProcessEnv,
   extra = ["--usage", "jev", "--window", "7d"],
 ) => {
-  const cwd = env.AGX_TEST_CWD!;
+  const cwd = env["AGX_TEST_CWD"]!;
   expect(cwd).toContain("agx-jev-usage-");
   return Bun.spawnSync([...args, "stats", ...extra], {
     env,
@@ -181,7 +181,7 @@ test("real CLI sums only in-window evidence, and missing historical usage is nev
   expect(data.known_input_tokens).toBe(150);
   expect(data.known_output_tokens).toBe(30);
   // The capture one hour ahead is in no total; it is reported apart.
-  expect(data.ahead_of_clock).toEqual({
+  expect(data.ahead_of_clock).toStrictEqual({
     captured_calls: 1,
     unknown_usage_calls: 0,
     known_input_tokens: 8000,
@@ -189,7 +189,7 @@ test("real CLI sums only in-window evidence, and missing historical usage is nev
   });
   expect(data.input_tokens).toBeNull();
   expect(data.output_tokens).toBeNull();
-  expect(data.unknown).toEqual({
+  expect(data.unknown).toStrictEqual({
     usage: 3,
     historical_runs: 2,
     captured_calls: 1,
@@ -289,7 +289,9 @@ test("real routing CLI captures response usage even for fallback, missing usage 
         usage: { input_tokens: 123, output_tokens: 7 },
       }),
   });
-  await using _cleanup = { [Symbol.asyncDispose]: () => server.stop(true) };
+  await using _cleanup = {
+    [Symbol.asyncDispose]: async () => server.stop(true),
+  };
   const ticket = join(root, "ticket.md");
   writeFileSync(
     ticket,

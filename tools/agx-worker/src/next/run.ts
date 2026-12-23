@@ -24,7 +24,7 @@ import { legacyLandStatus } from "#src/state.ts";
 import { verifyLine } from "#src/ticket.ts";
 import { claudeBashDenyLines } from "#src/claude-bash-denies.ts";
 import {
-  EMPTY_FINAL_MESSAGE,
+  ReportMissing,
   managerReport,
   parseReport,
   parseReturn,
@@ -131,22 +131,23 @@ export const dispatcherIdentityFor = (
   if (session === null || session.trim() === "") return null;
   if (session.startsWith("claude:")) return session;
   if (session.startsWith("codex:"))
-    return `codex:${env.CODEX_THREAD_ID ?? session.slice(6)}`;
+    return `codex:${env["CODEX_THREAD_ID"] ?? session.slice(6)}`;
   const matchingVendors = [
-    ...(env.CLAUDE_CODE_SESSION_ID === session ? ["claude"] : []),
-    ...(env.CODEX_SESSION_ID === session || env.CODEX_THREAD_ID === session
+    ...(env["CLAUDE_CODE_SESSION_ID"] === session ? ["claude"] : []),
+    ...(env["CODEX_SESSION_ID"] === session ||
+    env["CODEX_THREAD_ID"] === session
       ? ["codex"]
       : []),
   ];
   const vendor = matchingVendors.length === 1 ? matchingVendors[0] : undefined;
   const target =
-    vendor === "codex" ? (env.CODEX_THREAD_ID ?? session) : session;
+    vendor === "codex" ? (env["CODEX_THREAD_ID"] ?? session) : session;
   return vendor === undefined ? null : `${vendor}:${target}`;
 };
 const invocationUnitFor = async (): Promise<string | undefined> => {
   if (
-    process.env.INVOCATION_ID === undefined ||
-    process.env.INVOCATION_ID === ""
+    process.env["INVOCATION_ID"] === undefined ||
+    process.env["INVOCATION_ID"] === ""
   )
     return undefined;
   const cgroup = await readFile("/proc/self/cgroup", "utf8").catch(() => null);
@@ -162,27 +163,29 @@ const refuseRunningWorkspace = async (
 };
 const contextFor = async (path: string, cwd: string, ticket: NextTicket) => {
   const located = await ticketContext(dirname(resolve(path)));
-  if (!located.ok) return fatal(located.error);
+  if (located.isErr()) return fatal(located.error.message);
   // External declared homes have no repository ancestor. In that case only,
   // use the supplied workspace to find the declaration and verify placement.
   const repository =
-    located.vcs === undefined ? await ticketContext(cwd) : located;
-  if (!repository.ok) return fatal(repository.error);
-  const placement = await ticketPlacement(path, repository);
+    located.value.vcs === undefined ? await ticketContext(cwd) : located;
+  if (repository.isErr()) return fatal(repository.error.message);
+  const placement = await ticketPlacement(path, repository.value);
   if (placement !== null) return fatal(placement);
   // Placement belongs to the ticket repository; execution provenance belongs to
   // --cd, including a scratch directory with no repository or commit.
   const worker =
-    resolve(cwd) === repository.root ? repository : await ticketContext(cwd);
-  if (!worker.ok) return fatal(worker.error);
+    resolve(cwd) === repository.value.root
+      ? repository
+      : await ticketContext(cwd);
+  if (worker.isErr()) return fatal(worker.error.message);
   const ctx = {
-    ...repository,
-    base_rev: worker.base_rev,
-    revision: worker.revision,
-    vcs: worker.vcs,
-    verifyAlways: worker.verifyAlways,
-    workerWriteVcsStore: worker.workerWriteVcsStore,
-    workerWritable: worker.workerWritable,
+    ...repository.value,
+    base_rev: worker.value.base_rev,
+    revision: worker.value.revision,
+    vcs: worker.value.vcs,
+    verifyAlways: worker.value.verifyAlways,
+    workerWriteVcsStore: worker.value.workerWriteVcsStore,
+    workerWritable: worker.value.workerWritable,
   };
   if (ticket.base_rev !== undefined && ticket.base_rev !== ctx.base_rev)
     return fatal(
@@ -197,7 +200,7 @@ export async function lookupDispatcher(
     return { kind: "unavailable", text: "dispatcher identity unavailable" };
   const binary = Bun.which(
     "reason-network",
-    process.env.PATH === undefined ? {} : { PATH: process.env.PATH },
+    process.env["PATH"] === undefined ? {} : { PATH: process.env["PATH"] },
   );
   if (binary === null)
     return { kind: "unavailable", text: "reason-network not found" };
@@ -298,7 +301,7 @@ const diffTicket = (original: string, current: string): string => {
       original,
       current,
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    { stdout: "pipe", stderr: "pipe", timeout: 10_000 },
   );
   if (result.exitCode === 0) return "(no ticket changes)";
   if (result.exitCode === 1) return result.stdout.toString().trimEnd();
@@ -420,19 +423,19 @@ export async function check(flags: Flags): Promise<number> {
   if (inspected.failures.length > 0) {
     if (inspected.effectFreeRefusal !== true)
       recordRefusal(path, cwd, inspected.bytes, inspected.failures);
-    if (flags.json === true)
+    if (flags["json"] === true)
       process.stdout.write(
         `${JSON.stringify({ ok: false, violations: failureTexts(inspected.failures) })}\n`,
       );
     return printPreflightFailures(inspected.failures);
   }
   const { ticket, loaded } = inspected;
-  if (ticket === undefined || loaded.isErr())
+  if (ticket === undefined || loaded === undefined || loaded.isErr())
     return fatal("preflight did not resolve ticket and roster");
   await overlapWarnings(ticket.writes, inspected.ctx?.root ?? cwd);
-  if (flags.skipRouting === true) {
+  if (flags["skipRouting"] === true) {
     process.stdout.write(
-      flags.json === true
+      flags["json"] === true
         ? `${JSON.stringify({ ok: true, routing_checked: false, violations: [] })}\n`
         : "preflight passed; routing not checked\n",
     );
@@ -463,14 +466,14 @@ export async function check(flags: Flags): Promise<number> {
       routing.kind === "refused"
         ? routing.message
         : "route refused: no eligible row\n";
-    if (flags.json === true)
+    if (flags["json"] === true)
       process.stdout.write(
         `${JSON.stringify({ ok: false, routing_checked: true, violations: [message.trim()] })}\n`,
       );
     process.stderr.write(message);
     return routing.kind === "refused" ? routing.exitCode : 2;
   }
-  if (flags.json === true) {
+  if (flags["json"] === true) {
     process.stdout.write(
       `${JSON.stringify({ ok: true, routing_checked: true, violations: [] })}\n`,
     );
@@ -524,7 +527,7 @@ export async function run(flags: Flags): Promise<number> {
 }
 
 async function runUnguarded(flags: Flags): Promise<number> {
-  if (process.env.AGX_NEXT_WORKER !== undefined)
+  if (process.env["AGX_NEXT_WORKER"] !== undefined)
     return fatal(
       "AGX_NEXT_WORKER is no longer supported; use AGX_WORKER_BIN",
       2,
@@ -555,14 +558,16 @@ async function runUnguarded(flags: Flags): Promise<number> {
       inspected.ticket?.capabilities,
       inspected.ticket?.timeout_s,
     );
-    audit.outcome_kind = "held";
-    audit.reason =
+    audit["outcome_kind"] = "held";
+    audit["reason"] =
       inspected.temporary?.message ??
       failureTexts(inspected.failures ?? []).join("; ");
     if (inspected.loaded?.isOk() === true) {
-      audit.policy_version = inspected.loaded.value.provenance.policy_version;
-      audit.catalog_version = inspected.loaded.value.provenance.catalog_version;
-      audit.pick_temperature =
+      audit["policy_version"] =
+        inspected.loaded.value.provenance.policy_version;
+      audit["catalog_version"] =
+        inspected.loaded.value.provenance.catalog_version;
+      audit["pick_temperature"] =
         inspected.loaded.value.roster.auto.pick_temperature;
     }
     recordRoutingPick(null, "preflight-refusal", audit, "refusal");
@@ -834,7 +839,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
             .filter((v) => v.kind !== "interrupted")
             .map((v) => v.exit),
           verifyDetails: details,
-          detachUnit: process.env.INVOCATION_ID !== undefined,
+          detachUnit: process.env["INVOCATION_ID"] !== undefined,
         });
         append(
           {
@@ -896,10 +901,10 @@ async function runUnguarded(flags: Flags): Promise<number> {
   const workerBrief = join(runDir, "brief.md");
   const progressPath = join(runDir, "last-progress.json");
   const interimPath = join(runDir, "interim.jsonl");
-  const agxDispatcherSession = process.env.AGX_DISPATCHER_SESSION;
-  const claudeSession = process.env.CLAUDE_CODE_SESSION_ID;
+  const agxDispatcherSession = process.env["AGX_DISPATCHER_SESSION"];
+  const claudeSession = process.env["CLAUDE_CODE_SESSION_ID"];
   const codexSession =
-    process.env.CODEX_SESSION_ID ?? process.env.CODEX_THREAD_ID;
+    process.env["CODEX_SESSION_ID"] ?? process.env["CODEX_THREAD_ID"];
   let dispatcher: string | null = null;
   const explicitSession = value(flags, "session");
   if (explicitSession !== undefined && explicitSession !== "")
@@ -943,7 +948,10 @@ async function runUnguarded(flags: Flags): Promise<number> {
     if (host.kind === "valid") {
       sandbox_effective = "danger-full-access";
       sandbox_effective_source = `host declaration: ${hostPath}: ${host.declaration.unsandboxedReason}`;
-    } else if (sandbox !== "none" && process.env.AGX_WORKER_BIN === undefined) {
+    } else if (
+      sandbox !== "none" &&
+      process.env["AGX_WORKER_BIN"] === undefined
+    ) {
       const blocked = resourceBriefFallback(
         readFileSync(workerBrief, "utf8"),
         sandbox,
@@ -962,7 +970,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
       `--cd commit changed before launch: checked ${ctx.base_rev}, now ${launchContext.base_rev ?? "unavailable"}`,
     );
   const workspaceLock = await acquireWorkspaceLock(workspace);
-  if (!workspaceLock.ok) {
+  if (workspaceLock.isErr()) {
     // The winning process may be between flock and publishing its started event.
     // Only diagnostics wait (at most 100 ms); acquisition itself never waits or retries.
     for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -970,7 +978,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
       await Bun.sleep(10);
     }
     return fatal(
-      `cannot start in workspace ${workspace}: ${workspaceLock.error}`,
+      `cannot start in workspace ${workspace}: ${workspaceLock.error.message}`,
       2,
     );
   }
@@ -980,7 +988,8 @@ async function runUnguarded(flags: Flags): Promise<number> {
   const workerName = unit;
   const startedLease = await leaseFor(
     process.pid,
-    process.env.INVOCATION_ID !== undefined && process.env.INVOCATION_ID !== ""
+    process.env["INVOCATION_ID"] !== undefined &&
+      process.env["INVOCATION_ID"] !== ""
       ? `${unit}.service`
       : null,
   );
@@ -1030,8 +1039,8 @@ async function runUnguarded(flags: Flags): Promise<number> {
   if (ownExecutable === undefined)
     return fatal("worker executable unavailable: current command is empty");
   const workerPath =
-    process.env.AGX_WORKER_BIN ??
-    process.env.AGX_WORKER_COMMAND ??
+    process.env["AGX_WORKER_BIN"] ??
+    process.env["AGX_WORKER_COMMAND"] ??
     ownExecutable;
   // Declared by the repository's agx.toml [worker]; only a workspace-write worker receives them.
   const declaredWritable: string[] = [];
@@ -1041,7 +1050,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
     declaredWritable.push(...ctx.workerWritable);
   }
   const workerArgs = (): string[] => {
-    if (process.env.AGX_WORKER_BIN !== undefined)
+    if (process.env["AGX_WORKER_BIN"] !== undefined)
       return [
         workerPath,
         "--ticket",
@@ -1131,16 +1140,16 @@ async function runUnguarded(flags: Flags): Promise<number> {
     suiteDirectory,
   );
   const workerCommand = Bun.which(workerPath, {
-    PATH: baseEnv.PATH ?? "/usr/bin:/bin",
+    PATH: baseEnv["PATH"] ?? "/usr/bin:/bin",
     cwd,
   });
-  if (process.env.AGX_WORKER_BIN === undefined && workerCommand === null)
+  if (process.env["AGX_WORKER_BIN"] === undefined && workerCommand === null)
     return fatal(
-      `worker executable unavailable: looked for ${workerPath} on PATH=${baseEnv.PATH ?? ""}; set AGX_WORKER_COMMAND to an executable or AGX_WORKER_BIN to a worker script`,
+      `worker executable unavailable: looked for ${workerPath} on PATH=${baseEnv["PATH"] ?? ""}; set AGX_WORKER_COMMAND to an executable or AGX_WORKER_BIN to a worker script`,
     );
   if (stopTask !== undefined) await stopTask;
   const defaultCommand =
-    process.env.AGX_WORKER_COMMAND === undefined
+    process.env["AGX_WORKER_COMMAND"] === undefined
       ? stableSelfCommand()
       : stableCommand([workerCommand ?? workerPath]);
   const execution = {
@@ -1150,7 +1159,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
       ? {}
       : { suite_directory: suiteDirectory }),
     path_source:
-      process.env.AGX_WORKER_PATH_SOURCE === "dispatcher"
+      process.env["AGX_WORKER_PATH_SOURCE"] === "dispatcher"
         ? "PATH from dispatcher"
         : "PATH from caller",
   };
@@ -1328,7 +1337,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
     );
     progressOffset = 0;
     const spawnCommand =
-      process.env.AGX_WORKER_BIN === undefined
+      process.env["AGX_WORKER_BIN"] === undefined
         ? [...defaultCommand, ...workerArgs().slice(1)]
         : [
             process.execPath,
@@ -1356,7 +1365,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
         ...runEnv,
         AGX_CODEX_PROGRESS_FILE: activeProgressPath,
         AGX_ATTEMPT_START_FILE: startFile,
-        ...(process.env.AGX_WORKER_BIN === undefined
+        ...(process.env["AGX_WORKER_BIN"] === undefined
           ? {}
           : { BUN_BE_BUN: "1" }),
       },
@@ -1522,7 +1531,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
         };
   const reportInput = receiptReportInput(workerReceipt, receiptLine);
   const parsedReport = parseReport(reportInput.structured, reportInput.message);
-  for (const warning of parsedReport.ok ? (parsedReport.warnings ?? []) : [])
+  for (const warning of parsedReport.isOk() ? parsedReport.value.warnings : [])
     process.stderr.write(`WARN ${warning}\n`);
   const outcome = environmentLost
     ? "environment-lost"
@@ -1541,14 +1550,14 @@ async function runUnguarded(flags: Flags): Promise<number> {
           (workerReceipt.exit_code !== undefined &&
             workerReceipt.exit_code !== 0),
         verify,
-        reportValid: parsedReport.ok,
+        reportValid: parsedReport.isOk(),
         changed,
       });
-  let report: unknown = parsedReport.ok
-    ? parsedReport.report
+  let report: unknown = parsedReport.isOk()
+    ? parsedReport.value.report
     : {
         raw: output.trim(),
-        error: parsedReport.error,
+        error: parsedReport.error.message,
       };
   if (capacity)
     report = {
@@ -1580,7 +1589,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
       for_coordinator: [],
       open: ["The vendor did not complete this ticket."],
     };
-  else if (!parsedReport.ok && parsedReport.error === EMPTY_FINAL_MESSAGE) {
+  else if (parsedReport.isErr() && ReportMissing.is(parsedReport.error)) {
     const progressLine = lastLine(activeProgressPath);
     const progress =
       progressLine === undefined
@@ -1616,10 +1625,10 @@ async function runUnguarded(flags: Flags): Promise<number> {
                   turns: workerReceipt.num_turns,
                 },
         },
-        parsedReport.error,
+        parsedReport.error.message,
       ),
       raw: output.trim(),
-      error: parsedReport.error,
+      error: parsedReport.error.message,
     };
   }
   if (ctx.verifyAlways.length > 0)
@@ -1691,7 +1700,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
     verifyExits: verify.map((result) => result.exit),
     ...(verifyRound === undefined ? {} : { verifyRound }),
     env: runEnv,
-    detachUnit: process.env.INVOCATION_ID !== undefined,
+    detachUnit: process.env["INVOCATION_ID"] !== undefined,
   });
   append(
     {
@@ -1738,7 +1747,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
   // process held its workspace lock and unit open for all of it. The next writer or reader
   // publishes; workspace readers rescan a stale publication themselves.
   cleanupTemp();
-  await workspaceLock.release();
+  await workspaceLock.value.release();
   process.stdout.write(
     `${JSON.stringify({ id, ticket: ticketName, workspace, row: activeRow.id, ...(pinned === null || pinned === undefined ? {} : { continued_from_row: pinned.previousRow }), route: activeRow.route, model: activeRow.model, effort: activeRow.effort, ...(workerReceipt.credential === undefined ? {} : { credential: workerReceipt.credential }), ...(attemptedRows.length > 1 ? { rows: attemptedRows } : {}), sandbox, sandbox_source, sandbox_effective, sandbox_effective_source, exit, outcome, report_path: reportPath, state_file: recordPath(), host: hostname(), unit, execution })}\n`,
   );
@@ -1752,10 +1761,10 @@ export { runningSummary } from "#src/next/listing.ts";
 const PUBLICATION_LOCK_WAIT_MS = 30_000;
 
 async function reclaimAfterJudge(root: string): Promise<void> {
-  const configured = process.env.XDG_CONFIG_HOME;
+  const configured = process.env["XDG_CONFIG_HOME"];
   const config =
     configured === undefined || configured === ""
-      ? join(process.env.HOME ?? homedir(), ".config")
+      ? join(process.env["HOME"] ?? homedir(), ".config")
       : configured;
   const directory = join(config, "agx", "run-pins.d");
   const listing = onPath(directory, () => readdirSync(directory));
@@ -1933,9 +1942,12 @@ export async function judgeBatch(
     root,
     runtime.lockWaitMs ?? PUBLICATION_LOCK_WAIT_MS,
   );
-  if (!lock.ok) return fatal(publicationLockFailure(root, lock.error), 2);
+  if (lock.isErr())
+    return fatal(publicationLockFailure(root, lock.error.message), 2);
   await (async () => {
-    await using _resource = { [Symbol.asyncDispose]: () => lock.release() };
+    await using _resource = {
+      [Symbol.asyncDispose]: async () => lock.value.release(),
+    };
     for (const entry of pending)
       if (entry.status === "applied")
         append(
@@ -1952,7 +1964,7 @@ export async function judgeBatch(
           root,
           false,
         );
-    await (runtime.publish ?? publishCurrentRuns)(root, lock);
+    await (runtime.publish ?? publishCurrentRuns)(root, lock.value);
   })();
   if (runtime.publish === undefined) await publishWorkspacePublications(root);
   for (const [index, entry] of pending.entries())
@@ -2059,20 +2071,20 @@ export async function judgeRun(
     runtime.lockWaitMs ?? PUBLICATION_LOCK_WAIT_MS,
     runtime.lockWaitClock,
   );
-  if (!lock.ok) {
-    const message = publicationLockFailure(root, lock.error);
+  if (lock.isErr()) {
+    const message = publicationLockFailure(root, lock.error.message);
     if (runtime.onLockFailure !== undefined)
       return runtime.onLockFailure(message, 2);
     return fatal(message);
   }
   await (async () => {
     await using _lockResource = {
-      [Symbol.asyncDispose]: () => lock.release(),
+      [Symbol.asyncDispose]: async () => lock.value.release(),
     };
     // Persist by run id even if the end record is still arriving from its owner.
     // foldInto keeps this judgment when the later `ended` event is replayed.
     append(judgment, root, false);
-    await publishCurrentRuns(root, lock);
+    await publishCurrentRuns(root, lock.value);
   })();
   const writeStdout =
     runtime.writeStdout ?? ((line: string) => process.stdout.write(line));

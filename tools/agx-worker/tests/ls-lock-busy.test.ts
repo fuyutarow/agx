@@ -76,13 +76,13 @@ import { acquireWorkspaceLock } from ${JSON.stringify(store)};
 const root = process.argv[2];
 if (root === undefined) throw new Error("missing root");
 const lock = await acquireWorkspaceLock(join(root, "current-runs.json"), root);
-if (!lock.ok) throw new Error(lock.error);
+if (lock.isErr()) throw lock.error;
 process.stdout.write("held\\n");
 await new Promise<void>((resolve) => {
   process.stdin.once("data", () => resolve());
   process.stdin.once("end", () => resolve());
 });
-await lock.release();
+await lock.value.release();
 `,
   );
   const holder = Bun.spawn([process.execPath, script, state], {

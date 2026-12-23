@@ -35,7 +35,7 @@ test.each([
   });
   expect(result.exitCode).toBe(0);
   expect(result.stderr.toString()).toBe("");
-  expect(decodedJson(z.unknown(), result.stdout.toString())).toEqual({
+  expect(decodedJson(z.unknown(), result.stdout.toString())).toStrictEqual({
     decision: "block",
     reason: expected,
   });
@@ -110,7 +110,7 @@ test("prompt joins only strings in one matching output block", async () => {
     'return ["one", false, null, undefined, "", "two"];',
   );
   expect(result).toMatchObject({ exit: 0, stderr: "" });
-  expect(decodedJson(z.unknown(), result.stdout)).toEqual({
+  expect(decodedJson(z.unknown(), result.stdout)).toStrictEqual({
     hookSpecificOutput: {
       hookEventName: "UserPromptSubmit",
       additionalContext: "[repo:fixture-hook] one\ntwo",
@@ -124,7 +124,7 @@ test("stop blocks once and never blocks an active Stop", async () => {
     '{"stop_hook_active":false}',
     "onStop",
   );
-  expect(decodedJson(z.unknown(), first.stdout)).toEqual({
+  expect(decodedJson(z.unknown(), first.stdout)).toStrictEqual({
     decision: "block",
     reason: "[repo:fixture-hook] one\ntwo",
   });
@@ -133,7 +133,7 @@ test("stop blocks once and never blocks an active Stop", async () => {
     '{"stop_hook_active":true}',
     "onStop",
   );
-  expect(active).toEqual({ exit: 0, stdout: "", stderr: "" });
+  expect(active).toStrictEqual({ exit: 0, stdout: "", stderr: "" });
 });
 
 test("scalar strings and empty results share the same output contract", async () => {
@@ -147,7 +147,7 @@ test("scalar strings and empty results share the same output contract", async ()
     "[]",
     '[false, null, undefined, ""]',
   ]) {
-    expect(await invoke(`return ${value};`)).toEqual({
+    expect(await invoke(`return ${value};`)).toStrictEqual({
       exit: 0,
       stdout: "",
       stderr: "",
@@ -258,7 +258,7 @@ test("context discovers ancestor repo root and preserves payload", async () => {
         "",
       ),
     ),
-  ).toEqual({
+  ).toStrictEqual({
     cwd,
     repoRoot: fixture.root,
     payload: { cwd, prompt: "hi", session_id: "session-a", custom: 42 },
@@ -286,7 +286,7 @@ test.each(["onPrompt", "onStop"])(
     expect(result.stdout.toString()).toContain(
       `[example-learner-project:${suffix}] notice`,
     );
-    expect(decodedJson(z.unknown(), result.stdout.toString())).toEqual(
+    expect(decodedJson(z.unknown(), result.stdout.toString())).toStrictEqual(
       event === "onStop"
         ? { decision: "block", reason: "[example-learner-project:stop] notice" }
         : {

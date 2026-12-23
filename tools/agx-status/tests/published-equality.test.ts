@@ -92,7 +92,7 @@ async function status(
     ...subprocessEnvironment(),
     AGX_STATE_DIR: dir,
   };
-  delete env.AGX_NEXT_STATE_DIR;
+  delete env["AGX_NEXT_STATE_DIR"];
   const child = Bun.spawn(["bun", cli, "--json", "--cwd", cwd], {
     cwd,
     env,
@@ -119,7 +119,7 @@ async function generated() {
     foreign: join(root, "foreign", "ws_other"),
   };
   await Promise.all(
-    [dir, repo, ...Object.values(dirs)].map((path) =>
+    [dir, repo, ...Object.values(dirs)].map(async (path) =>
       mkdir(path, { recursive: true }),
     ),
   );
@@ -290,7 +290,7 @@ test("published facts answer the same JSON as the full-replay oracle", async () 
   const actual = jsonOf(output).safeParse(published.stdout);
   expect(expected.success && actual.success).toBe(true);
   if (!expected.success || !actual.success) return;
-  expect(actual.data).toEqual(expected.data);
+  expect(actual.data).toStrictEqual(expected.data);
   expect(actual.data.runs.source).toBe("current");
   expect(actual.data.judgments.why).toBeNull();
   // The history must exercise every judgment path, not agree on zeros.
@@ -304,7 +304,7 @@ test("published facts answer the same JSON as the full-replay oracle", async () 
   await writeFile(join(dir, "records.jsonl"), "not json\n");
   await utimes(join(dir, "records.jsonl"), old / 1000, old / 1000);
   const blind = await status(cliPath, dir, repo);
-  expect(jsonOf(output).safeParse(blind.stdout)).toEqual({
+  expect(jsonOf(output).safeParse(blind.stdout)).toStrictEqual({
     success: true,
     data: expected.data,
   });
@@ -332,7 +332,7 @@ test("a snapshot without ended-run facts reports them unpublished", async () => 
   const parsed = jsonOf(output).safeParse(result.stdout);
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
-  expect(parsed.data.judgments).toEqual({
+  expect(parsed.data.judgments).toStrictEqual({
     by_session: {},
     repository: 0,
     land: 0,
@@ -392,7 +392,7 @@ test.each([
 ])("C3 oracle and published facts: $name", async ({ history, land }) => {
   const { dir, repo } = await generated();
   const workspace = join(`${repo}.ws`, "ws_here");
-  const id = String(history[0]?.id);
+  const id = String(history[0]?.["id"]);
   const lines = [
     started(id, 3 * hour, workspace, "sA"),
     ended(id, 2 * hour),
@@ -409,7 +409,7 @@ test.each([
     const parsed = jsonOf(output).safeParse(result.stdout);
     expect(parsed.success).toBe(true);
     if (!parsed.success) continue;
-    expect(parsed.data.judgments).toEqual({
+    expect(parsed.data.judgments).toStrictEqual({
       by_session: {},
       repository: 0,
       land,

@@ -11,12 +11,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-const CLI = resolve("tools/agx-worker/src/next/cli.ts");
+const CLI = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
 const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -109,7 +111,7 @@ async function fixture(input: { verify: string[]; always?: string[] }) {
   for (const name of ["AGX_NEXT_STATE_DIR", "AGX_WORKER_PATH_SOURCE"])
     Reflect.deleteProperty(env, name);
   Object.assign(env, {
-    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
     HOME: home,
     XDG_CONFIG_HOME: join(home, "config"),
     XDG_STATE_HOME: join(home, "state"),

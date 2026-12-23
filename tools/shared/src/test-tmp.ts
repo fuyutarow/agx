@@ -128,7 +128,7 @@ export function createTestTmp(
     : mkdtempSync(join(root, `${RUN_PREFIX}${process.pid}-`));
   const dir = mkdtempSync(join(parent, `p${process.pid}-`));
   env[RUN_DIR_ENV] = parent;
-  env.TMPDIR = dir;
+  env["TMPDIR"] = dir;
   let done = false;
   return {
     parent,
@@ -171,12 +171,12 @@ export function installTestTmp(
 const processTmp = installTestTmp();
 // Installed tool binaries are test inputs. Preserve their declared location before
 // isolating HOME/XDG_DATA_HOME; mise must not reinstall the toolchain in each fixture.
-process.env.MISE_DATA_DIR ??= join(
-  process.env.XDG_DATA_HOME ?? join(homedir(), ".local/share"),
+process.env["MISE_DATA_DIR"] ??= join(
+  process.env["XDG_DATA_HOME"] ?? join(homedir(), ".local/share"),
   "mise",
 );
 // Preserve the caller's Bun cache before isolating HOME; explicit overrides win.
-process.env.BUN_INSTALL_CACHE_DIR ??= join(homedir(), ".bun/install/cache");
+process.env["BUN_INSTALL_CACHE_DIR"] ??= join(homedir(), ".bun/install/cache");
 /**
  * How long one test may run before it counts as hung. It detects a stuck test and claims nothing
  * about speed: on a shared machine a test's wall time measures the machine's load. Speed is the
@@ -210,7 +210,7 @@ async function isolatedPaths(root: string) {
     TMPDIR: join(root, "tmp"),
   };
   await Promise.all(
-    Object.values(paths).map((path) => mkdir(path, { recursive: true })),
+    Object.values(paths).map(async (path) => mkdir(path, { recursive: true })),
   );
   return paths;
 }

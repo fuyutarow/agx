@@ -213,7 +213,9 @@ export async function refreshDoctor(
       return failure(await snapshot(), "monotonic clock unavailable");
     const boot =
       process.platform === "darwin"
-        ? Bun.spawnSync(["/usr/sbin/sysctl", "-n", "kern.boottime"])
+        ? Bun.spawnSync(["/usr/sbin/sysctl", "-n", "kern.boottime"], {
+            timeout: 5_000,
+          })
             .stdout.toString()
             .trim()
         : (await Bun.file("/proc/sys/kernel/random/boot_id").text()).trim();

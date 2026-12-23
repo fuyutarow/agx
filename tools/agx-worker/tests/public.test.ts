@@ -49,7 +49,7 @@ test("agx worker roster --json prints the validated roster value", async () => {
   const parsed = FullRosterView.safeParse(result.stdout);
   expect(parsed.success).toBe(true);
   if (parsed.success) {
-    expect(parsed.data).toEqual({
+    expect(parsed.data).toStrictEqual({
       ...loaded.value.roster,
       objective: ROUTING_OBJECTIVE,
       policy: loaded.value.policy,
@@ -69,7 +69,8 @@ test("roster TICKET emits one selected row without starting a worker or changing
   expect(loaded.value.roster.choice.length).toBeGreaterThan(0);
   const root = await mkdtemp(join(tmpdir(), "agx-roster-filter-"));
   await using _cleanup = {
-    [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+    [Symbol.asyncDispose]: async () =>
+      rm(root, { recursive: true, force: true }),
   };
   const ticket = join(root, "fixture.md");
   await writeFile(
@@ -117,7 +118,8 @@ test("roster TICKET emits one selected row without starting a worker or changing
       (row) => row.id === parsed.data.id,
     );
     expect(selectedRow).toBeDefined();
-    if (selectedRow !== undefined) expect(parsed.data).toEqual(selectedRow);
+    if (selectedRow !== undefined)
+      expect(parsed.data).toStrictEqual(selectedRow);
   }
   expect(await Bun.file(join(root, "state/records.jsonl")).exists()).toBe(
     false,
@@ -127,7 +129,8 @@ test("roster TICKET emits one selected row without starting a worker or changing
 test("renamed worker CLI reads pre-rename records byte for byte", async () => {
   const root = await mkdtemp(join(tmpdir(), "agx-record-compat-"));
   await using _cleanup = {
-    [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+    [Symbol.asyncDispose]: async () =>
+      rm(root, { recursive: true, force: true }),
   };
   const original = await Bun.file(
     join(import.meta.dir, "next/fixtures/lost-race-records.jsonl"),
@@ -166,7 +169,8 @@ test("renamed worker CLI reads pre-rename records byte for byte", async () => {
 test("missing policy refuses with one line naming the path and example", async () => {
   const root = await mkdtemp(join(tmpdir(), "agx-missing-policy-"));
   await using _cleanup = {
-    [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+    [Symbol.asyncDispose]: async () =>
+      rm(root, { recursive: true, force: true }),
   };
   const policyPath = join(root, "missing.toml");
   const child = Bun.spawn([process.execPath, ENTRY, "roster", "--json"], {

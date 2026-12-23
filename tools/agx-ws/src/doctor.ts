@@ -21,7 +21,7 @@ import {
 import { readConfig } from "#src/config.ts";
 
 async function doctorRepoPaths(): Promise<Result<string[], WorkspaceError>> {
-  const workspaceHome = process.env.AGX_REPOS_ROOT;
+  const workspaceHome = process.env["AGX_REPOS_ROOT"];
   if (workspaceHome === undefined) return registeredRepoPaths();
   const entries = await readdir(workspaceHome, { withFileTypes: true }).catch(
     () => [],

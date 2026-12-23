@@ -21,10 +21,10 @@ refuted_by = "wrong brief"
 +++
 Do the work.
 `;
-const originalPath = process.env.PATH;
+const originalPath = process.env["PATH"];
 const roots: string[] = [];
 afterEach(() => {
-  process.env.PATH = originalPath;
+  process.env["PATH"] = originalPath;
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
@@ -34,7 +34,7 @@ function fake(directory: string) {
   const binary = join(root, "reason-network");
   writeFileSync(binary, `#!/bin/sh\nprintf '%s\\n' '${directory}'\n`);
   chmodSync(binary, 0o755);
-  process.env.PATH = root;
+  process.env["PATH"] = root;
 }
 function brief(
   route: string,
@@ -56,7 +56,10 @@ function brief(
 test("accepted directory address alone is used in Codex brief", async () => {
   fake('{"sessions":[{"address":"alice/coordinator@host","is_me":true}]}');
   const result = await lookupDispatcher("claude:fixture");
-  expect(result).toEqual({ kind: "accepted", value: "alice/coordinator@host" });
+  expect(result).toStrictEqual({
+    kind: "accepted",
+    value: "alice/coordinator@host",
+  });
   expect(brief("codex", result)).toContain(
     "send_message to alice/coordinator@host",
   );
@@ -70,7 +73,7 @@ test("refused and unavailable lookups do not request ACK", async () => {
   expect(brief("codex", refused)).toContain(
     "No completion ACK: the run-end notice reports the end.",
   );
-  process.env.PATH = join(tmpdir(), "missing-reason-path");
+  process.env["PATH"] = join(tmpdir(), "missing-reason-path");
   const unavailable = await lookupDispatcher("codex:fixture");
   expect(unavailable.kind).toBe("unavailable");
   expect(brief("codex", unavailable)).not.toContain("send_message to");

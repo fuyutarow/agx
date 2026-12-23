@@ -39,7 +39,7 @@ export function withSuitePath(
   directory: string | undefined,
 ): NodeJS.ProcessEnv {
   if (directory === undefined) return env;
-  return { ...env, PATH: `${directory}:${env.PATH ?? "/usr/bin:/bin"}` };
+  return { ...env, PATH: `${directory}:${env["PATH"] ?? "/usr/bin:/bin"}` };
 }
 
 export const VerifyKind = z.enum([
@@ -147,10 +147,10 @@ export function verificationEnvironment(
 ): NodeJS.ProcessEnv | InspectionUnavailable {
   // A dispatched unit already received its complete command environment.
   // Repository mise configuration must not replace the dispatchers command lookup.
-  if (source.AGX_WORKER_PATH_SOURCE === "dispatcher")
-    return { ...source, ...temp, PATH: source.PATH };
-  const home = source.HOME;
-  const paths = (source.PATH ?? "/usr/bin:/bin").split(":");
+  if (source["AGX_WORKER_PATH_SOURCE"] === "dispatcher")
+    return { ...source, ...temp, PATH: source["PATH"] };
+  const home = source["HOME"];
+  const paths = (source["PATH"] ?? "/usr/bin:/bin").split(":");
   if (home !== undefined) {
     paths.push(
       join(home, ".local/bin"),
@@ -159,11 +159,11 @@ export function verificationEnvironment(
     );
   }
   const prefixFile =
-    source.AGX_BREW_PREFIX_FILE ??
+    source["AGX_BREW_PREFIX_FILE"] ??
     (home === undefined
       ? undefined
       : join(
-          source.XDG_CONFIG_HOME ?? join(home, ".config"),
+          source["XDG_CONFIG_HOME"] ?? join(home, ".config"),
           "agx/brew-prefix",
         ));
   if (prefixFile !== undefined && existsSync(prefixFile)) {

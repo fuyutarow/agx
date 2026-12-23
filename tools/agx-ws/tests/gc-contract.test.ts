@@ -28,7 +28,7 @@ import {
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 setDefaultTimeout(120_000);
 const scratch = mkdtempSync(join(tmpdir(), "agx-ws-gc-contract-"));
-const wsCli = process.env.GC_WS_CLI ?? join(import.meta.dir, "../src/ws.ts");
+const wsCli = process.env["GC_WS_CLI"] ?? join(import.meta.dir, "../src/ws.ts");
 const jj = Bun.which("jj") ?? "jj";
 let repoCount = 0;
 
@@ -97,7 +97,7 @@ async function fixture(
   const baseEnv = {
     ...subprocessEnvironment(),
     GC_CALLS_FILE: undefined,
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     HOME: home,
     XDG_STATE_HOME: state,
     AGX_STATE_DIR: join(state, "agx"),
@@ -317,7 +317,7 @@ test("ws contract: gc on SIGTERM prints what it removed and exits 143", async ()
 
 test("ws contract: progress lines reach a piped stderr before gc ends", async () => {
   const f = await fixture(1);
-  const repos = join(f.baseEnv.XDG_CONFIG_HOME ?? "", "agx", "repos");
+  const repos = join(f.baseEnv["XDG_CONFIG_HOME"] ?? "", "agx", "repos");
   mkdirSync(repos, { recursive: true });
   writeFileSync(
     join(repos, "test.toml"),
@@ -465,7 +465,7 @@ test.each([{ format: [] }, { format: ["--json"] }])(
 );
 
 async function addLandWorkspace(f: Fixture) {
-  const stateRoot = f.baseEnv.AGX_STATE_DIR;
+  const stateRoot = f.baseEnv["AGX_STATE_DIR"];
   expect(stateRoot).toBeDefined();
 
   const name = `land_${repoCount}`;
@@ -556,9 +556,9 @@ function parseOutput(output: string) {
 
 test("ws contract: gc trace reports each step on stderr only when asked", async () => {
   const f = await fixture(1);
-  delete f.baseEnv.AGX_WS_GC_TRACE;
+  delete f.baseEnv["AGX_WS_GC_TRACE"];
   const normal = await gc(f);
-  f.baseEnv.AGX_WS_GC_TRACE = "1";
+  f.baseEnv["AGX_WS_GC_TRACE"] = "1";
   const traced = await gc(f);
   expect(normal.code).toBe(0);
   expect(traced.code).toBe(0);
@@ -566,10 +566,10 @@ test("ws contract: gc trace reports each step on stderr only when asked", async 
   const tracedReport = parseOutput(traced.out);
   expect(
     tracedReport?.rows.map((row) => row.filter((_, index) => index !== 4)),
-  ).toEqual(
+  ).toStrictEqual(
     normalReport?.rows.map((row) => row.filter((_, index) => index !== 4)),
   );
-  expect(tracedReport?.counts).toEqual(normalReport?.counts);
+  expect(tracedReport?.counts).toStrictEqual(normalReport?.counts);
   expect(tracedReport?.complete).toBe(normalReport?.complete);
   expect(normal.err).toBe("");
   const lines = traced.err.trim().split("\n");
@@ -696,7 +696,7 @@ test("ws contract: untracked inventory ignores ignored and regenerable paths but
   expect(inventory.isOk()).toBe(true);
   if (inventory.isErr()) return;
   expect(inventory.value.count).toBe(1);
-  expect(inventory.value.paths).toEqual(["real.txt"]);
+  expect(inventory.value.paths).toStrictEqual(["real.txt"]);
   expect(
     parseOutput(dry.out)?.rows.find((row) => row[0] === workspace)?.[2],
   ).toBe("keep");
@@ -787,9 +787,6 @@ describe("gc call count fixture", () => {
     const text = await Bun.file(trace).text();
     const secondCount = repositoryCalls(text).length;
     const treeReads = treeReadCalls(text);
-    console.log(
-      `gc contract: repository jj calls 5=${firstCount} 50=${secondCount}; tree reads 50=${treeReads.length}`,
-    );
     expect(firstCount).toBe(secondCount);
     expect(treeReads.length).toBeLessThanOrEqual(51);
     expect(new Set(treeReads).size).toBe(treeReads.length);
@@ -1094,7 +1091,7 @@ test("ws contract: gc summary counts removed and kept by reason", async () => {
     },
   });
   const f = await fixture(1);
-  const repos = join(f.baseEnv.XDG_CONFIG_HOME ?? "", "agx", "repos");
+  const repos = join(f.baseEnv["XDG_CONFIG_HOME"] ?? "", "agx", "repos");
   mkdirSync(repos, { recursive: true });
   writeFileSync(
     join(repos, "test.toml"),
@@ -1155,7 +1152,7 @@ test("ws contract: gc summary counts removed and kept by reason", async () => {
     const repo = allParsed.data.repositories.find(
       (entry) => entry.root === f.repo,
     );
-    expect(repo?.counts).toEqual(allParsed.data.counts);
+    expect(repo?.counts).toStrictEqual(allParsed.data.counts);
     expect(repo?.counts.kept.removable).toBe(1);
   }
   expect(plain.code, plain.err).toBe(0);
@@ -1169,7 +1166,7 @@ test("ws contract: gc summary counts removed and kept by reason", async () => {
 
 test("ws doctor inventories returned runs and warns by age", async () => {
   const f = await fixture(1);
-  const repos = join(f.baseEnv.XDG_CONFIG_HOME ?? "", "agx", "repos");
+  const repos = join(f.baseEnv["XDG_CONFIG_HOME"] ?? "", "agx", "repos");
   mkdirSync(repos, { recursive: true });
   writeFileSync(
     join(repos, "test.toml"),
@@ -1250,14 +1247,14 @@ test("ws contract: a repository time budget defers the remaining candidates with
 test("ws contract: gc --all starts with the repository least recently started", async () => {
   const [first, second] = await Promise.all([fixture(0), fixture(0)]);
   await jjRun(["workspace", "root"], second.repo, first.baseEnv);
-  const repos = join(first.baseEnv.XDG_CONFIG_HOME ?? "", "agx", "repos");
+  const repos = join(first.baseEnv["XDG_CONFIG_HOME"] ?? "", "agx", "repos");
   mkdirSync(repos, { recursive: true });
   for (const [index, f] of [first, second].entries())
     writeFileSync(
       join(repos, `${index}.toml`),
       `schema = 1\nroot = ${JSON.stringify(f.repo)}\n`,
     );
-  const starts = join(first.baseEnv.AGX_STATE_DIR ?? "", "ws-gc-starts");
+  const starts = join(first.baseEnv["AGX_STATE_DIR"] ?? "", "ws-gc-starts");
   mkdirSync(starts, { recursive: true });
   const hash = new Bun.CryptoHasher("sha256").update(first.repo).digest("hex");
   writeFileSync(
@@ -1278,14 +1275,14 @@ test("ws contract: gc --all starts with the repository least recently started", 
 test("ws contract: gc --all stops starting repositories after its run budget", async () => {
   const [first, second] = await Promise.all([fixture(1), fixture(0)]);
   await jjRun(["workspace", "root"], second.repo, first.baseEnv);
-  const repos = join(first.baseEnv.XDG_CONFIG_HOME ?? "", "agx", "repos");
+  const repos = join(first.baseEnv["XDG_CONFIG_HOME"] ?? "", "agx", "repos");
   mkdirSync(repos, { recursive: true });
   for (const [index, f] of [first, second].entries())
     writeFileSync(
       join(repos, `${index}.toml`),
       `schema = 1\nroot = ${JSON.stringify(f.repo)}\n`,
     );
-  const starts = join(first.baseEnv.AGX_STATE_DIR ?? "", "ws-gc-starts");
+  const starts = join(first.baseEnv["AGX_STATE_DIR"] ?? "", "ws-gc-starts");
   mkdirSync(starts, { recursive: true });
   const hash = new Bun.CryptoHasher("sha256").update(second.repo).digest("hex");
   writeFileSync(

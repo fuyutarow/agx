@@ -22,7 +22,7 @@ import { startFakeJev } from "#tests/fake-jev.ts";
 
 // Routed checks and continuations call Jev; the loopback fake keeps them hermetic.
 const jev = startFakeJev();
-afterAll(() => jev.stop());
+afterAll(async () => jev.stop());
 
 const ENTRY = fileURLToPath(new URL("../src/next/cli.ts", import.meta.url));
 const RunRecord = z.looseObject({
@@ -187,7 +187,7 @@ function fixture() {
   ]);
   const env: NodeJS.ProcessEnv = {
     ...inheritedEnv(),
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     HOME: home,
     XDG_CONFIG_HOME: join(home, "config"),
     XDG_STATE_HOME: join(home, "state"),
@@ -222,12 +222,12 @@ async function invoke(f: ReturnType<typeof fixture>, ...args: string[]) {
   const child = Bun.spawn(
     [process.execPath, f.entry, "dispatch", f.ticket, ...args],
     {
-      cwd: f.env.FAKE_CALLER_CWD ?? f.repo,
+      cwd: f.env["FAKE_CALLER_CWD"] ?? f.repo,
       env: f.env,
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: Number(f.env.FAKE_INVOKE_TIMEOUT_MS ?? INVOKE_TIMEOUT_MS),
+      timeout: Number(f.env["FAKE_INVOKE_TIMEOUT_MS"] ?? INVOKE_TIMEOUT_MS),
     },
   );
   const [stdout, stderr, exitCode] = await Promise.all([
@@ -249,14 +249,14 @@ test("dispatch does not bind an xmsg target", async () => {
 
 test("dispatch contract: every flag the documentation names for dispatch is accepted", async () => {
   const f = fixture();
-  f.env.AGX_DISPATCHER_SESSION = "environment-session";
+  f.env["AGX_DISPATCHER_SESSION"] = "environment-session";
   const result = await invoke(f, "--session", "explicit-session");
   expect(result.exitCode, result.stderr).toBe(0);
   const eventSchema = z.looseObject({
     dispatcher_session: z.string().nullable().optional(),
   });
   const events = readFileSync(
-    join(f.env.AGX_STATE_DIR!, "records.jsonl"),
+    join(f.env["AGX_STATE_DIR"]!, "records.jsonl"),
     "utf8",
   )
     .trim()
@@ -293,7 +293,7 @@ function priorRun(
       },
     ]),
   );
-  f.env.FAKE_REGISTERED_WORKSPACE = workspace;
+  f.env["FAKE_REGISTERED_WORKSPACE"] = workspace;
   return workspace;
 }
 
@@ -331,7 +331,7 @@ test.each([
   },
 ])("dispatch contract: rule 3 $name", async ({ body, timeout, allowed }) => {
   const f = fixture();
-  f.env.FAKE_INVOKE_TIMEOUT_MS = "15000";
+  f.env["FAKE_INVOKE_TIMEOUT_MS"] = "15000";
   const workspace = priorRun(f, join(`${f.repo}.ws`, "ws_foo-bar"));
   const original = readFileSync(f.ticket, "utf8").replace(
     "schema = 2",
@@ -341,7 +341,7 @@ test.each([
     f.ticket,
     original.replace("timeout_s = 600", `timeout_s = ${timeout}`) + body + "\n",
   );
-  const state = f.env.AGX_STATE_DIR!;
+  const state = f.env["AGX_STATE_DIR"]!;
   const priorDirectory = join(state, "runs", "timeout-second");
   mkdirSync(priorDirectory, { recursive: true });
   writeFileSync(join(priorDirectory, "ticket.orig.md"), original);
@@ -403,7 +403,7 @@ test.each([
     expect(result.stderr).toBe(
       "agx worker dispatch: time-box-lineage: runs timeout-second, timeout-first timed out in one continuation lineage; repair: raise timeout_s above the last timed-out run and add a 'Time box raised:' line, or list split-off tickets on a 'Split into:' line\n",
     );
-    expect(snapshot()).toEqual(before);
+    expect(snapshot()).toStrictEqual(before);
   }
 });
 
@@ -506,8 +506,8 @@ test("continuation waits for an active prior unit, then reports timeout state", 
       },
     ]),
   );
-  f.env.FAKE_ACTIVE = "yes";
-  f.env.AGX_DISPATCH_CONTINUE_WAIT_MS = "0";
+  f.env["FAKE_ACTIVE"] = "yes";
+  f.env["AGX_DISPATCH_CONTINUE_WAIT_MS"] = "0";
   const result = await invoke(f, "--continue", "prior-run");
   expect(result.exitCode).toBe(75);
   expect(result.stderr).toContain(
@@ -536,9 +536,9 @@ test("continuation starts after its active prior unit ends", async () => {
       },
     ]),
   );
-  f.env.FAKE_ACTIVE_POLLS = "2";
-  f.env.FAKE_ACTIVE_COUNT = join(f.root, "active-polls");
-  f.env.AGX_DISPATCH_CONTINUE_WAIT_MS = "2500";
+  f.env["FAKE_ACTIVE_POLLS"] = "2";
+  f.env["FAKE_ACTIVE_COUNT"] = join(f.root, "active-polls");
+  f.env["AGX_DISPATCH_CONTINUE_WAIT_MS"] = "2500";
   const result = await invoke(f, "--continue", "prior-run");
   expect(result.exitCode, result.stderr).toBe(0);
   expect(result.stderr).toContain(
@@ -563,8 +563,8 @@ test("a second continuation is refused with the existing continuation while the 
       },
     ]),
   );
-  f.env.FAKE_ACTIVE = "yes";
-  f.env.AGX_DISPATCH_CONTINUE_WAIT_MS = "3000";
+  f.env["FAKE_ACTIVE"] = "yes";
+  f.env["AGX_DISPATCH_CONTINUE_WAIT_MS"] = "3000";
   const first = Bun.spawn(
     [
       process.execPath,
@@ -577,7 +577,7 @@ test("a second continuation is refused with the existing continuation while the 
     { cwd: f.repo, env: f.env, stdout: "pipe", stderr: "pipe", timeout: 5000 },
   );
   const lock = join(
-    f.env.AGX_STATE_DIR!,
+    f.env["AGX_STATE_DIR"]!,
     "continuations",
     `${createHash("sha256").update("prior-run").digest("hex")}.json`,
   );
@@ -719,8 +719,9 @@ test.each(["conflict", "missing", "unregistered", "foreign", "file"])(
     const workspace = priorRun(f, join(`${f.repo}.ws`, "ws_other"));
     if (kind === "missing") rmSync(workspace, { recursive: true });
     if (kind === "unregistered" || kind === "foreign")
-      f.env.FAKE_REGISTERED_WORKSPACE = f.repo;
-    if (kind === "foreign") f.env.FAKE_WORKSPACE_REPO = join(f.root, "foreign");
+      f.env["FAKE_REGISTERED_WORKSPACE"] = f.repo;
+    if (kind === "foreign")
+      f.env["FAKE_WORKSPACE_REPO"] = join(f.root, "foreign");
     if (kind === "file") {
       rmSync(workspace, { recursive: true });
       writeFileSync(workspace, "not a directory");
@@ -807,7 +808,7 @@ test("workspace and unit overrides are honored even when they differ from the ti
 
 test("dispatch refuses an already-active overridden unit by its name", async () => {
   const f = fixture();
-  f.env.FAKE_ACTIVE = "yes";
+  f.env["FAKE_ACTIVE"] = "yes";
   const result = await invoke(f, "--unit", "agt_other-2");
   expect(result.exitCode).not.toBe(0);
   expect(result.stderr).toContain("agt_other-2.service is already running");
@@ -815,7 +816,7 @@ test("dispatch refuses an already-active overridden unit by its name", async () 
 
 test("dispatch reports the cause when a unit does not start", async () => {
   const f = fixture();
-  f.env.FAKE_START_FAIL = "yes";
+  f.env["FAKE_START_FAIL"] = "yes";
   const result = await invoke(f);
   expect(result.exitCode).not.toBe(0);
   expect(result.stderr).toContain("agt_foo-bar.service did not start");
@@ -824,8 +825,8 @@ test("dispatch reports the cause when a unit does not start", async () => {
 
 test("dispatch contract: launch failure is recorded before systemd-run and visible in ls", async () => {
   const f = fixture();
-  f.env.FAKE_START_FAIL = "yes";
-  f.env.FAKE_ASSERT_PRELAUNCH_RECORD = "yes";
+  f.env["FAKE_START_FAIL"] = "yes";
+  f.env["FAKE_ASSERT_PRELAUNCH_RECORD"] = "yes";
   const result = await invoke(f);
   expect(result.exitCode).not.toBe(0);
   expect(result.stdout).toBe("");
@@ -864,13 +865,13 @@ test("dispatch contract: launch failure is recorded before systemd-run and visib
 
 test("worker contract: a unit that fails to start makes dispatch exit non-zero with a recorded reason", async () => {
   const f = fixture();
-  f.env.FAKE_START_FAIL = "yes";
+  f.env["FAKE_START_FAIL"] = "yes";
   const result = await invoke(f);
   expect(result.exitCode).not.toBe(0);
   expect(result.stdout).toBe("");
   expect(result.stderr).toContain("fixture unit failure");
   const events = readFileSync(
-    join(f.env.AGX_STATE_DIR!, "records.jsonl"),
+    join(f.env["AGX_STATE_DIR"]!, "records.jsonl"),
     "utf8",
   );
   expect(events).toContain('"outcome":"launch-failed"');
@@ -879,7 +880,7 @@ test("worker contract: a unit that fails to start makes dispatch exit non-zero w
 
 test("worker contract: dispatch returns its receipt only after the unit starts", async () => {
   const f = fixture();
-  const runner = f.env.FAKE_SYSTEMD_RUN_SCRIPT!;
+  const runner = f.env["FAKE_SYSTEMD_RUN_SCRIPT"]!;
   const source = readFileSync(runner, "utf8");
   writeFileSync(
     runner,
@@ -942,8 +943,8 @@ test("worker contract: the unit command uses the stable executable path", async 
 test("dispatch contract: --continue returns with its record before a child record", async () => {
   const f = fixture();
   const workspace = priorRun(f, join(`${f.repo}.ws`, "ws_foo-bar"));
-  f.env.FAKE_NO_RECORD = "yes";
-  f.env.FAKE_ASSERT_PRELAUNCH_RECORD = "yes";
+  f.env["FAKE_NO_RECORD"] = "yes";
+  f.env["FAKE_ASSERT_PRELAUNCH_RECORD"] = "yes";
   const result = await invoke(f, "--continue", "prior-run");
   expect(result.exitCode, result.stderr).toBe(0);
   const id = result.stdout.trim().split(/\s/u)[0];
@@ -975,7 +976,7 @@ test("dispatch contract: --continue returns with its record before a child recor
 test("dispatch refuses a ticket and workspace from different repositories", async () => {
   const f = fixture();
   const otherRepo = join(f.root, "other-repo");
-  f.env.FAKE_WORKSPACE_REPO = otherRepo;
+  f.env["FAKE_WORKSPACE_REPO"] = otherRepo;
   const result = await invoke(f);
   expect(result.exitCode).not.toBe(0);
   expect(result.stderr).toContain(`ticket repository ${f.repo}`);
@@ -985,7 +986,7 @@ test("dispatch refuses a ticket and workspace from different repositories", asyn
 
 test("dispatch resolves the ticket repository from an unrelated caller cwd", async () => {
   const f = fixture();
-  f.env.FAKE_CALLER_CWD = f.root;
+  f.env["FAKE_CALLER_CWD"] = f.root;
   const result = await invoke(f);
   expect(result.exitCode, result.stderr).toBe(0);
   const runId = result.stdout.trim().split(" ")[0];
@@ -997,7 +998,7 @@ test("dispatch resolves the ticket repository from an unrelated caller cwd", asy
 
 test("dispatch uses machine output when readiness prints the reported install chatter and stray quote", async () => {
   const f = fixture();
-  f.env.FAKE_WS_CHATTER = "yes";
+  f.env["FAKE_WS_CHATTER"] = "yes";
   const result = await invoke(f);
   expect(result.exitCode, result.stderr).toBe(0);
   const runId = result.stdout.trim().split(" ")[0];
@@ -1032,8 +1033,8 @@ test.each([
 
 test("dispatch reports service and all check failures before starting a unit", async () => {
   const f = fixture();
-  f.env.FAKE_ACTIVE = "yes";
-  f.env.FAKE_CHECK_FAIL = "yes";
+  f.env["FAKE_ACTIVE"] = "yes";
+  f.env["FAKE_CHECK_FAIL"] = "yes";
   const result = await invoke(f);
   expect(result.exitCode).toBe(2);
   expect(result.stderr).toContain("already running");
@@ -1063,7 +1064,7 @@ test("dispatch relays successful preflight warnings before launch without upgrad
 test("preflight refusal identifies the checked tree, revision and child exit", async () => {
   const f = fixture();
   priorRun(f, join(`${f.repo}.ws`, "ws_foo-bar"));
-  f.env.FAKE_CHECK_FAIL = "yes";
+  f.env["FAKE_CHECK_FAIL"] = "yes";
   const result = await invoke(
     f,
     "--continue",
@@ -1128,17 +1129,17 @@ test.each([
   "real jj continued workspace %s agrees with check (missing premise=%s)",
   async (workspaceName, missingPremise) => {
     const f = fixture();
-    f.env.AGX_CONFIG = fileURLToPath(
+    f.env["AGX_CONFIG"] = fileURLToPath(
       new URL("../src/roster/policy.example.toml", import.meta.url),
     );
-    f.env.FAKE_INVOKE_TIMEOUT_MS = "45000";
+    f.env["FAKE_INVOKE_TIMEOUT_MS"] = "45000";
     const jj = Bun.which("jj");
     expect(jj).not.toBeNull();
     if (jj === null) return;
     rmSync(join(f.repo, ".jj"), { recursive: true });
-    f.env.JJ_CONFIG = "";
-    f.env.JJ_USER = "Fixture";
-    f.env.JJ_EMAIL = "fixture@example.invalid";
+    f.env["JJ_CONFIG"] = "";
+    f.env["JJ_USER"] = "Fixture";
+    f.env["JJ_EMAIL"] = "fixture@example.invalid";
     const jjCommand = async (...args: string[]) => {
       const child = Bun.spawn([jj, ...args], {
         cwd: f.repo,
@@ -1185,7 +1186,7 @@ test.each([
       f.ticket,
       `+++\nschema = 2\nwrites = []\nname = "foo-bar"\noutcome = "fixture"\nverify = ["true"]\npremises = ${missingPremise ? '["file:main-only"]' : "[]"}\n[proposition]\nid = "P1"\nclaim = "fixture"\nrefuted_by = "fixture"\n+++\n`,
     );
-    const state = f.env.AGX_STATE_DIR;
+    const state = f.env["AGX_STATE_DIR"];
     if (state === undefined)
       expect.unreachable("state fixture path is missing");
     mkdirSync(state, { recursive: true });
@@ -1305,7 +1306,7 @@ console.log(await Bun.file(${JSON.stringify(f.records)}).text());
     // Dispatch's internal preflight always skips routing (src/dispatch.ts preflight argv;
     // src/next/cli.ts skipRouting: "internal dispatch preflight; routing occurs in the run").
     const sandboxAt = checkArgs.indexOf("--sandbox");
-    expect(observedArgs.data).toEqual([
+    expect(observedArgs.data).toStrictEqual([
       ...checkArgs.slice(0, sandboxAt + 2),
       "--skip-routing",
       ...checkArgs.slice(sandboxAt + 2),
@@ -1373,7 +1374,7 @@ else process.exit(1);
 `,
   );
   // Long enough for the inspections before check, far shorter than the slow check.
-  f.env.DISPATCH_COMMAND_TIMEOUT_MS = "3000";
+  f.env["DISPATCH_COMMAND_TIMEOUT_MS"] = "3000";
   const child = Bun.spawn([process.execPath, f.entry, "dispatch", f.ticket], {
     cwd: f.repo,
     env: f.env,
@@ -1435,16 +1436,16 @@ test("dispatch contract: agx ws add runs under its own deadline, not the inspect
   // a repository with a large working copy, leaving the workspace state unknown.
   const overridden = fixture();
   // The bound still covers check and ls in this dispatch, so it leaves them room.
-  overridden.env.DISPATCH_COMMAND_TIMEOUT_MS = "3000";
-  overridden.env.FAKE_WS_SLEEP_SECONDS = "4";
+  overridden.env["DISPATCH_COMMAND_TIMEOUT_MS"] = "3000";
+  overridden.env["FAKE_WS_SLEEP_SECONDS"] = "4";
   const slow = await invoke(overridden);
   expect(slow.exitCode, slow.stderr).toBe(0);
   expect(slow.stderr).not.toContain("inspection timeout");
   expect(await Bun.file(overridden.unitArgs).exists()).toBe(true);
 
   const unset = fixture();
-  delete unset.env.DISPATCH_COMMAND_TIMEOUT_MS;
-  unset.env.FAKE_WS_SLEEP_SECONDS = "2";
+  delete unset.env["DISPATCH_COMMAND_TIMEOUT_MS"];
+  unset.env["FAKE_WS_SLEEP_SECONDS"] = "2";
   const completed = await invoke(unset);
   expect(completed.exitCode, completed.stderr).toBe(0);
   expect(await Bun.file(unset.unitArgs).exists()).toBe(true);
@@ -1460,13 +1461,11 @@ test("source dispatch pins bun, absolute source entry and dispatcher PATH", asyn
       args.indexOf("OOMPolicy=continue") - 1,
       args.indexOf("OOMPolicy=continue") + 1,
     ),
-  ).toEqual(["-p", "OOMPolicy=continue"]);
-  expect(args.slice(args.indexOf("--") + 1, args.indexOf("--") + 4)).toEqual([
-    process.execPath,
-    f.entry,
-    "run",
-  ]);
-  expect(args).toContain(`--setenv=PATH=${f.env.PATH}`);
+  ).toStrictEqual(["-p", "OOMPolicy=continue"]);
+  expect(
+    args.slice(args.indexOf("--") + 1, args.indexOf("--") + 4),
+  ).toStrictEqual([process.execPath, f.entry, "run"]);
+  expect(args).toContain(`--setenv=PATH=${f.env["PATH"]}`);
   expect(args).toContain("--setenv=AGX_WORKER_PATH_SOURCE=dispatcher");
 });
 
@@ -1497,11 +1496,10 @@ test("compiled dispatcher outside manager PATH pins its own executable", async (
   expect(exit, err).toBe(0);
   expect(out.trim()).not.toBe("");
   const args = (await Bun.file(f.unitArgs).text()).trimEnd().split("\n");
-  expect(args.slice(args.indexOf("--") + 1, args.indexOf("--") + 3)).toEqual([
-    executable,
-    "run",
-  ]);
-  expect(args).toContain(`--setenv=PATH=${f.env.PATH}`);
+  expect(
+    args.slice(args.indexOf("--") + 1, args.indexOf("--") + 3),
+  ).toStrictEqual([executable, "run"]);
+  expect(args).toContain(`--setenv=PATH=${f.env["PATH"]}`);
 }, 40_000);
 
 test.each([false, true])(
@@ -1509,7 +1507,7 @@ test.each([false, true])(
   async (compiled) => {
     const f = fixture();
     priorRun(f, join(`${f.repo}.ws`, "ws_foo-bar"));
-    const state = f.env.AGX_STATE_DIR;
+    const state = f.env["AGX_STATE_DIR"];
     if (state === undefined)
       expect.unreachable("state fixture path is missing");
     mkdirSync(join(state, "runs", "prior-run"), {

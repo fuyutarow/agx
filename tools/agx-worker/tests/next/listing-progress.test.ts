@@ -160,7 +160,7 @@ test("real ls JSON projects cumulative counts, source precedence, unknowns and s
   const rows = parseRows(invoke(root, state));
   const current = rows.find((row) => row.id === "current");
   const { schema: _schema, ...expected } = progress;
-  expect(current?.progress).toEqual({
+  expect(current?.progress).toStrictEqual({
     ...expected,
     usage_reason: null,
     cost_reason: null,
@@ -189,7 +189,7 @@ test("real ls JSON projects cumulative counts, source precedence, unknowns and s
     expect(row?.progress_status).toBe(id);
     expect(row?.progress_source).toBe("run");
   }
-  expect(rows.find((row) => row.id === "zero")?.progress).toEqual({
+  expect(rows.find((row) => row.id === "zero")?.progress).toStrictEqual({
     last: "starting",
     at,
     commands: 0,
@@ -207,16 +207,16 @@ test("real ls JSON projects cumulative counts, source precedence, unknowns and s
   );
   const selected = parseRows(invoke(root, state, "current"));
   if (current === undefined) expect.unreachable("fixture has no current run");
-  expect(selected).toEqual([current]);
+  expect(selected).toStrictEqual([current]);
   const waited = parseRows(invoke(root, state, "ended", "--wait"));
   const ended = rows.find((row) => row.id === "ended");
   if (ended === undefined) expect.unreachable("fixture has no ended run");
-  expect(waited).toEqual([ended]);
+  expect(waited).toStrictEqual([ended]);
   const summary = jsonOf(z.object({ runs: z.array(rowSchema) })).safeParse(
     invoke(root, state, "--summary", "--workspace", root),
   );
   expect(summary.success).toBe(true);
-  if (summary.success) expect(summary.data.runs).toEqual(rows);
+  if (summary.success) expect(summary.data.runs).toStrictEqual(rows);
 });
 
 test("running JSON exposes live counters and explains unknown progress and usage", async () => {

@@ -41,16 +41,18 @@ import {
 
 setDefaultTimeout(120_000);
 
-const build = (pkg: string, target: string | undefined, root: string) =>
+const build = async (pkg: string, target: string | undefined, root: string) =>
   productionBuild(pkg, target, root, run);
 const roots: string[] = [];
 const servers: Bun.Server<unknown>[] = [];
 const cleanups: (() => void)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) cleanup();
-  await Promise.all(servers.splice(0).map((server) => server.stop()));
+  await Promise.all(servers.splice(0).map(async (server) => server.stop()));
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -128,7 +130,7 @@ async function preview(
       process.execPath,
       join(
         f.root,
-        env.RELEASE_TEST_CI === "1"
+        env["RELEASE_TEST_CI"] === "1"
           ? "tools/release/ci.ts"
           : "tools/release/publish.ts",
       ),
@@ -184,13 +186,13 @@ async function gitSuiteFixture() {
 
 const realGit = { RELEASE_TEST_REAL_GIT: "1" };
 
-const fakeGhProductionRun: typeof productionRun = (cmd, cwd, options) =>
+const fakeGhProductionRun: typeof productionRun = async (cmd, cwd, options) =>
   productionRun(
     [process.execPath, join(import.meta.dir, "fake-gh.ts"), ...cmd.slice(1)],
     cwd,
     options,
   );
-const completionRun: typeof productionRun = (cmd, cwd, options) =>
+const completionRun: typeof productionRun = async (cmd, cwd, options) =>
   cmd[0] === "gh" && cmd[1] === "release"
     ? fakeGhProductionRun(cmd, cwd, options)
     : installProductionRun(cmd, cwd, options);
@@ -200,7 +202,7 @@ const installProductionRun: typeof productionRun = async (
   options,
 ) => {
   const record = async (args: string[]) => {
-    const path = join(process.env.RELEASE_TEST_LOG_ROOT ?? cwd, "calls");
+    const path = join(process.env["RELEASE_TEST_LOG_ROOT"] ?? cwd, "calls");
     await Bun.write(
       path,
       `${await Bun.file(path)
@@ -215,7 +217,7 @@ const installProductionRun: typeof productionRun = async (
       state: "uploaded",
       size: 32,
     }));
-    return process.env.RELEASE_TEST_GH_MODE === "machine-missing"
+    return process.env["RELEASE_TEST_GH_MODE"] === "machine-missing"
       ? {
           exit: 0,
           stdout: JSON.stringify({ assets: [], isDraft: true }),
@@ -233,11 +235,11 @@ const installProductionRun: typeof productionRun = async (
   }
   if (cmd[0] === "curl") {
     await record(cmd.slice(1));
-    const previous = Number(process.env.RELEASE_TEST_FORMULA_OLD_COUNT ?? 0);
+    const previous = Number(process.env["RELEASE_TEST_FORMULA_OLD_COUNT"] ?? 0);
     if (previous > 0) {
-      process.env.RELEASE_TEST_FORMULA_OLD_COUNT = String(previous - 1);
+      process.env["RELEASE_TEST_FORMULA_OLD_COUNT"] = String(previous - 1);
       await Bun.write(
-        join(process.env.RELEASE_TEST_LOG_ROOT ?? cwd, "polled"),
+        join(process.env["RELEASE_TEST_LOG_ROOT"] ?? cwd, "polled"),
         "formula not ready\n",
       );
       return {
@@ -246,7 +248,7 @@ const installProductionRun: typeof productionRun = async (
         stderr: "",
       };
     }
-    if (process.env.RELEASE_TEST_FORMULA_FAIL === "1")
+    if (process.env["RELEASE_TEST_FORMULA_FAIL"] === "1")
       return { exit: 1, stdout: "", stderr: "formula fetch failed\n" };
     return {
       exit: 0,
@@ -257,35 +259,35 @@ const installProductionRun: typeof productionRun = async (
   if (cmd[0] === "/home/linuxbrew/.linuxbrew/bin/brew") {
     await record(cmd);
     if (cmd[1] === "list")
-      return process.env.RELEASE_TEST_BREW_ABSENT === "1"
+      return process.env["RELEASE_TEST_BREW_ABSENT"] === "1"
         ? { exit: 1, stdout: "", stderr: "not installed\n" }
         : { exit: 0, stdout: "agx\n", stderr: "" };
     if (cmd[1] === "--prefix")
       return {
         exit: 0,
-        stdout: `${process.env.RELEASE_TEST_BREW_PREFIX}\n`,
+        stdout: `${process.env["RELEASE_TEST_BREW_PREFIX"]}\n`,
         stderr: "",
       };
     if (
       cmd[1] === "update" &&
-      process.env.RELEASE_TEST_PIPE_CHILD_PID !== undefined
+      process.env["RELEASE_TEST_PIPE_CHILD_PID"] !== undefined
     ) {
       const child = Bun.spawn(
         [process.execPath, "-e", "await Bun.sleep(300000)"],
         { stdout: "inherit", stderr: "inherit" },
       );
       await Bun.write(
-        process.env.RELEASE_TEST_PIPE_CHILD_PID,
+        process.env["RELEASE_TEST_PIPE_CHILD_PID"],
         String(child.pid),
       );
       child.unref();
     }
     if (
       cmd[1] === "update" &&
-      process.env.RELEASE_TEST_BREW_DELAY_MS !== undefined
+      process.env["RELEASE_TEST_BREW_DELAY_MS"] !== undefined
     )
-      await Bun.sleep(Number(process.env.RELEASE_TEST_BREW_DELAY_MS));
-    if (cmd[1] === "update" && process.env.RELEASE_TEST_BREW_FAIL === "1")
+      await Bun.sleep(Number(process.env["RELEASE_TEST_BREW_DELAY_MS"]));
+    if (cmd[1] === "update" && process.env["RELEASE_TEST_BREW_FAIL"] === "1")
       return { exit: 1, stdout: "", stderr: "brew update failed\n" };
     return { exit: 0, stdout: "", stderr: "" };
   }
@@ -293,7 +295,7 @@ const installProductionRun: typeof productionRun = async (
     await record(cmd);
     return {
       exit: 0,
-      stdout: `${process.env.RELEASE_TEST_NON_BREW_PATH === "1" ? "/usr/local/bin/agx" : `${process.env.RELEASE_TEST_BREW_PREFIX}/bin/agx`}\n`,
+      stdout: `${process.env["RELEASE_TEST_NON_BREW_PATH"] === "1" ? "/usr/local/bin/agx" : `${process.env["RELEASE_TEST_BREW_PREFIX"]}/bin/agx`}\n`,
       stderr: "",
     };
   }
@@ -302,7 +304,7 @@ const installProductionRun: typeof productionRun = async (
     return {
       exit: 0,
       stdout:
-        cwd === process.env.RELEASE_TEST_STALE_DIR
+        cwd === process.env["RELEASE_TEST_STALE_DIR"]
           ? "agx 2.3.3\n"
           : "agx 2.3.4\n",
       stderr: "",
@@ -310,14 +312,14 @@ const installProductionRun: typeof productionRun = async (
   }
   if (cmd[0] === "gh" && cmd[1] === "workflow" && cmd[2] === "run") {
     await record(cmd.slice(1));
-    return process.env.RELEASE_TEST_WORKFLOW_FAIL === "1"
+    return process.env["RELEASE_TEST_WORKFLOW_FAIL"] === "1"
       ? { exit: 1, stdout: "", stderr: "workflow dispatch fixture failure" }
       : { exit: 0, stdout: "", stderr: "" };
   }
   if (cmd[0] === "gh" && cmd[1] === "run" && cmd[2] === "list") {
     await record(cmd.slice(1));
     let urls: { url: string }[] = [];
-    if (process.env.RELEASE_TEST_NO_RUN !== "1") {
+    if (process.env["RELEASE_TEST_NO_RUN"] !== "1") {
       const url =
         cmd[cmd.indexOf("--workflow") + 1] === "update-formulas.yml"
           ? "https://github.com/fuyutarow/homebrew-tap/actions/runs/456"
@@ -338,13 +340,13 @@ const installProductionRun: typeof productionRun = async (
 test("brew update completes while a descendant holds output pipes for five minutes", async () => {
   const f = await suiteFixture();
   const pidPath = join(f.root, "pipe-child.pid");
-  const previous = process.env.RELEASE_TEST_PIPE_CHILD_PID;
-  const mode = process.env.RELEASE_TEST_GH_MODE;
-  process.env.RELEASE_TEST_PIPE_CHILD_PID = pidPath;
-  process.env.RELEASE_TEST_GH_MODE = "success";
+  const previous = process.env["RELEASE_TEST_PIPE_CHILD_PID"];
+  const mode = process.env["RELEASE_TEST_GH_MODE"];
+  process.env["RELEASE_TEST_PIPE_CHILD_PID"] = pidPath;
+  process.env["RELEASE_TEST_GH_MODE"] = "success";
   await (async () => {
     for (const complete of [
-      () => machineSwap("2.3.4", {}, f.root, installProductionRun),
+      async () => machineSwap("2.3.4", {}, f.root, installProductionRun),
     ]) {
       await (async () => {
         const started = performance.now();
@@ -364,20 +366,21 @@ test("brew update completes while a descendant holds output pipes for five minut
       });
     }
   })().finally(() => {
-    if (previous === undefined) delete process.env.RELEASE_TEST_PIPE_CHILD_PID;
-    else process.env.RELEASE_TEST_PIPE_CHILD_PID = previous;
-    if (mode === undefined) delete process.env.RELEASE_TEST_GH_MODE;
-    else process.env.RELEASE_TEST_GH_MODE = mode;
+    if (previous === undefined)
+      delete process.env["RELEASE_TEST_PIPE_CHILD_PID"];
+    else process.env["RELEASE_TEST_PIPE_CHILD_PID"] = previous;
+    if (mode === undefined) delete process.env["RELEASE_TEST_GH_MODE"];
+    else process.env["RELEASE_TEST_GH_MODE"] = mode;
   });
 });
 
 test("publish and machine survive a three-minute fake brew update", async () => {
   const f = await suiteFixture();
-  const realTime = process.env.RELEASE_TEST_SLOW_INSTALL === "1";
-  const oldDelay = process.env.RELEASE_TEST_BREW_DELAY_MS;
-  const oldMode = process.env.RELEASE_TEST_GH_MODE;
-  process.env.RELEASE_TEST_BREW_DELAY_MS = realTime ? "180000" : "180";
-  process.env.RELEASE_TEST_GH_MODE = "success";
+  const realTime = process.env["RELEASE_TEST_SLOW_INSTALL"] === "1";
+  const oldDelay = process.env["RELEASE_TEST_BREW_DELAY_MS"];
+  const oldMode = process.env["RELEASE_TEST_GH_MODE"];
+  process.env["RELEASE_TEST_BREW_DELAY_MS"] = realTime ? "180000" : "180";
+  process.env["RELEASE_TEST_GH_MODE"] = "success";
   await (async () => {
     const started = performance.now();
     const results = await Promise.all([
@@ -395,10 +398,11 @@ test("publish and machine survive a three-minute fake brew update", async () => 
       );
     if (realTime) expect(performance.now() - started).toBeGreaterThan(120_000);
   })().finally(() => {
-    if (oldDelay === undefined) delete process.env.RELEASE_TEST_BREW_DELAY_MS;
-    else process.env.RELEASE_TEST_BREW_DELAY_MS = oldDelay;
-    if (oldMode === undefined) delete process.env.RELEASE_TEST_GH_MODE;
-    else process.env.RELEASE_TEST_GH_MODE = oldMode;
+    if (oldDelay === undefined)
+      delete process.env["RELEASE_TEST_BREW_DELAY_MS"];
+    else process.env["RELEASE_TEST_BREW_DELAY_MS"] = oldDelay;
+    if (oldMode === undefined) delete process.env["RELEASE_TEST_GH_MODE"];
+    else process.env["RELEASE_TEST_GH_MODE"] = oldMode;
   });
 }, 200_000);
 
@@ -417,7 +421,7 @@ test("brew update exceeding the old limit completes under the new limit", async 
     clock.mockRestore();
   });
   const result = await productionRun([brew, "update"], f.root);
-  expect(limits).toEqual([900_000]);
+  expect(limits).toStrictEqual([900_000]);
   expect(result.exit, result.stderr).toBe(0);
 });
 
@@ -457,11 +461,11 @@ test("post-push failure reports recovery and rerun does not republish", async ()
       return { exit: 1, stdout: "", stderr: "fixture failure" };
     return installProductionRun(cmd, cwd, options);
   };
-  const oldMode = process.env.RELEASE_TEST_GH_MODE;
-  process.env.RELEASE_TEST_GH_MODE = "success";
+  const oldMode = process.env["RELEASE_TEST_GH_MODE"];
+  process.env["RELEASE_TEST_GH_MODE"] = "success";
   cleanups.push(() => {
-    if (oldMode === undefined) delete process.env.RELEASE_TEST_GH_MODE;
-    else process.env.RELEASE_TEST_GH_MODE = oldMode;
+    if (oldMode === undefined) delete process.env["RELEASE_TEST_GH_MODE"];
+    else process.env["RELEASE_TEST_GH_MODE"] = oldMode;
   });
   const first = await publish("suite", true, undefined, f.root, runner);
   expect(first.isErr()).toBe(true);
@@ -486,10 +490,10 @@ test("post-push failure reports recovery and rerun does not republish", async ()
 
 test("formula timeout reports the target version before Homebrew", async () => {
   const f = await suiteFixture();
-  const previous = process.env.RELEASE_TEST_FORMULA_FAIL;
-  const mode = process.env.RELEASE_TEST_GH_MODE;
-  process.env.RELEASE_TEST_FORMULA_FAIL = "1";
-  process.env.RELEASE_TEST_GH_MODE = "success";
+  const previous = process.env["RELEASE_TEST_FORMULA_FAIL"];
+  const mode = process.env["RELEASE_TEST_GH_MODE"];
+  process.env["RELEASE_TEST_FORMULA_FAIL"] = "1";
+  process.env["RELEASE_TEST_GH_MODE"] = "success";
   await (async () => {
     const result = await machineSwap(
       "2.3.4",
@@ -517,10 +521,10 @@ test("formula timeout reports the target version before Homebrew", async () => {
       );
     }
   })().finally(() => {
-    if (previous === undefined) delete process.env.RELEASE_TEST_FORMULA_FAIL;
-    else process.env.RELEASE_TEST_FORMULA_FAIL = previous;
-    if (mode === undefined) delete process.env.RELEASE_TEST_GH_MODE;
-    else process.env.RELEASE_TEST_GH_MODE = mode;
+    if (previous === undefined) delete process.env["RELEASE_TEST_FORMULA_FAIL"];
+    else process.env["RELEASE_TEST_FORMULA_FAIL"] = previous;
+    if (mode === undefined) delete process.env["RELEASE_TEST_GH_MODE"];
+    else process.env["RELEASE_TEST_GH_MODE"] = mode;
   });
 });
 
@@ -534,14 +538,14 @@ test("publish and machine allow three-minute fake CI with a scaled command clock
     limits.push(ms);
     return originalTimeout(Math.ceil(ms / 1000));
   });
-  const oldDelay = process.env.RELEASE_TEST_CI_DELAY_MS;
-  const oldMode = process.env.RELEASE_TEST_GH_MODE;
-  process.env.RELEASE_TEST_CI_DELAY_MS = "180";
-  process.env.RELEASE_TEST_GH_MODE = "success";
+  const oldDelay = process.env["RELEASE_TEST_CI_DELAY_MS"];
+  const oldMode = process.env["RELEASE_TEST_GH_MODE"];
+  process.env["RELEASE_TEST_CI_DELAY_MS"] = "180";
+  process.env["RELEASE_TEST_GH_MODE"] = "success";
   await (async () => {
     for (const complete of [
-      () => publish("suite", true, undefined, f.root, completionRun),
-      () => machineSwap("2.3.4", {}, f.root, completionRun),
+      async () => publish("suite", true, undefined, f.root, completionRun),
+      async () => machineSwap("2.3.4", {}, f.root, completionRun),
     ]) {
       const result = await complete();
       expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(
@@ -563,10 +567,10 @@ test("publish and machine allow three-minute fake CI with a scaled command clock
     expect(ordinary.stderr).toContain("await Bun.sleep(180)");
   })().finally(() => {
     timeout.mockRestore();
-    if (oldDelay === undefined) delete process.env.RELEASE_TEST_CI_DELAY_MS;
-    else process.env.RELEASE_TEST_CI_DELAY_MS = oldDelay;
-    if (oldMode === undefined) delete process.env.RELEASE_TEST_GH_MODE;
-    else process.env.RELEASE_TEST_GH_MODE = oldMode;
+    if (oldDelay === undefined) delete process.env["RELEASE_TEST_CI_DELAY_MS"];
+    else process.env["RELEASE_TEST_CI_DELAY_MS"] = oldDelay;
+    if (oldMode === undefined) delete process.env["RELEASE_TEST_GH_MODE"];
+    else process.env["RELEASE_TEST_GH_MODE"] = oldMode;
   });
 });
 
@@ -575,7 +579,7 @@ test("fake gh starts the tap formula workflow before brew and PATH checks", asyn
   const consumer = join(f.root, "consumer with spaces");
   await mkdir(consumer);
   const brewEnvironments: (NodeJS.ProcessEnv | undefined)[] = [];
-  const runner: typeof productionRun = (cmd, cwd, options) => {
+  const runner: typeof productionRun = async (cmd, cwd, options) => {
     if (cmd[0]?.endsWith("/brew") === true && cmd[1] === "upgrade")
       brewEnvironments.push(options?.env);
     return installProductionRun(cmd, cwd, options);
@@ -587,7 +591,9 @@ test("fake gh starts the tap formula workflow before brew and PATH checks", asyn
     runner,
   );
   expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(true);
-  expect(brewEnvironments).toEqual([{ HOMEBREW_NO_INSTALL_CLEANUP: "1" }]);
+  expect(brewEnvironments).toStrictEqual([
+    { HOMEBREW_NO_INSTALL_CLEANUP: "1" },
+  ]);
   const calls = (await Bun.file(join(f.root, "calls")).text())
     .trim()
     .split("\n");
@@ -629,8 +635,8 @@ test("fake gh starts the tap formula workflow before brew and PATH checks", asyn
 
 test("asset deadline bounds a stuck fake gh and names the command", async () => {
   const f = await suiteFixture();
-  const previous = process.env.RELEASE_TEST_CI_DELAY_MS;
-  process.env.RELEASE_TEST_CI_DELAY_MS = "180";
+  const previous = process.env["RELEASE_TEST_CI_DELAY_MS"];
+  process.env["RELEASE_TEST_CI_DELAY_MS"] = "180";
   await (async () => {
     const result = await machineSwap(
       "2.3.4",
@@ -645,8 +651,8 @@ test("asset deadline bounds a stuck fake gh and names the command", async () => 
       expect(result.error.message).toContain("'release' 'view' 'v2.3.4'");
     }
   })().finally(() => {
-    if (previous === undefined) delete process.env.RELEASE_TEST_CI_DELAY_MS;
-    else process.env.RELEASE_TEST_CI_DELAY_MS = previous;
+    if (previous === undefined) delete process.env["RELEASE_TEST_CI_DELAY_MS"];
+    else process.env["RELEASE_TEST_CI_DELAY_MS"] = previous;
   });
 });
 
@@ -686,7 +692,7 @@ test("package versions, tags and archive names ignore the repository version", a
   expect(result.value.sha256).toMatch(/^[a-f\d]{64}$/u);
   const listing = await run(["tar", "-tzf", result.value.archive], f.root);
   expect(listing.exit).toBe(0);
-  expect(listing.stdout.trim().split("\n").toSorted()).toEqual([
+  expect(listing.stdout.trim().split("\n").toSorted()).toStrictEqual([
     "bin/",
     "bin/agx-status",
   ]);
@@ -873,14 +879,14 @@ for (const mode of ["success", "retry"]) {
     const state = await ghState(f.root);
     expect(state.draft).toBe(false);
     expect(state.assets).toHaveLength(4);
-    expect(state.assets.map((asset) => asset.name).toSorted()).toEqual(
+    expect(state.assets.map((asset) => asset.name).toSorted()).toStrictEqual(
       suiteTargets
         .map((target) => suiteArchiveName("2.3.4", target).unwrap())
         .toSorted(),
     );
     const libraryState = await ghState(f.root, true);
     expect(libraryState.draft).toBe(false);
-    expect(libraryState.assets.map((asset) => asset.name)).toEqual([
+    expect(libraryState.assets.map((asset) => asset.name)).toStrictEqual([
       "agx-usehooks-2.3.4.tgz",
     ]);
     for (const asset of state.assets) {
@@ -947,7 +953,7 @@ for (const mode of ["failure", "silent"]) {
     expect(calls).not.toContain('["release","edit","v2.3.4"');
     expect(calls).not.toContain('["release","view","v2.3.4"');
     // Execute the printed recovery protocol against the SAME fake release.
-    const recover = (args: string[]) =>
+    const recover = async (args: string[]) =>
       productionRun(
         [
           process.execPath,
@@ -1066,6 +1072,10 @@ async function libraryFixture() {
     Bun.file(join(repository, "tsconfig.json")),
   );
   await Bun.write(
+    join(f.root, "tsconfig.vendored.json"),
+    Bun.file(join(repository, "tsconfig.vendored.json")),
+  );
+  await Bun.write(
     join(f.dir, "tests/should-not-ship.ts"),
     "throw new Error('test');",
   );
@@ -1081,7 +1091,7 @@ const libraryTestTimeout = 9 * libraryCommandTimeout + 10_000;
 test(
   "library tarball installs offline, imports and supplies checked public declarations",
   async () => {
-    const libraryRun = (cmd: string[], cwd: string) =>
+    const libraryRun = async (cmd: string[], cwd: string) =>
       fixtureRun(cmd, cwd, false, libraryCommandTimeout);
     const f = await libraryFixture();
     const result = await productionBuild(f.pkg, undefined, f.root, libraryRun);
@@ -1135,10 +1145,10 @@ test(
       Object.keys(manifest.data.dependencies).filter(
         (name) => name.startsWith("@types/") || name === "typescript",
       ),
-    ).toEqual([]);
-    expect(manifest.data.dependencies.zod).toBe("4.6.5");
+    ).toStrictEqual([]);
+    expect(manifest.data.dependencies["zod"]).toBe("4.6.5");
     expect(manifest.data.peerDependencies["@types/node"]).toBe("*");
-    expect(manifest.data.peerDependenciesMeta["@types/node"]).toEqual({
+    expect(manifest.data.peerDependenciesMeta["@types/node"]).toStrictEqual({
       optional: true,
     });
     const consumer = await mkdtemp(join(tmpdir(), "library-consumer-"));
@@ -1281,7 +1291,7 @@ test(
     const lockfile = await Bun.file(join(consumer, "bun.lock")).text();
     expect(lockfile).toContain("@types/node@22.20.2");
     // A nested newer copy would also defeat the consumer's ownership of Node types.
-    expect(lockfile.match(/@types\/node@\d+\.[\d.]+/gu)).toEqual([
+    expect(lockfile.match(/@types\/node@\d+\.[\d.]+/gu)).toStrictEqual([
       "@types/node@22.20.2",
     ]);
     await Bun.write(
@@ -1300,7 +1310,7 @@ if (runs.length !== 0 || typeof onPrompt !== "function" || !RunSchema.safeParse(
       [process.execPath, "consumer.ts"],
       consumer,
     );
-    expect(imported).toEqual({ exit: 0, stdout: "", stderr: "" });
+    expect(imported).toStrictEqual({ exit: 0, stdout: "", stderr: "" });
     const typed = await libraryRun(
       [
         process.execPath,
@@ -1333,14 +1343,14 @@ test("single member publishing refuses with suite pointer", async () => {
 
 async function suiteFixture() {
   const f = await libraryFixture();
-  process.env.RELEASE_TEST_LOG_ROOT = f.root;
+  process.env["RELEASE_TEST_LOG_ROOT"] = f.root;
   const brewPrefix = join(f.root, "homebrew");
   const formulaBin = join(brewPrefix, "Cellar/agx/2.3.4/bin");
   await mkdir(formulaBin, { recursive: true });
   await mkdir(join(brewPrefix, "bin"), { recursive: true });
   await Bun.write(join(formulaBin, "agx"), "fake Homebrew agx\n");
   await symlink(join(formulaBin, "agx"), join(brewPrefix, "bin/agx"));
-  process.env.RELEASE_TEST_BREW_PREFIX = brewPrefix;
+  process.env["RELEASE_TEST_BREW_PREFIX"] = brewPrefix;
   for (const pkg of packages) {
     if (pkg === "agx-usehooks") continue;
     const dir = join(f.root, "tools", pkg);
@@ -1389,7 +1399,7 @@ test("release contract: dist holds only the built version", async () => {
     )
     .map((entry) => entry.name)
     .toSorted();
-  expect(archives).toEqual(
+  expect(archives).toStrictEqual(
     [basename(result.value.archive), basename(currentMember)].toSorted(),
   );
   expect(await Bun.file(staleSuite).exists()).toBe(false);
@@ -1431,7 +1441,7 @@ test("release contract: size", async () => {
 
   const names = [...packages].filter((pkg) => pkg !== "agx-usehooks");
   const files = await Promise.all(
-    names.map((name) => stat(join(root, "dist/suite/bin", name))),
+    names.map(async (name) => stat(join(root, "dist/suite/bin", name))),
   );
   expect(new Set(files.map((file) => `${file.dev}:${file.ino}`)).size).toBe(1);
   expect(files[0]?.nlink).toBe(names.length);
@@ -1453,11 +1463,11 @@ test("suite archive contains all commands with member versions and only its plat
   expect(result.value.assets).toHaveLength(1);
   const listing = await run(["tar", "-tzf", result.value.archive], f.root);
   const names = [...packages].filter((pkg) => pkg !== "agx-usehooks");
-  expect(listing.stdout.trim().split("\n").toSorted()).toEqual(
+  expect(listing.stdout.trim().split("\n").toSorted()).toStrictEqual(
     ["bin/", ...names.map((name) => `bin/${name}`)].toSorted(),
   );
   const files = await Promise.all(
-    names.map((name) => stat(join(f.root, "dist/suite/bin", name))),
+    names.map(async (name) => stat(join(f.root, "dist/suite/bin", name))),
   );
   expect(new Set(files.map((file) => `${file.dev}:${file.ino}`)).size).toBe(1);
   expect(files[0]?.nlink).toBe(names.length);
@@ -1503,7 +1513,7 @@ test("suite notes reject unavailable history", async () => {
 test("suite archive names carry mise OS and architecture tokens", () => {
   expect(
     suiteTargets.map((target) => suiteArchiveName("2.3.4", target).unwrap()),
-  ).toEqual([
+  ).toStrictEqual([
     "agx-2.3.4-linux-x64.tar.gz",
     "agx-2.3.4-linux-arm64.tar.gz",
     "agx-2.3.4-darwin-x64.tar.gz",
@@ -1521,8 +1531,8 @@ test("suite publishing rejects a partial target before building", async () => {
 
 test("local publication pushes once and never builds or uploads", async () => {
   const f = await suiteFixture();
-  const priorMode = process.env.RELEASE_TEST_GH_MODE;
-  process.env.RELEASE_TEST_GH_MODE = "success";
+  const priorMode = process.env["RELEASE_TEST_GH_MODE"];
+  process.env["RELEASE_TEST_GH_MODE"] = "success";
   const result = await publish(
     "suite",
     true,
@@ -1530,8 +1540,8 @@ test("local publication pushes once and never builds or uploads", async () => {
     f.root,
     installProductionRun,
   ).finally(() => {
-    if (priorMode === undefined) delete process.env.RELEASE_TEST_GH_MODE;
-    else process.env.RELEASE_TEST_GH_MODE = priorMode;
+    if (priorMode === undefined) delete process.env["RELEASE_TEST_GH_MODE"];
+    else process.env["RELEASE_TEST_GH_MODE"] = priorMode;
   });
   expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(true);
   const calls = (await Bun.file(join(f.root, "calls")).text())
@@ -1597,19 +1607,19 @@ test("workflow dispatch checks out the input tag and preserves tag push builds",
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
   const workflow = parsed.data;
-  expect(workflow.on.push.tags).toEqual(["v[0-9]*", "usehooks-v[0-9]*"]);
+  expect(workflow.on.push.tags).toStrictEqual(["v[0-9]*", "usehooks-v[0-9]*"]);
   const checkout = workflow.jobs.release.steps.find(
     (step) => step.uses === "actions/checkout@v4",
   );
   const tagRef =
     "${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}";
-  expect(checkout?.with?.ref).toBe(tagRef);
+  expect(checkout?.with?.["ref"]).toBe(tagRef);
   expect(checkout?.with?.["fetch-depth"]).toBe(0);
   expect(workflow.concurrency.group).toBe(`release-${tagRef}`);
   const buildStep = workflow.jobs.release.steps.find(
     (step) => step.run === 'bun tools/release/ci.ts "$RELEASE_TAG"',
   );
-  expect(buildStep?.env?.RELEASE_TAG).toBe(
+  expect(buildStep?.env?.["RELEASE_TAG"]).toBe(
     "${{ inputs.tag || github.ref_name }}",
   );
 });
@@ -1617,10 +1627,10 @@ test("workflow dispatch checks out the input tag and preserves tag push builds",
 for (const mode of ["success", "machine-missing"]) {
   test(`publish prints manual dispatch recovery before asset wait (${mode})`, async () => {
     const f = await suiteFixture();
-    const priorMode = process.env.RELEASE_TEST_GH_MODE;
-    const priorNoRun = process.env.RELEASE_TEST_NO_RUN;
-    process.env.RELEASE_TEST_GH_MODE = mode;
-    process.env.RELEASE_TEST_NO_RUN = "1";
+    const priorMode = process.env["RELEASE_TEST_GH_MODE"];
+    const priorNoRun = process.env["RELEASE_TEST_NO_RUN"];
+    process.env["RELEASE_TEST_GH_MODE"] = mode;
+    process.env["RELEASE_TEST_NO_RUN"] = "1";
     const result = await publish(
       "suite",
       true,
@@ -1629,10 +1639,10 @@ for (const mode of ["success", "machine-missing"]) {
       installProductionRun,
       { waitSeconds: 0 },
     ).finally(() => {
-      if (priorMode === undefined) delete process.env.RELEASE_TEST_GH_MODE;
-      else process.env.RELEASE_TEST_GH_MODE = priorMode;
-      if (priorNoRun === undefined) delete process.env.RELEASE_TEST_NO_RUN;
-      else process.env.RELEASE_TEST_NO_RUN = priorNoRun;
+      if (priorMode === undefined) delete process.env["RELEASE_TEST_GH_MODE"];
+      else process.env["RELEASE_TEST_GH_MODE"] = priorMode;
+      if (priorNoRun === undefined) delete process.env["RELEASE_TEST_NO_RUN"];
+      else process.env["RELEASE_TEST_NO_RUN"] = priorNoRun;
     });
     expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(
       mode === "success",
@@ -1658,7 +1668,7 @@ for (const tag of ["v2.3.4", "usehooks-v2.3.4"]) {
     expect(result.exit, result.stderr).toBe(0);
     const library = tag.startsWith("usehooks-");
     const state = await ghState(f.root, library);
-    expect(state.assets.map((asset) => asset.name).toSorted()).toEqual(
+    expect(state.assets.map((asset) => asset.name).toSorted()).toStrictEqual(
       library
         ? ["agx-usehooks-2.3.4.tgz"]
         : suiteTargets
@@ -1670,7 +1680,7 @@ for (const tag of ["v2.3.4", "usehooks-v2.3.4"]) {
       .trim()
       .split("\n")
       .filter((line) => line.startsWith('["release","create"'));
-    expect(creates).toEqual([
+    expect(creates).toStrictEqual([
       JSON.stringify([
         "release",
         "create",
@@ -1704,8 +1714,8 @@ test("CI suite release fails if any platform upload is missing", async () => {
 
 test("tap workflow dispatch failure warns but does not fail machine brew completion", async () => {
   const f = await suiteFixture();
-  const priorFailure = process.env.RELEASE_TEST_WORKFLOW_FAIL;
-  process.env.RELEASE_TEST_WORKFLOW_FAIL = "1";
+  const priorFailure = process.env["RELEASE_TEST_WORKFLOW_FAIL"];
+  process.env["RELEASE_TEST_WORKFLOW_FAIL"] = "1";
   const result = await machineSwap(
     "2.3.4",
     { waitSeconds: 0 },
@@ -1713,8 +1723,8 @@ test("tap workflow dispatch failure warns but does not fail machine brew complet
     installProductionRun,
   ).finally(() => {
     if (priorFailure === undefined)
-      delete process.env.RELEASE_TEST_WORKFLOW_FAIL;
-    else process.env.RELEASE_TEST_WORKFLOW_FAIL = priorFailure;
+      delete process.env["RELEASE_TEST_WORKFLOW_FAIL"];
+    else process.env["RELEASE_TEST_WORKFLOW_FAIL"] = priorFailure;
   });
   expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(true);
   const calls = (await Bun.file(join(f.root, "calls")).text())
@@ -1751,7 +1761,7 @@ for (const mode of [
     await Bun.write(join(consumer, "mise.lock"), "sentinel lock\n");
     const before = await readdir(consumer, { recursive: true });
     const content = await Promise.all(
-      before.map((name) => Bun.file(join(consumer, name)).text()),
+      before.map(async (name) => Bun.file(join(consumer, name)).text()),
     );
     const result = await preview(
       f,
@@ -1775,12 +1785,12 @@ for (const mode of [
         RELEASE_TEST_NON_BREW_PATH: mode === "non-brew-path" ? "1" : "0",
       },
     );
-    expect(await readdir(consumer, { recursive: true })).toEqual(before);
+    expect(await readdir(consumer, { recursive: true })).toStrictEqual(before);
     expect(
       await Promise.all(
-        before.map((name) => Bun.file(join(consumer, name)).text()),
+        before.map(async (name) => Bun.file(join(consumer, name)).text()),
       ),
-    ).toEqual(content);
+    ).toStrictEqual(content);
     const calls = await Bun.file(join(f.root, "calls")).text();
     if (mode === "machine-missing") {
       expect(result.exit).toBe(1);

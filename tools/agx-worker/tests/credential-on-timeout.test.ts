@@ -152,13 +152,13 @@ test("runClaude records the credential in the start record before spawning, neve
       if (!Object.hasOwn(old, key)) delete process.env[key];
     Object.assign(process.env, old);
   });
-  process.env.HOME = root;
-  process.env.AGX_STATE_DIR = join(root, "state");
-  process.env.ANTHROPIC_API_KEY = "env-secret-key";
-  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  process.env["HOME"] = root;
+  process.env["AGX_STATE_DIR"] = join(root, "state");
+  process.env["ANTHROPIC_API_KEY"] = "env-secret-key";
+  delete process.env["ANTHROPIC_AUTH_TOKEN"];
   const file = join(root, "spawn-01.json");
   writeFileSync(file, startRecord(1));
-  process.env.AGX_ATTEMPT_START_FILE = file;
+  process.env["AGX_ATTEMPT_START_FILE"] = file;
   const claude = join(root, "claude");
   writeFileSync(claude, "#!/bin/sh\nexec sleep 30\n");
   chmodSync(claude, 0o755);

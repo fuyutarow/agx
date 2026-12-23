@@ -14,7 +14,9 @@ import {
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -39,7 +41,7 @@ async function colocatedWorkspace() {
 
 test("a jj workspace's external stores include the git directory its store exports to", async () => {
   const { main, workspace } = await colocatedWorkspace();
-  expect(await externalVcsStores(workspace)).toEqual([
+  expect(await externalVcsStores(workspace)).toStrictEqual([
     join(main, ".jj", "repo"),
     join(main, ".git"),
   ]);
@@ -68,7 +70,7 @@ test("declaring write_vcs_store removes the warning and the refusal under worksp
     [],
     { writeVcsStore: true },
   );
-  expect(declared).toEqual({ warnings: [], refusals: [] });
+  expect(declared).toStrictEqual({ warnings: [], refusals: [] });
 
   const readOnly = await inspectSandboxNeeds(
     workspace,
@@ -87,14 +89,14 @@ test("declared roots reach both routes' writable lists", () => {
   const declared = ["/srv/store/.jj/repo", "/home/u/.cache/firedancer"];
   const source = { HOME: "/home/u" };
   const codex = workerWritableRoots({ runDir: "/run/r", source, declared });
-  expect(codex.slice(-2)).toEqual(declared);
+  expect(codex.slice(-2)).toStrictEqual(declared);
   const claude = claudeWorkspaceWriteSettings({
     runDir: "/run/r",
     runTemp: "/run/t",
     source,
     declared,
   }).sandbox.filesystem.allowWrite;
-  expect(claude.slice(-2)).toEqual(declared);
+  expect(claude.slice(-2)).toStrictEqual(declared);
   expect(workerWritableRoots({ runDir: "/run/r", source })).not.toContain(
     declared[0],
   );

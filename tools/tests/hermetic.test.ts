@@ -65,37 +65,37 @@ test("hermetic contract: spawned mise and agx ignore host user config", async ()
   const mise = Bun.which("mise");
   expect(mise).not.toBeNull();
   if (mise === null) return;
-  const agxConfig = process.env.AGX_CONFIG;
+  const agxConfig = process.env["AGX_CONFIG"];
   expect(agxConfig).toBeDefined();
   if (agxConfig === undefined) return;
 
-  expect(process.env.HOME).not.toBe(hostHome);
-  expect(process.env.XDG_CONFIG_HOME).not.toBe(hostConfig);
-  expect(process.env.XDG_STATE_HOME).not.toBe(hostState);
-  expect(process.env.CLAUDE_CODE_SESSION_ID).toBeUndefined();
-  expect(process.env.CODEX_SESSION_ID).toBeUndefined();
-  expect(process.env.AGX_DISPATCHER_SESSION).toBeUndefined();
-  expect(process.env.AGX_RUN_DIR).toBeUndefined();
-  expect(process.env.AGX_WORKER_PATH_SOURCE).toBeUndefined();
-  const testRunDir = process.env.AGX_TEST_RUN_DIR;
-  const codexHome = process.env.CODEX_HOME;
+  expect(process.env["HOME"]).not.toBe(hostHome);
+  expect(process.env["XDG_CONFIG_HOME"]).not.toBe(hostConfig);
+  expect(process.env["XDG_STATE_HOME"]).not.toBe(hostState);
+  expect(process.env["CLAUDE_CODE_SESSION_ID"]).toBeUndefined();
+  expect(process.env["CODEX_SESSION_ID"]).toBeUndefined();
+  expect(process.env["AGX_DISPATCHER_SESSION"]).toBeUndefined();
+  expect(process.env["AGX_RUN_DIR"]).toBeUndefined();
+  expect(process.env["AGX_WORKER_PATH_SOURCE"]).toBeUndefined();
+  const testRunDir = process.env["AGX_TEST_RUN_DIR"];
+  const codexHome = process.env["CODEX_HOME"];
   expect(testRunDir).toBeDefined();
   expect(codexHome).toBeDefined();
   if (testRunDir !== undefined && codexHome !== undefined)
     expect(codexHome.startsWith(testRunDir)).toBe(true);
   if (testRunDir !== undefined)
     for (const path of [
-      process.env.HOME,
-      process.env.XDG_CONFIG_HOME,
-      process.env.XDG_STATE_HOME,
-      process.env.AGX_CONFIG,
+      process.env["HOME"],
+      process.env["XDG_CONFIG_HOME"],
+      process.env["XDG_STATE_HOME"],
+      process.env["AGX_CONFIG"],
     ])
       expect(path?.startsWith(testRunDir)).toBe(true);
   expect(
     Object.keys(process.env)
       .filter((key) => key.startsWith("AGX_"))
       .toSorted(),
-  ).toEqual(["AGX_CONFIG", "AGX_STATE_DIR", "AGX_TEST_RUN_DIR"]);
+  ).toStrictEqual(["AGX_CONFIG", "AGX_STATE_DIR", "AGX_TEST_RUN_DIR"]);
 
   const childEnv: NodeJS.ProcessEnv = {
     ...subprocessEnvironment(),
@@ -116,23 +116,23 @@ test("hermetic contract: spawned mise and agx ignore host user config", async ()
   clearInheritedAgentEnvironment(childEnv);
   Object.assign(childEnv, {
     AGX_CONFIG: agxConfig,
-    AGX_STATE_DIR: process.env.AGX_STATE_DIR,
-    AGX_TEST_RUN_DIR: process.env.AGX_TEST_RUN_DIR,
+    AGX_STATE_DIR: process.env["AGX_STATE_DIR"],
+    AGX_TEST_RUN_DIR: process.env["AGX_TEST_RUN_DIR"],
   });
   expect(
     Object.keys(childEnv)
       .filter((key) => key.startsWith("AGX_"))
       .toSorted(),
-  ).toEqual(["AGX_CONFIG", "AGX_STATE_DIR", "AGX_TEST_RUN_DIR"]);
-  expect(childEnv.CLAUDE_CODE_SESSION_ID).toBeUndefined();
-  expect(childEnv.CODEX_SESSION_ID).toBeUndefined();
-  expect(childEnv.CODEX_HOME).toBeUndefined();
-  expect(childEnv.AGX_WORKER_PATH_SOURCE).toBeUndefined();
-  expect(childEnv.MISE_NO_CONFIG).toBeUndefined();
-  expect(childEnv.MISE_CONFIG_DIR).toBe(isolatedMiseConfig);
-  expect(childEnv.MISE_GLOBAL_CONFIG_FILE).toBe(isolatedGlobalConfig);
-  expect(childEnv.MISE_STATE_DIR).toBe(isolatedMiseState);
-  expect(childEnv.MISE_TRUSTED_CONFIG_PATHS).toBe("");
+  ).toStrictEqual(["AGX_CONFIG", "AGX_STATE_DIR", "AGX_TEST_RUN_DIR"]);
+  expect(childEnv["CLAUDE_CODE_SESSION_ID"]).toBeUndefined();
+  expect(childEnv["CODEX_SESSION_ID"]).toBeUndefined();
+  expect(childEnv["CODEX_HOME"]).toBeUndefined();
+  expect(childEnv["AGX_WORKER_PATH_SOURCE"]).toBeUndefined();
+  expect(childEnv["MISE_NO_CONFIG"]).toBeUndefined();
+  expect(childEnv["MISE_CONFIG_DIR"]).toBe(isolatedMiseConfig);
+  expect(childEnv["MISE_GLOBAL_CONFIG_FILE"]).toBe(isolatedGlobalConfig);
+  expect(childEnv["MISE_STATE_DIR"]).toBe(isolatedMiseState);
+  expect(childEnv["MISE_TRUSTED_CONFIG_PATHS"]).toBe("");
 
   const isolatedMiseEnv = { ...childEnv, MISE_NO_CONFIG: "1" };
   const unisolatedMiseEnv = { ...childEnv };
@@ -143,16 +143,16 @@ test("hermetic contract: spawned mise and agx ignore host user config", async ()
     "MISE_TRUSTED_CONFIG_PATHS",
   ])
     delete unisolatedMiseEnv[key];
-  unisolatedMiseEnv.XDG_CONFIG_HOME = hostConfig;
-  unisolatedMiseEnv.XDG_STATE_HOME = hostState;
-  delete unisolatedMiseEnv.MISE_NO_CONFIG;
+  unisolatedMiseEnv["XDG_CONFIG_HOME"] = hostConfig;
+  unisolatedMiseEnv["XDG_STATE_HOME"] = hostState;
+  delete unisolatedMiseEnv["MISE_NO_CONFIG"];
   const agxChildEnv: NodeJS.ProcessEnv = {
     ...childEnv,
     XDG_CONFIG_HOME: hostConfig,
     XDG_STATE_HOME: hostState,
   };
   const unisolatedAgxEnv = { ...agxChildEnv };
-  delete unisolatedAgxEnv.AGX_CONFIG;
+  delete unisolatedAgxEnv["AGX_CONFIG"];
 
   const [miseResult, agxResult, unisolatedMise, unisolatedAgx] =
     await Promise.all([
@@ -184,13 +184,13 @@ test("hermetic contract: spawned mise and agx ignore host user config", async ()
   expect(agxResult.stderr).not.toContain(HOST_AGX_MARKER);
   expect(unisolatedAgx.exitCode).toBe(1);
   expect(unisolatedAgx.stderr).toContain(HOST_AGX_MARKER);
-  expect(agxChildEnv.AGX_CONFIG).toBe(agxConfig);
-  expect(process.env.MISE_CONFIG_DIR).toBeUndefined();
-  expect(process.env.MISE_GLOBAL_CONFIG_FILE).toBeUndefined();
-  expect(process.env.MISE_STATE_DIR).toBeUndefined();
-  expect(process.env.MISE_TRUSTED_CONFIG_PATHS).toBeUndefined();
-  expect(process.env.MISE_PARANOID).toBeUndefined();
-  expect(process.env.MISE_NO_CONFIG).toBeUndefined();
+  expect(agxChildEnv["AGX_CONFIG"]).toBe(agxConfig);
+  expect(process.env["MISE_CONFIG_DIR"]).toBeUndefined();
+  expect(process.env["MISE_GLOBAL_CONFIG_FILE"]).toBeUndefined();
+  expect(process.env["MISE_STATE_DIR"]).toBeUndefined();
+  expect(process.env["MISE_TRUSTED_CONFIG_PATHS"]).toBeUndefined();
+  expect(process.env["MISE_PARANOID"]).toBeUndefined();
+  expect(process.env["MISE_NO_CONFIG"]).toBeUndefined();
 
   const roster = jsonOf(z.looseObject({ as_of: z.string() })).safeParse(
     agxResult.stdout,

@@ -5,17 +5,17 @@ import { tmpdir } from "node:os";
 import { gradedHistory } from "#src/next/history.ts";
 import { fullFoldedRuns, type NextEvent } from "#src/next/store.ts";
 
-const priorState = process.env.AGX_STATE_DIR;
+const priorState = process.env["AGX_STATE_DIR"];
 let root: string | undefined;
 afterEach(async () => {
   if (root !== undefined) await rm(root, { recursive: true, force: true });
-  if (priorState === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = priorState;
+  if (priorState === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = priorState;
 });
 
 test("audit history can aggregate judgments; unjudged exits do not imply acceptance", async () => {
   root = await mkdtemp(join(tmpdir(), "router-graded-"));
-  process.env.AGX_STATE_DIR = root;
+  process.env["AGX_STATE_DIR"] = root;
   const at = "2026-10-16T00:00:00Z";
   const old = "2026-09-01T00:00:00Z";
   const input: NextEvent[] = [];
@@ -70,13 +70,13 @@ test("audit history can aggregate judgments; unjudged exits do not imply accepta
     "Proposition SAME: revised claim",
     Temporal.Instant.from(at).epochMilliseconds,
   );
-  expect(history("luna-high")).toEqual({
+  expect(history("luna-high")).toStrictEqual({
     here: { accepted: 1, partial: 0, rejected: 1 },
     recent: { accepted: 1, partial: 0, rejected: 0 },
     comparable: { accepted: 1, partial: 0, rejected: 0 },
   });
   expect(history("sol-low").here.rejected).toBe(1);
-  expect(history("unused")).toEqual({
+  expect(history("unused")).toStrictEqual({
     here: { accepted: 0, partial: 0, rejected: 0 },
     recent: { accepted: 0, partial: 0, rejected: 0 },
   });

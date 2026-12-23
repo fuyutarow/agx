@@ -156,14 +156,14 @@ async function run(
 }
 
 /** Read stdin, call project code, and emit one additionalContext block; exits 0. */
-export function onPrompt(
+export async function onPrompt(
   fn: Callback,
   options?: string | HookOptions,
 ): Promise<void> {
   return run("UserPromptSubmit", fn, options);
 }
 /** Read stdin and block once with project reasons; exits 0, including on failure. */
-export function onStop(
+export async function onStop(
   fn: Callback,
   options?: string | HookOptions,
 ): Promise<void> {

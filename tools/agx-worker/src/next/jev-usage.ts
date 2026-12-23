@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
-import type { JevPost } from "@agx/shared/jev-client.ts";
+import type { JevAnswer, JevUnreached } from "@agx/shared/jev-client.ts";
 import { loadRoster, type Roster } from "#src/roster/index.ts";
 import { stateDir } from "#src/state.ts";
 import { exitWithError } from "#src/next/exit.ts";
@@ -51,10 +51,13 @@ const pricing = (roster: Roster) => ({
 });
 
 /** Retain metering even if the answer cannot select a worker or dispatch never starts. */
-export function recordJevUsage(post: JevPost, roster: Roster): string {
+export function recordJevUsage(
+  post: Result<JevAnswer, JevUnreached>,
+  roster: Roster,
+): string {
   const at = Temporal.Now.instant().toString();
-  const decoded = post.ok
-    ? jsonOf(ResponseUsage).safeParse(post.text)
+  const decoded = post.isOk()
+    ? jsonOf(ResponseUsage).safeParse(post.value.text)
     : undefined;
   const parsed = Capture.safeParse({
     schema: 1,
@@ -259,7 +262,7 @@ export async function jevUsageStats(window: string): Promise<number> {
       const legacy = new Map<string, z.output<typeof Legacy>>();
       let unknownTime = 0;
       for (const row of old.flatMap((source) => source.rows)) {
-        if (row.kind !== undefined && row.kind !== "run") continue;
+        if (row["kind"] !== undefined && row["kind"] !== "run") continue;
         const parsed = Legacy.safeParse(row);
         if (!parsed.success) {
           unknownTime += 1;
@@ -282,7 +285,7 @@ export async function jevUsageStats(window: string): Promise<number> {
       }
       // Count imported run evidence only once when its raw legacy source is retained.
       for (const row of records.rows) {
-        if (row.kind !== "started") continue;
+        if (row["kind"] !== "started") continue;
         const parsed = Started.safeParse(row);
         if (!parsed.success) {
           unknownTime += 1;

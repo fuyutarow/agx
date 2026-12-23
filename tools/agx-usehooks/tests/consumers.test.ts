@@ -36,14 +36,14 @@ test("diagnostics normalize run-specific paths; only workspace additions count",
     "/w/tools/agx-usehooks/src/index.ts(1,1): error TS1: x\nsrc/a.ts(2,3): error TS2322: y\nsrc/a.ts(2,3): error TS2322: y\n",
     [["/w", "<repo>"]],
   );
-  expect(base).toEqual([
+  expect(base).toStrictEqual([
     "<repo>/tools/agx-usehooks/src/index.ts(1,1): error TS1: x",
     "src/a.ts(2,3): error TS2322: y",
   ]);
-  expect(addedDiagnostics(base, workspace)).toEqual([
+  expect(addedDiagnostics(base, workspace)).toStrictEqual([
     "src/a.ts(2,3): error TS2322: y",
   ]);
-  expect(addedDiagnostics(workspace, base)).toEqual([]);
+  expect(addedDiagnostics(workspace, base)).toStrictEqual([]);
 });
 
 test("diagnostics count all 14 colored errors but no launcher failure as an error", () => {
@@ -59,7 +59,7 @@ test("diagnostics count all 14 colored errors but no launcher failure as an erro
   );
   expect(
     diagnostics("/usr/bin/env: node: No such file or directory\n", []),
-  ).toEqual([]);
+  ).toStrictEqual([]);
 });
 
 function fixture() {
@@ -301,7 +301,7 @@ test("CLI --all checks every L2 consumer with no library diff; default still ski
           XDG_CONFIG_HOME: config,
           USEHOOKS_REPO_ROOT: repo,
           USEHOOKS_BASE: "alpha",
-          PATH: `${bin}:${process.env.PATH ?? ""}`,
+          PATH: `${bin}:${process.env["PATH"] ?? ""}`,
         },
         stdout: "pipe",
         stderr: "pipe",
@@ -350,15 +350,15 @@ test("consumer resolution selects exactly L2 usehooks tables and propagates stri
   temporary.push(root);
   const directory = join(root, "agx/repos");
   mkdirSync(directory, { recursive: true });
-  const originalXdg = process.env.XDG_CONFIG_HOME;
-  process.env.XDG_CONFIG_HOME = root;
+  const originalXdg = process.env["XDG_CONFIG_HOME"];
+  process.env["XDG_CONFIG_HOME"] = root;
   using _restore = {
     [Symbol.dispose]: () => {
-      if (originalXdg === undefined) delete process.env.XDG_CONFIG_HOME;
-      else process.env.XDG_CONFIG_HOME = originalXdg;
+      if (originalXdg === undefined) delete process.env["XDG_CONFIG_HOME"];
+      else process.env["XDG_CONFIG_HOME"] = originalXdg;
     },
   };
-  expect(await resolveUsehooksConsumers()).toEqual(Result.ok([]));
+  expect(await resolveUsehooksConsumers()).toStrictEqual(Result.ok([]));
   writeFileSync(
     join(directory, "plain.toml"),
     `schema = 1\nroot = ${JSON.stringify(join(root, "plain"))}\n`,
@@ -376,7 +376,7 @@ test("consumer resolution selects exactly L2 usehooks tables and propagates stri
     path,
     `schema = 1\nroot = ${JSON.stringify(consumer.root)}\n[usehooks]\nhooks = ".agents/hooks"\nlink_task = "link:hooks"\nlink_path = "node_modules/agx-usehooks"\ncommand = ["check", "{root}"]\n`,
   );
-  expect(await resolveUsehooksConsumers()).toEqual(Result.ok([consumer]));
+  expect(await resolveUsehooksConsumers()).toStrictEqual(Result.ok([consumer]));
   writeFileSync(
     path,
     `schema = 1\nroot = ${JSON.stringify(consumer.root)}\n[usehooks]\nunknown = true\n`,

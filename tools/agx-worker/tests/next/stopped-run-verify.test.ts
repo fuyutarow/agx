@@ -42,7 +42,7 @@ for (const duringVerify of [false, true]) {
     });
     const env = {
       ...subprocessEnvironment(),
-      PATH: `${root}:${process.env.PATH ?? ""}`,
+      PATH: `${root}:${process.env["PATH"] ?? ""}`,
       AGX_DISPATCHER_SESSION: "codex:fixture",
       AGX_STATE_DIR: state,
       XDG_STATE_HOME: join(root, "xdg"),
@@ -50,10 +50,12 @@ for (const duringVerify of [false, true]) {
       AGX_WORKER_BIN: worker,
       JEV_URL: `http://127.0.0.1:${server.port}`,
       TYPESAFE_API_KEY: "test",
-      AGX_CONFIG: resolve("tools/agx-worker/src/roster/policy.example.toml"),
+      AGX_CONFIG: resolve(
+        join(import.meta.dir, "../../src/roster/policy.example.toml"),
+      ),
       AGX_WORKER_PATH_SOURCE: "dispatcher",
     };
-    const cli = resolve("tools/agx-worker/src/next/cli.ts");
+    const cli = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
     const owner = Bun.spawn(
       [process.execPath, cli, "run", ticket, "--cd", root],
       { env, stdout: "ignore", stderr: "pipe", timeout: 15000 },
@@ -100,10 +102,10 @@ for (const duringVerify of [false, true]) {
       if (!parsedReport.success) expect.unreachable("invalid report");
       const report = parsedReport.data;
       expect(report.outcome).toBe("stopped");
-      expect(ended.verify.map((entry: { kind: string }) => entry.kind)).toEqual(
-        duringVerify ? ["passed", "interrupted"] : [],
-      );
-      expect(report.verify).toEqual(ended.verify);
+      expect(
+        ended.verify.map((entry: { kind: string }) => entry.kind),
+      ).toStrictEqual(duringVerify ? ["passed", "interrupted"] : []);
+      expect(report.verify).toStrictEqual(ended.verify);
       const interrupted = ended.verify[1];
       if (duringVerify && interrupted === undefined)
         expect.unreachable("missing interrupted command");
@@ -137,7 +139,7 @@ for (const duringVerify of [false, true]) {
         z.array(z.object({ verify: z.array(VerifyResult) })),
       ).safeParse(output);
       if (!listed.success) expect.unreachable("invalid listing");
-      expect(listed.data[0]?.verify).toEqual(ended.verify);
+      expect(listed.data[0]?.verify).toStrictEqual(ended.verify);
     }
   });
 }

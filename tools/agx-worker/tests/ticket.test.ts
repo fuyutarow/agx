@@ -21,9 +21,12 @@ RESOURCE-ENVELOPE(cpu): 1 core
 `);
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
-  expect(parsed.ticket.capabilities).toEqual(["long-tool-loop", "reasoning"]);
-  expect(parsed.ticket.verify).toEqual([]);
-  expect(parsed.warnings).toEqual([
+  expect(parsed.ticket.capabilities).toStrictEqual([
+    "long-tool-loop",
+    "reasoning",
+  ]);
+  expect(parsed.ticket.verify).toStrictEqual([]);
+  expect(parsed.warnings).toStrictEqual([
     "consumer",
     "verify_timeout_s",
     "proposition.decides",

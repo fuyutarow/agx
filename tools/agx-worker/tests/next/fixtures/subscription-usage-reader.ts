@@ -1,7 +1,7 @@
 import { readRouteUsage } from "#src/next/usage.ts";
 
-const home = process.env.AGX_SUBSCRIPTION_TEST_HOME;
-const nowMs = Number(process.env.AGX_SUBSCRIPTION_TEST_NOW_MS);
+const home = process.env["AGX_SUBSCRIPTION_TEST_HOME"];
+const nowMs = Number(process.env["AGX_SUBSCRIPTION_TEST_NOW_MS"]);
 if (home === undefined || !Number.isSafeInteger(nowMs)) {
   process.stderr.write("subscription usage fixture inputs are invalid\n");
   process.exitCode = 1;

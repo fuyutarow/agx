@@ -6,7 +6,7 @@ export const CAPACITY_EXIT = 75; // Temporary vendor unavailability, not a worke
 export const CAPACITY_STOP_GRACE_MS = 1_000;
 
 export function modelWaitMs(): number {
-  const testMs = Number(process.env.AGX_TEST_MODEL_WAIT_MS);
+  const testMs = Number(process.env["AGX_TEST_MODEL_WAIT_MS"]);
   return Number.isFinite(testMs) && testMs > 0
     ? Math.min(testMs, MODEL_WAIT_MS)
     : MODEL_WAIT_MS;

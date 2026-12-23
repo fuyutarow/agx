@@ -122,7 +122,7 @@ export async function runningJobs(
   ctx: HookContext,
   filter: JobFilter = {},
 ): Promise<Job[]> {
-  const path = Bun.which("systemctl", { PATH: process.env.PATH ?? "" });
+  const path = Bun.which("systemctl", { PATH: process.env["PATH"] ?? "" });
   if (path === null) return [];
   const signal = AbortSignal.timeout(LIMIT_MS);
   const listed = await systemctl(
@@ -166,7 +166,7 @@ export async function runningJobs(
     shown
       .trim()
       .split(/\n\s*\n/u)
-      .map((text) => jobFromUnit(text, ctx, filter.procRoot ?? "/proc")),
+      .map(async (text) => jobFromUnit(text, ctx, filter.procRoot ?? "/proc")),
   );
   if (signal.aborted) return [];
   const jobs = new Map<string, Job>();

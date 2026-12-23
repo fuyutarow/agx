@@ -29,21 +29,21 @@ import {
   unackedReturns,
 } from "#src/index.ts";
 
-const originalPath = process.env.PATH;
-const originalState = process.env.AGX_STATE_DIR;
+const originalPath = process.env["PATH"];
+const originalState = process.env["AGX_STATE_DIR"];
 const dirs: string[] = [];
 function world() {
   const dir = mkdtempSync(join(tmpdir(), "agx-usehooks-conditions-"));
   dirs.push(dir);
   mkdirSync(join(dir, "active"));
-  process.env.AGX_STATE_DIR = dir;
+  process.env["AGX_STATE_DIR"] = dir;
   return { dir, ctx: { cwd: dir, repoRoot: dir, payload: {} } };
 }
 afterEach(() => {
-  if (originalPath === undefined) delete process.env.PATH;
-  else process.env.PATH = originalPath;
-  if (originalState === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = originalState;
+  if (originalPath === undefined) delete process.env["PATH"];
+  else process.env["PATH"] = originalPath;
+  if (originalState === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = originalState;
   for (const dir of dirs.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });
@@ -54,7 +54,7 @@ function jjFixture(
   const bin = join(dir, "bin");
   mkdirSync(bin, { recursive: true });
   commandFixture(join(bin, "jj"), { ...options, version: "jj 0.46.0" });
-  process.env.PATH = bin;
+  process.env["PATH"] = bin;
 }
 
 function stateMarker(
@@ -90,7 +90,7 @@ test("runningRuns and laneCount use live PIDs, ticket lanes, and choice rows", a
   stateMarker(dir, "dead", { pid: 2_147_483_647 });
   stateMarker(dir, "invalid", { pid: -1 });
   writeFileSync(join(dir, "active", "bad.json"), "{");
-  expect(await runningRuns(ctx)).toEqual([
+  expect(await runningRuns(ctx)).toStrictEqual([
     { id: "live", lane: "theory", row: "terra" },
     { id: "other", lane: "other", row: "terra" },
   ]);
@@ -128,7 +128,7 @@ test("shared agx marker fixtures reach run selectors while malformed and dead ma
   if (dead.success) writeFileSync(join(dir, "active", "dead.json"), dead.text);
 
   const scan = await scanRuns(ctx, { session: "session-a" });
-  expect(scan.runs).toEqual([
+  expect(scan.runs).toStrictEqual([
     {
       id: "fresh",
       lane: "other",
@@ -147,7 +147,9 @@ test("shared agx marker fixtures reach run selectors while malformed and dead ma
     },
   ]);
   expect(scan.unreadable).toBe(1);
-  expect(await runningRuns(ctx, { session: "session-a" })).toEqual(scan.runs);
+  expect(await runningRuns(ctx, { session: "session-a" })).toStrictEqual(
+    scan.runs,
+  );
   expect(await laneCount(ctx, "other", { session: "session-a" })).toBe(2);
 });
 
@@ -162,7 +164,7 @@ test("agx 2.9 marker additions remain readable without parsing ps columns", asyn
       dispatcher_session: "session-a",
     }),
   );
-  expect(await runningRuns(ctx)).toEqual([
+  expect(await runningRuns(ctx)).toStrictEqual([
     {
       id: agx290Marker.run_id,
       lane: "implementation",
@@ -192,13 +194,13 @@ test("session selectors separate two dispatchers and unattributed live runs", as
   }
   expect(
     (await runningRuns(ctx, { session: "session-a" })).map((run) => run.id),
-  ).toEqual(["a-bench", "a-theory"]);
+  ).toStrictEqual(["a-bench", "a-theory"]);
   expect(
     (await runningRuns(ctx, { session: "session-b" })).map((run) => run.id),
-  ).toEqual(["b-theory"]);
-  expect(await runningRuns(ctx, { session: "fake" })).toEqual([]);
-  expect(await runningRuns(ctx, { session: "" })).toEqual([]);
-  expect((await runningRuns(ctx)).map((run) => run.id)).toEqual([
+  ).toStrictEqual(["b-theory"]);
+  expect(await runningRuns(ctx, { session: "fake" })).toStrictEqual([]);
+  expect(await runningRuns(ctx, { session: "" })).toStrictEqual([]);
+  expect((await runningRuns(ctx)).map((run) => run.id)).toStrictEqual([
     "a-bench",
     "a-theory",
     "b-theory",
@@ -206,11 +208,11 @@ test("session selectors separate two dispatchers and unattributed live runs", as
   ]);
   expect(await laneCount(ctx, "theory", { session: "session-a" })).toBe(1);
   expect(await laneCount(ctx, "theory")).toBe(3);
-  expect(await unattributedRuns(ctx)).toEqual([
+  expect(await unattributedRuns(ctx)).toStrictEqual([
     { id: "unattributed", lane: "theory", row: "terra" },
   ]);
-  process.env.AGX_STATE_DIR = join(dir, "missing");
-  expect(await unattributedRuns(ctx)).toEqual([]);
+  process.env["AGX_STATE_DIR"] = join(dir, "missing");
+  expect(await unattributedRuns(ctx)).toStrictEqual([]);
 });
 
 test("explicit state directories merge live runs by run_id and retain session filters", async () => {
@@ -230,21 +232,25 @@ test("explicit state directories merge live runs by run_id and retain session fi
   stateMarker(legacy, "ignored.progress", {});
   writeFileSync(join(legacy, "active", "broken.json"), "{");
   const stateDirs = [dir, join(dir, "missing"), legacy, dir];
-  expect(await runningRuns(ctx, { stateDirs, session: "session-a" })).toEqual([
+  expect(
+    await runningRuns(ctx, { stateDirs, session: "session-a" }),
+  ).toStrictEqual([
     { id: "shared", lane: "theory", row: "terra" },
     { id: "legacy-only", lane: "theory", row: "terra" },
   ]);
   expect(
     await laneCount(ctx, "theory", { stateDirs, session: "session-a" }),
   ).toBe(2);
-  expect(await unattributedRuns(ctx, { stateDirs })).toEqual([
+  expect(await unattributedRuns(ctx, { stateDirs })).toStrictEqual([
     { id: "unattributed", lane: "theory", row: "terra" },
   ]);
-  expect(await runningRuns(ctx, { stateDirs: [] })).toEqual([]);
-  expect(await unattributedRuns(ctx, { stateDirs: [] })).toEqual([]);
+  expect(await runningRuns(ctx, { stateDirs: [] })).toStrictEqual([]);
+  expect(await unattributedRuns(ctx, { stateDirs: [] })).toStrictEqual([]);
   expect(await laneCount(ctx, "theory", { stateDirs: [] })).toBe(0);
-  expect((await runningRuns(ctx)).map((run) => run.id)).toEqual(["shared"]);
-  expect(process.env.AGX_STATE_DIR).toBe(dir);
+  expect((await runningRuns(ctx)).map((run) => run.id)).toStrictEqual([
+    "shared",
+  ]);
+  expect(process.env["AGX_STATE_DIR"]).toBe(dir);
 });
 
 test("concurrent explicit selectors stay isolated from each other and the environment", async () => {
@@ -261,9 +267,9 @@ test("concurrent explicit selectors stay isolated from each other and the enviro
     runningRuns(ctx, { stateDirs: [dir] }),
     unattributedRuns(ctx, { stateDirs: [other] }),
   ]);
-  expect(first.map((run) => run.id)).toEqual(["first"]);
-  expect(second.map((run) => run.id)).toEqual(["second"]);
-  expect(process.env.AGX_STATE_DIR).toBe(dir);
+  expect(first.map((run) => run.id)).toStrictEqual(["first"]);
+  expect(second.map((run) => run.id)).toStrictEqual(["second"]);
+  expect(process.env["AGX_STATE_DIR"]).toBe(dir);
 });
 
 test("unattributed markers require project cwd; exact sessions override cwd", async () => {
@@ -292,10 +298,10 @@ test("unattributed markers require project cwd; exact sessions override cwd", as
     dispatcher_session: undefined,
     cwd: undefined,
   });
-  expect((await unattributedRuns(ctx)).map((run) => run.id)).toEqual([
+  expect((await unattributedRuns(ctx)).map((run) => run.id)).toStrictEqual([
     "project",
   ]);
-  expect(await runningRuns(ctx, { session: "session-a" })).toEqual([
+  expect(await runningRuns(ctx, { session: "session-a" })).toStrictEqual([
     {
       id: "own-outside",
       lane: "other",
@@ -317,7 +323,7 @@ test("GPU consumers only read owner state even with a working tool on PATH", asy
       fallbacks: [],
       statePath: join(dir, "missing.json"),
     }),
-  ).toEqual({
+  ).toStrictEqual({
     unavailable: "stale (GPU sampler state unavailable)",
   });
 });
@@ -327,19 +333,19 @@ test("English segments use the exact fence, quote, path, paragraph and threshold
     "This paragraph explains the work and the resulting behavior in ordinary English words. ".repeat(
       3,
     );
-  expect(await englishSegments(`日本語の文章です。\n\n${english}`)).toEqual([
-    english,
-  ]);
+  expect(
+    await englishSegments(`日本語の文章です。\n\n${english}`),
+  ).toStrictEqual([english]);
   expect(
     await englishSegments(
       `\`\`\`ts\n${english}\n\`\`\`\n> ${english}\n\n確認しました。`,
     ),
-  ).toEqual([]);
-  expect(await englishSegments("The change is ready.")).toEqual([]);
-  expect(await englishSegments("HTTP GPU API ".repeat(30))).toEqual([]);
-  expect(await englishSegments("tools/hooks/example.ts ".repeat(30))).toEqual(
-    [],
-  );
+  ).toStrictEqual([]);
+  expect(await englishSegments("The change is ready.")).toStrictEqual([]);
+  expect(await englishSegments("HTTP GPU API ".repeat(30))).toStrictEqual([]);
+  expect(
+    await englishSegments("tools/hooks/example.ts ".repeat(30)),
+  ).toStrictEqual([]);
 });
 
 test("dirtyFor uses the oldest jj changed file and clean/unavailable returns zero", async () => {
@@ -353,7 +359,7 @@ test("dirtyFor uses the oldest jj changed file and clean/unavailable returns zer
   expect(await dirtyFor(ctx)).toBeCloseTo(2, 2);
   jjFixture(dir, { stdout: "" });
   expect(await dirtyFor(ctx)).toBe(0);
-  process.env.PATH = dir;
+  process.env["PATH"] = dir;
   expect(await dirtyFor(ctx)).toBe(0);
 });
 
@@ -400,13 +406,13 @@ test("unackedReturns ignores other outcomes and requires explicit acceptance rat
     join(dir, "runs.jsonl"),
     `${records.map((record) => JSON.stringify(record)).join("\n")}\n{broken\n`,
   );
-  expect(await unackedReturns(ctx)).toEqual([
+  expect(await unackedReturns(ctx)).toStrictEqual([
     { id: "pending", lane: "theory", row: "terra" },
     { id: "rejected", lane: "other", row: "terra" },
     { id: "legacy-ack", lane: "other", row: "terra" },
   ]);
   rmSync(join(dir, "runs.jsonl"));
-  expect(await unackedReturns(ctx)).toEqual([]);
+  expect(await unackedReturns(ctx)).toStrictEqual([]);
 });
 
 test("dirtyFor bounds a stalled jj command", async () => {
@@ -419,7 +425,7 @@ test("dirtyFor bounds a stalled jj command", async () => {
 
 test("missing dispatch state fails open for both state conditions", async () => {
   const { dir, ctx } = world();
-  process.env.AGX_STATE_DIR = join(dir, "missing");
-  expect(await runningRuns(ctx)).toEqual([]);
-  expect(await unackedReturns(ctx)).toEqual([]);
+  process.env["AGX_STATE_DIR"] = join(dir, "missing");
+  expect(await runningRuns(ctx)).toStrictEqual([]);
+  expect(await unackedReturns(ctx)).toStrictEqual([]);
 });

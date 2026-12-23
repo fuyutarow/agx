@@ -119,7 +119,7 @@ test("all bits >= .5 succeeds and prints normalized bits", async () => {
   answer = { ...replies(0.5, 1), model: "jev-test-reported-model" };
   const result = await run();
   expect(result.exit).toBe(0);
-  expect(verdict(result.stdout)).toEqual({
+  expect(verdict(result.stdout)).toStrictEqual({
     model: "jev-test-reported-model",
     bits: [
       {
@@ -149,7 +149,7 @@ test("missing response model is explicit on verdict output", async () => {
   answer = replies(1, 1);
   const result = await run();
   expect(result.exit).toBe(0);
-  expect(verdict(result.stdout).model).toEqual({
+  expect(verdict(result.stdout).model).toStrictEqual({
     na: true,
     why: "Jev response did not report a usable model",
   });
@@ -158,7 +158,7 @@ test("one bit < .5 fails with bits on stdout", async () => {
   answer = replies(0.499, 0.8);
   const result = await run();
   expect(result.exit).toBe(1);
-  expect(verdict(result.stdout)).toEqual({
+  expect(verdict(result.stdout)).toStrictEqual({
     model: {
       na: true,
       why: "Jev response did not report a usable model",
@@ -188,7 +188,7 @@ test("refuted >= .5 fails, below .5 succeeds", async () => {
     };
     const result = await run([ref, file]);
     expect(result.exit).toBe(p >= 0.5 ? 1 : 0);
-    expect(verdict(result.stdout)).toEqual({
+    expect(verdict(result.stdout)).toStrictEqual({
       model: {
         na: true,
         why: "Jev response did not report a usable model",
@@ -274,7 +274,7 @@ test("--request sends nothing and matches sent request", async () => {
   expect(calls).toBe(before);
   answer = replies(1, 1);
   await run();
-  expect(decode(z.unknown(), preview.stdout)).toEqual(request);
+  expect(decode(z.unknown(), preview.stdout)).toStrictEqual(request);
 });
 test("invalid questions, duplicate ids, count, command checks, and missing files exit 4 without sending", async () => {
   const bad = join(root, "invalid.toml");

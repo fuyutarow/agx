@@ -158,7 +158,9 @@ test("agx worker ls selects an id prefix and an exact ticket with newest last", 
   );
   expect(prefixRows.success).toBe(true);
   if (prefixRows.success)
-    expect(prefixRows.data.map((run) => run.id)).toEqual(["run-ticket-old"]);
+    expect(prefixRows.data.map((run) => run.id)).toStrictEqual([
+      "run-ticket-old",
+    ]);
 
   const ticket = runLs(root, "accept-fold");
   expect(ticket.exitCode).toBe(0);
@@ -167,7 +169,7 @@ test("agx worker ls selects an id prefix and an exact ticket with newest last", 
   );
   expect(ticketRows.success).toBe(true);
   if (ticketRows.success)
-    expect(ticketRows.data.map((run) => run.id)).toEqual([
+    expect(ticketRows.data.map((run) => run.id)).toStrictEqual([
       "run-ticket-old",
       "run-ticket-new",
     ]);
@@ -179,7 +181,9 @@ test("agx worker ls selects an id prefix and an exact ticket with newest last", 
   );
   expect(similarRows.success).toBe(true);
   if (similarRows.success)
-    expect(similarRows.data.map((run) => run.id)).toEqual(["run-ticket-extra"]);
+    expect(similarRows.data.map((run) => run.id)).toStrictEqual([
+      "run-ticket-extra",
+    ]);
 
   const substring = runLs(root, "accept");
   expect(substring.exitCode).toBe(2);
@@ -211,7 +215,7 @@ test("agx worker ls --latest selects a continued run and emits its outcome facts
   ).safeParse(result.stdout.toString());
   expect(latest.success).toBe(true);
   if (latest.success)
-    expect(latest.data).toEqual({
+    expect(latest.data).toStrictEqual({
       id: "run-ticket-new",
       state: "ended",
       outcome: "verify-failed",
@@ -313,7 +317,7 @@ test("workspace listing includes ended and live runs, resolves aliases, and pres
     expect(rowsResult.success).toBe(true);
     if (!rowsResult.success) return;
     const rows = rowsResult.data;
-    expect(rows.map((row) => row.id)).toEqual([
+    expect(rows.map((row) => row["id"])).toStrictEqual([
       "run-ticket-old",
       "run-ticket-new",
       "run-ticket-extra",
@@ -321,11 +325,11 @@ test("workspace listing includes ended and live runs, resolves aliases, and pres
     ]);
     // Elapsed time is observation-time data, not a shape change.
     for (const row of rows) {
-      const expected = all.find((entry) => entry.id === row.id);
-      expect(Object.keys(row).toSorted()).toEqual(
+      const expected = all.find((entry) => entry["id"] === row["id"]);
+      expect(Object.keys(row).toSorted()).toStrictEqual(
         Object.keys(expected ?? {}).toSorted(),
       );
-      expect({ ...row, elapsed_seconds: 0 }).toEqual({
+      expect({ ...row, elapsed_seconds: 0 }).toStrictEqual({
         ...expected,
         elapsed_seconds: 0,
       });
@@ -335,7 +339,9 @@ test("workspace listing includes ended and live runs, resolves aliases, and pres
   const runningResult = schema.safeParse(running.stdout.toString());
   expect(runningResult.success).toBe(true);
   if (!runningResult.success) return;
-  expect(runningResult.data.map((row) => row.id)).toEqual(["live-here"]);
+  expect(runningResult.data.map((row) => row["id"])).toStrictEqual([
+    "live-here",
+  ]);
   const human = workspaceLs(root, "--workspace", root, "--all");
   expect(human.exitCode).toBe(0);
   expect(human.stdout.toString()).toContain("live-here running");
@@ -363,6 +369,6 @@ test("workspace listing includes ended and live runs, resolves aliases, and pres
   expect(staleResult.success).toBe(true);
   if (!staleResult.success) return;
   expect(
-    staleResult.data.some((row) => row.id === "new-after-publication"),
+    staleResult.data.some((row) => row["id"] === "new-after-publication"),
   ).toBe(true);
 });

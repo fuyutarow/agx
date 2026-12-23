@@ -92,13 +92,17 @@ async function fixture(
       JSON.stringify({ run: ages[0]![0], decision: "reject" }) + "\n",
     );
   const proc = Bun.spawn(
-    [process.execPath, resolve("tools/agx-worker/src/next/cli.ts"), ...args],
+    [
+      process.execPath,
+      resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+      ...args,
+    ],
     {
       env: {
         ...subprocessEnvironment(),
         AGX_STATE_DIR: state,
         XDG_CONFIG_HOME: config,
-        PATH: `${bin}:${process.env.PATH}`,
+        PATH: `${bin}:${process.env["PATH"]}`,
         GRAVE: grave,
       },
       stdout: "pipe",

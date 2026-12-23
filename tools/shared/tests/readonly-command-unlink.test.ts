@@ -8,7 +8,8 @@ test.skipIf(process.platform !== "linux")(
   async () => {
     const root = await mkdtemp(join(tmpdir(), "readonly-unlink-"));
     await using _cleanup = {
-      [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+      [Symbol.asyncDispose]: async () =>
+        rm(root, { recursive: true, force: true }),
     };
     const source = join(root, "fixture.ts");
     const built = join(root, "built");

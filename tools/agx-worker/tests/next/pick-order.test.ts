@@ -30,7 +30,7 @@ test("real roster picks are deterministic, credit-aware and cheapest within a cr
         orderCandidates(rows.toReversed(), requirement, covered).map(
           (candidate) => candidate.id,
         ),
-      ).toEqual(ordered.map((row) => row.id));
+      ).toStrictEqual(ordered.map((row) => row.id));
       expect(ordered[0]?.id).not.toMatch(/^(fable|opus)-/u);
     }
   }
@@ -78,7 +78,7 @@ test("expensive credit rows cannot overtake cheaper qualifying rows, including e
         requirement,
         (row) => row.route === "claude-session",
       ).map((row) => row.id),
-    ).toEqual(ordered.map((row) => row.id));
+    ).toStrictEqual(ordered.map((row) => row.id));
   }
   const base = loaded.value.catalogRows[0];
   expect(base).toBeDefined();
@@ -89,8 +89,8 @@ test("expensive credit rows cannot overtake cheaper qualifying rows, including e
   ];
   expect(
     orderCandidates(ties, "mechanical", () => false).map((row) => row.id),
-  ).toEqual(["a-low", "z-low"]);
+  ).toStrictEqual(["a-low", "z-low"]);
   expect(
     orderCandidates(ties, "cross_module", () => false).map((row) => row.id),
-  ).toEqual(["a-low", "z-low"]);
+  ).toStrictEqual(["a-low", "z-low"]);
 });

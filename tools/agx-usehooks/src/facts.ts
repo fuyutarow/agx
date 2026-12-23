@@ -87,7 +87,7 @@ function insideProject(
 }
 
 /** Count launcher run receipts started today in the host's local timezone. */
-export function launcherRunsToday(
+export async function launcherRunsToday(
   _ctx: HookContext,
   options: { project: string },
 ): Promise<number> {
@@ -112,7 +112,7 @@ export function launcherRunsToday(
 }
 
 /** Minutes since the latest completed result for this project; null means none is recorded. */
-export function minutesSinceLastResult(
+export async function minutesSinceLastResult(
   _ctx: HookContext,
   options: { project: string },
 ): Promise<number | null> {

@@ -80,7 +80,7 @@ describe("premise checks", () => {
         return { exitCode: 1, output: "unexpected revision" };
       },
     });
-    expect(result).toEqual({ status: "ok" });
+    expect(result).toStrictEqual({ status: "ok" });
     expect(calls).toHaveLength(3);
   });
 
@@ -104,7 +104,7 @@ describe("premise checks", () => {
           return { exitCode: 1, output: "unexpected revision" };
         },
       }),
-    ).toEqual({
+    ).toStrictEqual({
       status: "missing",
       premises: ["ancestor:60cfaa97@alpha@origin"],
       details: [
@@ -126,9 +126,9 @@ describe("premise checks", () => {
         return { exitCode: 0, output: "src/tracked.ts" };
       },
     });
-    expect(result).toEqual({ status: "ok" });
-    expect(calls.map((argv) => argv[0])).toEqual(["git", "git", "rg"]);
-    expect(calls.at(-1)).toEqual([
+    expect(result).toStrictEqual({ status: "ok" });
+    expect(calls.map((argv) => argv[0])).toStrictEqual(["git", "git", "rg"]);
+    expect(calls.at(-1)).toStrictEqual([
       "rg",
       "--fixed-strings",
       "--files-with-matches",
@@ -149,12 +149,12 @@ describe("premise checks", () => {
           return { exitCode: 0, output: "" };
         },
       }),
-    ).toEqual({
+    ).toStrictEqual({
       status: "missing",
       premises: ["symbol:needle"],
       details: ["symbol:needle: no matching text"],
     });
-    expect(calls.map((argv) => argv[0])).toEqual(["git", "git"]);
+    expect(calls.map((argv) => argv[0])).toStrictEqual(["git", "git"]);
   });
 
   test("every bounded jj premise read disables snapshots and operation reconciliation", () => {
@@ -168,7 +168,7 @@ describe("premise checks", () => {
     };
     expect(
       checkPremises(["bookmark:main", "rev:@"], scratch, { runner }),
-    ).toEqual({ status: "ok" });
+    ).toStrictEqual({ status: "ok" });
     expect(calls).toHaveLength(3);
     for (const argv of calls) {
       expect(argv[0]).toBe("jj");
@@ -181,11 +181,11 @@ describe("premise checks", () => {
       checkPremises(["file:src/next/cli.ts", "symbol:routeWorker"], scratch, {
         runner: fakeRg,
       }),
-    ).toEqual({ status: "ok" });
+    ).toStrictEqual({ status: "ok" });
   });
 
   test("an absent file premise is reported", () => {
-    expect(checkPremises(["file:src/missing.ts"], scratch)).toEqual({
+    expect(checkPremises(["file:src/missing.ts"], scratch)).toStrictEqual({
       status: "missing",
       premises: ["file:src/missing.ts"],
       details: [
@@ -197,7 +197,7 @@ describe("premise checks", () => {
   test("an absent symbol premise is reported", () => {
     expect(
       checkPremises(["symbol:missingFunction"], scratch, { runner: fakeRg }),
-    ).toEqual({
+    ).toStrictEqual({
       status: "missing",
       premises: ["symbol:missingFunction"],
       details: ["symbol:missingFunction: no matching text"],
@@ -209,12 +209,12 @@ describe("premise checks", () => {
       checkPremises(["symbol:routeWorker@src/**"], scratch, {
         runner: fakeRg,
       }),
-    ).toEqual({ status: "ok" });
+    ).toStrictEqual({ status: "ok" });
     expect(
       checkPremises(["symbol:routeWorker@tests/**"], scratch, {
         runner: fakeRg,
       }),
-    ).toEqual({
+    ).toStrictEqual({
       status: "missing",
       premises: ["symbol:routeWorker@tests/**"],
       details: ["symbol:routeWorker@tests/**: no matching text"],
@@ -241,12 +241,12 @@ describe("premise checks", () => {
       );
       chmodSync(path, 0o755);
     }
-    const oldPath = process.env.PATH;
-    process.env.PATH = `${bin}:${oldPath ?? ""}`;
+    const oldPath = process.env["PATH"];
+    process.env["PATH"] = `${bin}:${oldPath ?? ""}`;
     using _restorePath = {
       [Symbol.dispose]: () => {
-        if (oldPath === undefined) delete process.env.PATH;
-        else process.env.PATH = oldPath;
+        if (oldPath === undefined) delete process.env["PATH"];
+        else process.env["PATH"] = oldPath;
       },
     };
     run((argv, cwd, timeoutMs) => {
@@ -281,30 +281,36 @@ describe("premise checks", () => {
           checkPremises(["bookmark:main", "bookmark:release@origin"], scratch, {
             runner,
           }),
-        ).toEqual({ status: "ok" });
-        expect(checkPremises(["task:land"], scratch, { runner })).toEqual({
-          status: "ok",
-        });
-        expect(checkPremises(["rev:@"], scratch, { runner })).toEqual({
+        ).toStrictEqual({ status: "ok" });
+        expect(checkPremises(["task:land"], scratch, { runner })).toStrictEqual(
+          {
+            status: "ok",
+          },
+        );
+        expect(checkPremises(["rev:@"], scratch, { runner })).toStrictEqual({
           status: "ok",
         });
         expect(
           checkPremises(["bookmark:unknown@origin"], scratch, { runner }),
-        ).toEqual({
+        ).toStrictEqual({
           status: "missing",
           premises: ["bookmark:unknown@origin"],
           details: [
             "bookmark:unknown@origin: check=bookmark-exists expected=true observed=false exit=0; main\nrelease@origin\nwip-u26-headroom: qzmvvrst 0a83339d wip(u26): ...\ndescription continuation\nfinal description line",
           ],
         });
-        expect(checkPremises(["task:missing"], scratch, { runner })).toEqual({
+        expect(
+          checkPremises(["task:missing"], scratch, { runner }),
+        ).toStrictEqual({
           status: "missing",
           premises: ["task:missing"],
           details: [
             'task:missing: check=task-exists expected=true observed=false exit=0; [{"name":"land"},{"name":"check"}]',
           ],
         });
-        expect(checkPremises(["rev:missing()"], scratch, { runner })).toEqual({
+        expect(
+          checkPremises(["rev:missing()"], scratch, { runner }),
+        ).toStrictEqual({
           status: "missing",
           premises: ["rev:missing()"],
           details: [
@@ -320,6 +326,6 @@ describe("premise checks", () => {
       checkPremises(["symbol:routeWorker"], scratch, {
         runner: () => ({ exitCode: null, output: "" }),
       }),
-    ).toEqual({ status: "timeout" });
+    ).toStrictEqual({ status: "timeout" });
   });
 });

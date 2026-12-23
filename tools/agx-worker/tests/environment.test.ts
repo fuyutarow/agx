@@ -49,7 +49,7 @@ const WORKER_ENV_KEYS = [
 describe("worker environment", () => {
   test("shared caches default to narrow roots under the worker home", () => {
     for (const home of [undefined, "/worker-home"]) {
-      expect(workerSharedCaches({ HOME: home })).toEqual([
+      expect(workerSharedCaches({ HOME: home })).toStrictEqual([
         {
           key: "BUN_INSTALL_CACHE_DIR",
           root: join(home ?? homedir(), ".bun", "install", "cache"),
@@ -69,7 +69,7 @@ describe("worker environment", () => {
         BUN_INSTALL_CACHE_DIR: "relative-bun-cache",
         XDG_CACHE_HOME: "relative-xdg-cache",
       }),
-    ).toEqual([
+    ).toStrictEqual([
       { key: "BUN_INSTALL_CACHE_DIR", root: resolve("relative-bun-cache") },
       { key: "UV_CACHE_DIR", root: resolve("relative-xdg-cache", "uv") },
       { root: resolve("relative-xdg-cache", "cocoindex-code") },
@@ -86,7 +86,7 @@ describe("worker environment", () => {
         HOME: "/home-fixture",
         JULIA_DEPOT_PATH: path,
       }).map((cache) => cache.root);
-      expect(roots.slice(3)).toEqual(
+      expect(roots.slice(3)).toStrictEqual(
         ["compiled", "logs", "scratchspaces"].map((dir) => join("/first", dir)),
       );
       for (const forbidden of [
@@ -109,14 +109,14 @@ describe("worker environment", () => {
     );
     const environment = workerEnvironment(source);
 
-    expect(Object.keys(environment).toSorted()).toEqual(
+    expect(Object.keys(environment).toSorted()).toStrictEqual(
       [...WORKER_ENV_KEYS, "AGX_EXTRA_SETTING", AGX_WORKER_ENV].toSorted(),
     );
     for (const key of WORKER_ENV_KEYS)
       expect(environment[key]).toBe(`${key}-fixture`);
-    expect(environment.AGX_EXTRA_SETTING).toBe("AGX_EXTRA_SETTING-fixture");
+    expect(environment["AGX_EXTRA_SETTING"]).toBe("AGX_EXTRA_SETTING-fixture");
     expect(environment[AGX_WORKER_ENV]).toBe("1");
-    expect(environment.UNLISTED_SETTING).toBeUndefined();
+    expect(environment["UNLISTED_SETTING"]).toBeUndefined();
   });
 
   test("excludes coordinator continuation and vendor session state", () => {
@@ -126,8 +126,8 @@ describe("worker environment", () => {
       CODEX_SESSION_ID: "coordinator-codex-session",
     });
 
-    expect(environment.TASK_CONTINUATION_SLOT).toBeUndefined();
-    expect(environment.CLAUDE_CODE_SESSION_ID).toBeUndefined();
-    expect(environment.CODEX_SESSION_ID).toBeUndefined();
+    expect(environment["TASK_CONTINUATION_SLOT"]).toBeUndefined();
+    expect(environment["CLAUDE_CODE_SESSION_ID"]).toBeUndefined();
+    expect(environment["CODEX_SESSION_ID"]).toBeUndefined();
   });
 });

@@ -22,9 +22,9 @@ type Fixture = {
 
 const isolatedEnvironment = (): NodeJS.ProcessEnv => {
   const env = { ...subprocessEnvironment() };
-  delete env.AGX_NEXT_STATE_DIR;
-  delete env.AGX_DOCTOR_HOME;
-  delete env.AGX_DOCTOR_WORKSPACE;
+  delete env["AGX_NEXT_STATE_DIR"];
+  delete env["AGX_DOCTOR_HOME"];
+  delete env["AGX_DOCTOR_WORKSPACE"];
   return env;
 };
 
@@ -71,7 +71,7 @@ async function fixture(config = ""): Promise<Fixture> {
   ]);
   const env: NodeJS.ProcessEnv = {
     ...isolatedEnvironment(),
-    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
     HOME: home,
     XDG_STATE_HOME: join(home, "state"),
     XDG_CONFIG_HOME: join(root, "config"),
@@ -93,7 +93,7 @@ async function fixture(config = ""): Promise<Fixture> {
   await Bun.write(join(bin, "stat"), "#!/bin/sh\nprintf 'ext4\\n'\n");
   await Bun.write(join(bin, "mise"), "#!/bin/sh\nexit 0\n");
   await Promise.all(
-    ["agx", "stat", "mise"].map((name) => chmod(join(bin, name), 0o755)),
+    ["agx", "stat", "mise"].map(async (name) => chmod(join(bin, name), 0o755)),
   );
   await Bun.write(records, "[]");
 
@@ -144,7 +144,7 @@ async function withFixture(
 ): Promise<void> {
   const created = await fixture(config);
   await using _cleanup = {
-    [Symbol.asyncDispose]: () =>
+    [Symbol.asyncDispose]: async () =>
       rm(created.root, { recursive: true, force: true }),
   };
   await action(created);
@@ -619,7 +619,7 @@ test.todo(
         return;
       }
       const calls = join(f.root, "jj-calls.log");
-      f.env.JJ_CALL_LOG = calls;
+      f.env["JJ_CALL_LOG"] = calls;
       await Bun.write(
         join(f.root, "bin", "jj"),
         `#!/bin/sh\nprintf 'jj\\n' >> "$JJ_CALL_LOG"\nexec ${JSON.stringify(realJj)} "$@"\n`,
@@ -684,10 +684,10 @@ test.todo(
       }
       const events = join(f.root, "lock-events.log");
       const lock = join(f.root, "project.ws.lock");
-      f.env.WS_LOCK_EVENTS = events;
-      f.env.WS_LOCK_PATH = lock;
-      f.env.WS_REAL_JJ = realJj;
-      f.env.WS_REAL_RIP = realRip;
+      f.env["WS_LOCK_EVENTS"] = events;
+      f.env["WS_LOCK_PATH"] = lock;
+      f.env["WS_REAL_JJ"] = realJj;
+      f.env["WS_REAL_RIP"] = realRip;
       await Bun.write(
         join(f.root, "bin", "jj"),
         '#!/bin/sh\nif [ -d "$WS_LOCK_PATH" ]; then state=held; else state=free; fi\nprintf "jj\\t%s\\t%s\\n" "$*" "$state" >> "$WS_LOCK_EVENTS"\nexec "$WS_REAL_JJ" "$@"\n',
@@ -754,8 +754,8 @@ test("gc usecase: U10 removes a workspace's mise trusted-config and tracked-conf
       readdir(tracked),
       readdir(trusted),
     ]);
-    expect(trackedEntries).toEqual([]);
-    expect(trustedEntries).toEqual([]);
+    expect(trackedEntries).toStrictEqual([]);
+    expect(trustedEntries).toStrictEqual([]);
   });
 });
 

@@ -87,7 +87,7 @@ const newCommand = command(
   },
   async (args) =>
     show(
-      () =>
+      async () =>
         create({
           repo: args.flags.repo ?? process.cwd(),
           slug: args._.slug,
@@ -110,7 +110,7 @@ const lsCommand = command(
   },
   async (args) =>
     show(
-      () => list(args.flags.repo ?? process.cwd()),
+      async () => list(args.flags.repo ?? process.cwd()),
       (rows) => {
         if (args.flags.json === true)
           process.stdout.write(`${JSON.stringify(rows)}\n`);
@@ -152,7 +152,7 @@ const gcCommand = command(
       return;
     }
     await show(
-      () =>
+      async () =>
         collect(args.flags.repo ?? process.cwd(), args.flags.apply !== true),
       (items) => {
         if (args.flags.json === true) {
@@ -200,7 +200,7 @@ const doctorCommand = command(
       return;
     }
     await show(
-      () => doctorTickets(),
+      async () => doctorTickets(),
       (items) => {
         const output = doctorOutput(items);
         if (output.isErr()) {

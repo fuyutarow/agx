@@ -26,7 +26,7 @@ export function jevEndpoint(
         message: `${retired.join(", ")} is no longer supported; unset it and use JEV_URL instead`,
       }),
     );
-  return Result.ok(env.JEV_URL ?? defaultUrl);
+  return Result.ok(env["JEV_URL"] ?? defaultUrl);
 }
 
 /** What runs.jsonl keeps about one Jev call (never the key). */
@@ -40,16 +40,20 @@ export interface JevTrace {
   latency_ms: number;
 }
 
-/** ok = an HTTP answer arrived (any status; the caller judges it); otherwise why none did. */
-export type JevPost =
-  | {
-      ok: true;
-      status: number;
-      text: string;
-      model?: string;
-      trace: JevTrace;
-    }
-  | { ok: false; reason: string; recover?: string; trace: JevTrace };
+/** The HTTP answer that arrived, whatever its status: the caller judges it. */
+export type JevAnswer = {
+  status: number;
+  text: string;
+  model?: string;
+  trace: JevTrace;
+};
+
+/** No complete HTTP answer arrived; `recover` is the command that stores a missing key. */
+export class JevUnreached extends TaggedError("JevUnreached")<{
+  message: string;
+  recover: string | undefined;
+  trace: JevTrace;
+}> {}
 
 function errorDetail(error: unknown, depth = 0): string {
   if (depth > 3) return "";
@@ -93,23 +97,23 @@ export async function postJev(
   url: string,
   request: unknown,
   timeoutMs: number,
-): Promise<JevPost> {
+): Promise<Result<JevAnswer, JevUnreached>> {
   const trace: JevTrace = { endpoint: url, request, latency_ms: 0 };
   const key = typesafeKey();
-  if (!key.ok)
-    return {
-      ok: false,
-      reason: `jev unavailable: ${key.reason}`,
-      ...(key.recover === undefined ? {} : { recover: key.recover }),
-      trace,
-    };
-  trace.key_source = key.source;
+  const unreached = (message: string, recover?: string) =>
+    Result.err(new JevUnreached({ message, recover, trace }));
+  if (key.isErr())
+    return unreached(
+      `jev unavailable: ${key.error.message}`,
+      key.error.recover,
+    );
+  trace.key_source = key.value.source;
   const started = performance.now();
   const res = await Result.tryPromise(async () =>
     fetch(url, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${key.key}`,
+        authorization: `Bearer ${key.value.key}`,
         "content-type": "application/json",
         // Jev's gateway can close idle keep-alive sockets. Avoid reusing one so a stale
         // pooled connection cannot hide the HTTP status that the server sent.
@@ -122,30 +126,27 @@ export async function postJev(
   if (res.isErr()) {
     trace.latency_ms = Math.round(performance.now() - started);
     trace.error = transportFailure(res.error.cause);
-    return { ok: false, reason: `jev transport failed: ${trace.error}`, trace };
+    return unreached(`jev transport failed: ${trace.error}`);
   }
   trace.status = res.value.status;
   const body = await Result.tryPromise(async () => res.value.text());
   trace.latency_ms = Math.round(performance.now() - started);
   if (body.isErr()) {
     trace.error = transportFailure(body.error.cause);
-    return {
-      ok: false,
-      reason: `jev HTTP ${res.value.status}; response body failed: ${trace.error}`,
-      trace,
-    };
+    return unreached(
+      `jev HTTP ${res.value.status}; response body failed: ${trace.error}`,
+    );
   }
-  const text = body.value.replaceAll(key.key, "[REDACTED]");
+  const text = body.value.replaceAll(key.value.key, "[REDACTED]");
   const response = jsonOf(
     z.looseObject({ model: z.string().trim().min(1).optional() }),
   ).safeParse(text);
-  return {
-    ok: true,
+  return Result.ok({
     status: res.value.status,
     text,
     ...(response.success && response.data.model !== undefined
       ? { model: response.data.model }
       : {}),
     trace,
-  };
+  });
 }

@@ -33,7 +33,7 @@ export const baseEnv = (
 ): Record<string, string | undefined> => ({
   ...stateTestEnv(),
   JJ_CONFIG: "",
-  PATH: `${bin}:${process.env.PATH}`,
+  PATH: `${bin}:${process.env["PATH"]}`,
   HOME: home,
   XDG_STATE_HOME: join(home, "state"),
   AGX_STATE_DIR: join(home, "state/agx"),
@@ -63,7 +63,7 @@ export async function run(cmd: string[], cwd: string, env = baseEnv()) {
   return { out, err, code };
 }
 // Existing GC fixtures predate the default grace contract; opt them out unless a test sets it.
-export const ws = (args: string[], cwd: string, env = baseEnv()) =>
+export const ws = async (args: string[], cwd: string, env = baseEnv()) =>
   run(
     [
       "bun",
@@ -78,7 +78,8 @@ export const ws = (args: string[], cwd: string, env = baseEnv()) =>
     cwd,
     env,
   );
-export const jj = (args: string[], cwd: string) => run(["jj", ...args], cwd);
+export const jj = async (args: string[], cwd: string) =>
+  run(["jj", ...args], cwd);
 
 export async function pushBookmark(
   path: string,
@@ -119,7 +120,9 @@ export const setRecords = (rows: object[]): void => {
 };
 
 afterEach(async () => {
-  await Promise.all(localPolicyFiles.splice(0).map((path) => unlink(path)));
+  await Promise.all(
+    localPolicyFiles.splice(0).map(async (path) => unlink(path)),
+  );
 });
 
 export const seq = { n: 0 };
@@ -188,7 +191,7 @@ process.exitCode = await child.exited;
   return {
     path,
     dir,
-    env: baseEnv({ PATH: `${wrapper}:${bin}:${process.env.PATH}` }),
+    env: baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
   };
 }
 
@@ -214,7 +217,7 @@ export const symlinkTargets = (directory: string): string[] =>
     const link = join(directory, entry);
     return lstatSync(link).isSymbolicLink() ? [readlinkSync(link)] : [];
   });
-export const pathExists = (dir: string): Promise<boolean> =>
+export const pathExists = async (dir: string): Promise<boolean> =>
   lstat(dir).then(
     () => true,
     () => false,
@@ -239,6 +242,6 @@ export const recFor = (dir: string) => ({
 // Keep inherited configuration from influencing the explicit test cases.
 export function stateTestEnv(): NodeJS.ProcessEnv {
   const env = { ...subprocessEnvironment() };
-  delete env.AGX_NEXT_STATE_DIR;
+  delete env["AGX_NEXT_STATE_DIR"];
   return env;
 }

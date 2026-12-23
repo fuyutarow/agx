@@ -179,7 +179,7 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
       .text()
       .catch(() => null),
     Promise.all(
-      Object.values(paths).map((path) =>
+      Object.values(paths).map(async (path) =>
         stat(path)
           .then((info) => info.mtimeMs)
           .catch(() => 0),

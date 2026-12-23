@@ -72,30 +72,31 @@ export function workerSharedCaches(
   source: NodeJS.ProcessEnv = process.env,
 ): { key?: string; root: string }[] {
   const depot = resolve(
-    source.JULIA_DEPOT_PATH?.split(":").find((entry) => entry !== "") ??
-      join(source.HOME ?? homedir(), ".julia"),
+    source["JULIA_DEPOT_PATH"]?.split(":").find((entry) => entry !== "") ??
+      join(source["HOME"] ?? homedir(), ".julia"),
   );
   return [
     {
       key: "BUN_INSTALL_CACHE_DIR",
       root: resolve(
-        source.BUN_INSTALL_CACHE_DIR ??
-          join(source.HOME ?? homedir(), ".bun", "install", "cache"),
+        source["BUN_INSTALL_CACHE_DIR"] ??
+          join(source["HOME"] ?? homedir(), ".bun", "install", "cache"),
       ),
     },
     {
       key: "UV_CACHE_DIR",
       root: resolve(
-        source.UV_CACHE_DIR ??
+        source["UV_CACHE_DIR"] ??
           join(
-            source.XDG_CACHE_HOME ?? join(source.HOME ?? homedir(), ".cache"),
+            source["XDG_CACHE_HOME"] ??
+              join(source["HOME"] ?? homedir(), ".cache"),
             "uv",
           ),
       ),
     },
     {
       root: resolve(
-        source.XDG_CACHE_HOME ?? join(source.HOME ?? homedir(), ".cache"),
+        source["XDG_CACHE_HOME"] ?? join(source["HOME"] ?? homedir(), ".cache"),
         "cocoindex-code",
       ),
     },
@@ -121,9 +122,9 @@ export function workerWritableRoots(input: {
       (cache) => cache.root,
     ),
     ...(input.runDir === undefined ? [] : [resolve(input.runDir)]),
-    ...((input.source ?? process.env).TMPDIR === undefined
+    ...((input.source ?? process.env)["TMPDIR"] === undefined
       ? []
-      : [resolve((input.source ?? process.env).TMPDIR ?? "")]),
+      : [resolve((input.source ?? process.env)["TMPDIR"] ?? "")]),
     ...(input.declared ?? []).map((root) => resolve(root)),
   ];
   return [...new Set(roots)];

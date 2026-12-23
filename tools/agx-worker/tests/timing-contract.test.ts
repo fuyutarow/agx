@@ -1,4 +1,4 @@
-/* oxlint-disable max-depth, no-restricted-syntax -- Parsing test source must fail closed on unsupported syntax. */
+/* oxlint-disable max-depth, eslint-js/no-restricted-syntax -- Parsing test source must fail closed on unsupported syntax. */
 import { expect, test } from "bun:test";
 import { join, relative } from "node:path";
 import { z } from "@agx/shared/zod.ts";
@@ -186,9 +186,9 @@ test("timing contract: one hang limit, and every longer limit is listed in the r
       relative(root, join(root, "tools/shared/src/test-tmp.ts")),
       preload,
     ),
-  ).toEqual([]);
+  ).toStrictEqual([]);
   const expected = ratchet
     .map(({ file, name, timeout }) => ({ file, name, timeout }))
     .toSorted((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  expect(await actualOverrides()).toEqual(expected);
+  expect(await actualOverrides()).toStrictEqual(expected);
 });

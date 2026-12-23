@@ -12,7 +12,7 @@ const stateSchema = z.object({
 });
 // argv-forwarding: fake gh release protocol, mirroring gh's argument vector in tests.
 const args = process.argv.slice(2);
-const mode = process.env.RELEASE_TEST_GH_MODE;
+const mode = process.env["RELEASE_TEST_GH_MODE"];
 const library = args[2]?.startsWith("usehooks-v") ?? false;
 const path = join(
   process.cwd(),
@@ -72,7 +72,7 @@ if (args[1] === "create") {
   if (fails) process.exitCode = 1;
 } else if (args[1] === "view") {
   if (args.includes("assets,isDraft")) {
-    await Bun.sleep(Number(process.env.RELEASE_TEST_CI_DELAY_MS ?? "0"));
+    await Bun.sleep(Number(process.env["RELEASE_TEST_CI_DELAY_MS"] ?? "0"));
     const names = [
       "linux-x64",
       "linux-arm64",

@@ -9,7 +9,7 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 const roots: string[] = [];
 afterAll(async () => {
   await Promise.all(
-    roots.map((root) => rm(root, { recursive: true, force: true })),
+    roots.map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 const uuid = "deadbeef-1234-4abc-8def-0123456789ab";
@@ -28,11 +28,11 @@ test("a parent's declaration is cleared even with matching native IDs", () => {
     CLAUDE_CODE_SESSION_ID: uuid,
     AGX_DISPATCHER_SESSION: uuid,
   });
-  expect(environment.AGX_MSG_FROM).toBeUndefined();
-  expect(environment.AGX_XMSG_BOUND_CLAUDE_TARGET).toBeUndefined();
-  expect(environment.CODEX_THREAD_ID).toBeUndefined();
-  expect(environment.CLAUDE_CODE_SESSION_ID).toBeUndefined();
-  expect(environment.AGX_DISPATCHER_SESSION).toBe(uuid);
+  expect(environment["AGX_MSG_FROM"]).toBeUndefined();
+  expect(environment["AGX_XMSG_BOUND_CLAUDE_TARGET"]).toBeUndefined();
+  expect(environment["CODEX_THREAD_ID"]).toBeUndefined();
+  expect(environment["CLAUDE_CODE_SESSION_ID"]).toBeUndefined();
+  expect(environment["AGX_DISPATCHER_SESSION"]).toBe(uuid);
 });
 
 for (const backend of ["claude", "codex"] as const) {

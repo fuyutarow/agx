@@ -16,7 +16,7 @@ function row(ts: number, utilPct = 0): GpuSample {
 }
 test("exact NVIDIA outputs validate units and field order without inventing 100", () => {
   for (const output of ["0, 19, 255, 12288", "0 %, 19 %, 255 MiB, 12288 MiB"]) {
-    expect(GpuOutputSchema.safeParse(output)).toEqual({
+    expect(GpuOutputSchema.safeParse(output)).toStrictEqual({
       success: true,
       data: { utilPct: 0, memUsedGiB: 255 / 1024, memTotalGiB: 12 },
     });

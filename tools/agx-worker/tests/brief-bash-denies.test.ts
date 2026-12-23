@@ -40,7 +40,7 @@ const denyLine = (text: string): string | undefined =>
 let root: string;
 let workspace: string;
 let home: string;
-const savedHome = process.env.HOME;
+const savedHome = process.env["HOME"];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "brief-bash-denies-"));
@@ -48,12 +48,12 @@ beforeEach(() => {
   home = join(root, "home");
   mkdirSync(join(workspace, ".claude"), { recursive: true });
   mkdirSync(join(home, ".claude"), { recursive: true });
-  process.env.HOME = home;
+  process.env["HOME"] = home;
 });
 
 afterEach(() => {
-  if (savedHome === undefined) delete process.env.HOME;
-  else process.env.HOME = savedHome;
+  if (savedHome === undefined) delete process.env["HOME"];
+  else process.env["HOME"] = savedHome;
   rmSync(root, { recursive: true, force: true });
 });
 

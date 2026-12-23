@@ -207,7 +207,7 @@ export async function doctor(argv: string[]): Promise<void> {
 
 async function collectAggregate(timeout: number): Promise<DoctorAggregate> {
   const results = await Promise.all(
-    doctorTools.map((tool) => collect(tool, timeout)),
+    doctorTools.map(async (tool) => collect(tool, timeout)),
   );
   const root = stateDir();
   const names = await readdir(root);
@@ -239,7 +239,7 @@ async function collectAggregate(timeout: number): Promise<DoctorAggregate> {
     workspaces: results.flatMap((result) => result.workspaces),
     kinds,
     total: findings.length,
-    lost: kinds.lost ?? 0,
+    lost: kinds["lost"] ?? 0,
     complete: results.every((result) => result.member.complete),
     captured_at: Temporal.Now.instant().epochMilliseconds,
     members: results.map((result) => result.member),

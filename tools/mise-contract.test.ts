@@ -17,7 +17,7 @@ test("redirections are data while commands and substitutions remain audited", ()
     "2>/dev/null sleep 1",
     "sleep 1>>output 2>&1",
   ])
-    expect(commandFindings(source, allowed)).toEqual([]);
+    expect(commandFindings(source, allowed)).toStrictEqual([]);
   for (const source of [
     "2>/dev/null unknown-tool",
     "sleep 1; unknown-tool 2>&1",
@@ -53,7 +53,7 @@ Bun.spawn(["local-tool"]);
 Bun.spawn(["unknown-tool"]);
 `,
   );
-  expect(await checkTools(scratch)).toEqual([
+  expect(await checkTools(scratch)).toStrictEqual([
     "invalid local binary missing-tool: missing.ts",
     "entry.ts: undeclared command unknown-tool",
   ]);

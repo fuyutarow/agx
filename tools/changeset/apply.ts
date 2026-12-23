@@ -171,7 +171,7 @@ async function prepareChangesets(
   const { dir, manifest } = info.value;
   const names = (
     await Promise.all(
-      [".changes/*.md", "tools/*/.changes/*.md"].map((pattern) =>
+      [".changes/*.md", "tools/*/.changes/*.md"].map(async (pattern) =>
         Array.fromAsync(
           new Bun.Glob(pattern).scan({ cwd: root, dot: true, onlyFiles: true }),
         ),

@@ -29,7 +29,7 @@ const cleanup = async () => {
   const children = processes.splice(0);
   for (const child of children)
     if (child.exitCode === null) child.kill("SIGKILL");
-  await Promise.all(children.map((child) => child.exited));
+  await Promise.all(children.map(async (child) => child.exited));
   for (const server of servers.splice(0)) await server.stop(true);
   // A pid that already exited makes kill fail; that is the outcome wanted here.
   for (const pid of vendorPids) void sendSignal(pid, "SIGKILL");
@@ -126,7 +126,7 @@ process.stdout.write(JSON.stringify({ exit: 0, report: { summary: "done", change
   servers.push(server);
   const env: NodeJS.ProcessEnv = {
     ...subprocessEnvironment(),
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     AGX_STATE_DIR: state,
     AGX_WORKER_BIN: vendor,
     AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)

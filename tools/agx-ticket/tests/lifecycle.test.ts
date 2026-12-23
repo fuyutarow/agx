@@ -44,7 +44,7 @@ async function fixture(custom?: string) {
     JJ_CONFIG: "",
     JJ_USER: "Fixture",
     JJ_EMAIL: "fixture@example.com",
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     TKT_RECORDS: records,
   };
   async function run(
@@ -98,7 +98,8 @@ async function fixture(custom?: string) {
   );
   await chmod(shim, 0o755);
   await writeFile(records, "[]");
-  const tkt = (args: string[]) => run([bun, cli, ...args, "--repo", repo]);
+  const tkt = async (args: string[]) =>
+    run([bun, cli, ...args, "--repo", repo]);
   const record = (ticket: string, extra: object = {}) => ({
     id: `run-${ticket}`,
     ticket,
@@ -144,7 +145,7 @@ test("new accepts a hyphenated slug and refuses underscores and uppercase before
   ).toBe(false);
   const accepted = await f.tkt(["new", "arena-g3"]);
   expect(accepted.code, accepted.err).toBe(0);
-  expect(await readdir(join(f.repo, ".agents/tickets"))).toEqual([
+  expect(await readdir(join(f.repo, ".agents/tickets"))).toStrictEqual([
     "arena-g3.md",
   ]);
   expect(await readFile(accepted.out.trim(), "utf8")).toContain(
@@ -204,9 +205,9 @@ test("new defaults, template escaping, overwrite refusal and three input lines; 
   expect((await f.tkt(["gc", "--dry-run"])).out).toBe("");
   expect(
     (await readdir(f.repo)).filter((name) => !before.includes(name)),
-  ).toEqual([".agents"]);
-  expect(await readdir(join(f.repo, ".agents"))).toEqual(["tickets"]);
-  expect(await readdir(f.home)).toEqual(f.initialHome);
+  ).toStrictEqual([".agents"]);
+  expect(await readdir(join(f.repo, ".agents"))).toStrictEqual(["tickets"]);
+  expect(await readdir(f.home)).toStrictEqual(f.initialHome);
 });
 
 // measured 22873ms on the census of alpha under host load
@@ -266,7 +267,9 @@ test("declared directory, all five states, dry-run exactly eligible and GC only 
   const ls = await f.tkt(["ls", "--json"]);
   expect(ls.code, ls.err).toBe(0);
   const rows = decodedJson(Rows, ls.out);
-  expect(Object.fromEntries(rows.map((r) => [r.ticket, r.state]))).toEqual({
+  expect(
+    Object.fromEntries(rows.map((r) => [r.ticket, r.state])),
+  ).toStrictEqual({
     none: "no-run",
     live: "running",
     unjudged: "ended-unjudged",
@@ -291,7 +294,9 @@ test("declared directory, all five states, dry-run exactly eligible and GC only 
   const collected = await f.tkt(["gc", "--apply"]);
   expect(collected.code, collected.err).toBe(0);
   expect(collected.out).toContain("collected\t");
-  expect((await readdir(join(f.repo, "work/tickets"))).toSorted()).toEqual(
+  expect(
+    (await readdir(join(f.repo, "work/tickets"))).toSorted(),
+  ).toStrictEqual(
     names
       .filter((n) => n !== "accepted")
       .map((n) => `${n}.md`)
@@ -335,7 +340,9 @@ test("matching ticket metadata name, foreign repo exclusion, malformed agx fails
   );
   await writeFile(f.records, "broken");
   expect((await f.tkt(["gc"])).code).toBe(1);
-  expect(await readdir(join(f.repo, ".agents/tickets"))).toEqual(["file.md"]);
+  expect(await readdir(join(f.repo, ".agents/tickets"))).toStrictEqual([
+    "file.md",
+  ]);
 });
 
 test("absolute ticket directory; batch conflict preflight; symlinks never overwritten or collected", async () => {
@@ -352,7 +359,7 @@ test("absolute ticket directory; batch conflict preflight; symlinks never overwr
   const input = join(f.root, "inputs");
   await writeFile(input, "one\ntwo\nthree\n");
   expect((await f.tkt(["new", "batch", "--each", input])).code).toBe(1);
-  expect(await readdir(directory)).toEqual(["batch-2.md"]);
+  expect(await readdir(directory)).toStrictEqual(["batch-2.md"]);
   const { symlink } = await import("node:fs/promises");
   const target = join(f.root, "precious.md");
   await writeFile(target, "keep me");
@@ -364,7 +371,7 @@ test("absolute ticket directory; batch conflict preflight; symlinks never overwr
   );
   expect((await f.tkt(["gc"])).out).toBe("");
   expect(await readFile(target, "utf8")).toBe("keep me");
-  expect((await readdir(directory)).toSorted()).toEqual([
+  expect((await readdir(directory)).toSorted()).toStrictEqual([
     "alias.md",
     "batch-2.md",
   ]);
@@ -390,7 +397,9 @@ test("a workspace already removed by ws retains ticket state but cannot authoriz
   expect(row?.state).toBe("accepted");
   expect(row?.landed).toBeNull();
   expect((await f.tkt(["gc"])).out).toBe("");
-  expect(await readdir(join(f.repo, ".agents/tickets"))).toEqual(["past.md"]);
+  expect(await readdir(join(f.repo, ".agents/tickets"))).toStrictEqual([
+    "past.md",
+  ]);
 });
 
 // measured 5639ms on alpha 1.22.5 under host load
@@ -672,7 +681,7 @@ test("single state directory precedence and startup refusals preserve data", asy
     join(stateTmpdir(), "agx-state-contract-"),
   );
   await using _cleanup = {
-    [Symbol.asyncDispose]: () =>
+    [Symbol.asyncDispose]: async () =>
       stateFs.rm(root, { recursive: true, force: true }),
   };
   {
@@ -725,7 +734,7 @@ test("single state directory precedence and startup refusals preserve data", asy
     expect(
       await stateFs.readFile(join(root, "agx-next/sentinel"), "utf8"),
     ).toBe("unchanged");
-    expect(await stateFs.readdir(root)).toEqual(["agx-next"]);
+    expect(await stateFs.readdir(root)).toStrictEqual(["agx-next"]);
     await stateFs.mkdir(join(root, "agx"));
     expect(await stateRefusal(migrationEnv)).toBeUndefined();
   }
@@ -734,6 +743,6 @@ test("single state directory precedence and startup refusals preserve data", asy
 // The shared preload still injects retired configuration; isolate refusal tests.
 function stateTestEnv(): NodeJS.ProcessEnv {
   const env = { ...subprocessEnvironment() };
-  delete env.AGX_NEXT_STATE_DIR;
+  delete env["AGX_NEXT_STATE_DIR"];
   return env;
 }

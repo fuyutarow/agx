@@ -40,7 +40,9 @@ async function fixture() {
 }
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 test("empty newer sessions and null newer events cannot erase account usage", async () => {
@@ -93,7 +95,7 @@ test("freshness belongs to the event, not unrelated writes or a future timestamp
 });
 test("missing source reports a reason", async () => {
   const { root } = await fixture();
-  expect(await readCodexSubscriptionUsage(root, now, week)).toEqual({
+  expect(await readCodexSubscriptionUsage(root, now, week)).toStrictEqual({
     reason: "no fresh Codex rollout source",
   });
 });

@@ -176,7 +176,7 @@ export function routingEvents() {
 export function routingDecision(decisionId: string, root = stateDir()) {
   for (const file of [...routingFiles(root), "routing.jsonl"]) {
     const event = readRoutingFile(root, file).events.find(
-      (row) => row.audit?.decision_id === decisionId,
+      (row) => row.audit?.["decision_id"] === decisionId,
     );
     if (event !== undefined) return event;
   }
@@ -215,6 +215,6 @@ export function newRoutingAudit(
     top_margin: null,
     tb4_removed_all_luna: false,
   };
-  if (timeoutS >= 3600) audit.timeout_class = "multi-hour";
+  if (timeoutS >= 3600) audit["timeout_class"] = "multi-hour";
   return audit;
 }

@@ -1,3 +1,4 @@
+import { Result } from "better-result";
 import { sendSignal } from "@agx/shared/system.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import {
@@ -21,7 +22,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { createTempTracker } from "#tests/temp.ts";
-import { acquireWorkspaceLock, publishCurrentRuns } from "#src/next/store.ts";
+import {
+  acquireWorkspaceLock,
+  publishCurrentRuns,
+  WorkspaceLockUnusable,
+} from "#src/next/store.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 setDefaultTimeout(60_000);
@@ -43,14 +48,14 @@ import { acquireWorkspaceLock } from ${JSON.stringify(store)};
 const root = process.argv[2];
 if (root === undefined) throw new Error("missing root");
 const lock = await acquireWorkspaceLock(join(root, "current-runs.json"), root);
-if (!lock.ok) throw new Error(lock.error);
+if (lock.isErr()) throw lock.error;
 const released = new Promise<void>((resolve) => {
   process.stdin.once("data", () => resolve());
   process.stdin.once("end", () => resolve());
 });
 process.stdout.write(String(process.pid) + "\\n");
 await released;
-await lock.release();
+await lock.value.release();
 `,
   );
   const holder = Bun.spawn([process.execPath, script, root], {
@@ -80,9 +85,9 @@ await lock.release();
   };
   await publishCurrentRuns(root, undefined, {
     now: () => elapsed,
-    sleep: (ms) => {
+    sleep: async (ms) => {
       elapsed += ms;
-      return Promise.resolve();
+      await Promise.resolve();
     },
     pollIntervalMs: 5000,
   });
@@ -101,7 +106,9 @@ test("store contract: a non-contention flock error reports its errno", async () 
     },
   };
   const lock = await acquireWorkspaceLock(root, root, () => -1);
-  expect(lock).toEqual({ ok: false, error: "flock failed: errno 9" });
+  expect(lock).toStrictEqual(
+    Result.err(new WorkspaceLockUnusable({ message: "flock failed: errno 9" })),
+  );
 });
 
 async function until(predicate: () => boolean, awaited = "the test predicate") {
@@ -254,7 +261,7 @@ console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [],
     writeFileSync(gate, "release");
     writeFileSync(routeGate, "release");
     for (const child of children) child.kill();
-    await Promise.all(children.map((child) => child.exited));
+    await Promise.all(children.map(async (child) => child.exited));
     for (const pid of workerPids) {
       const killed = sendSignal(pid, "SIGKILL");
       if (killed.isErr())
@@ -293,9 +300,11 @@ test("a recorded live workspace refuses fresh and continued runs before worker s
     expect(result.stderr).toContain("live-holder");
     expect(result.stderr).toContain(f.root);
   }
-  expect(f.records().filter((row) => row.kind !== "refusal")).toEqual(before);
+  expect(f.records().filter((row) => row.kind !== "refusal")).toStrictEqual(
+    before,
+  );
   expect(f.records().filter((row) => row.kind === "refusal")).toHaveLength(2);
-  expect(f.workers()).toEqual([]);
+  expect(f.workers()).toStrictEqual([]);
 });
 
 test("a live worker blocks both modes; another workspace and a run after completion start", async () => {
@@ -335,7 +344,9 @@ test("simultaneous continuations admit exactly one worker and one started record
     .filter((row) => row.kind === "started" && row.id !== "prior");
   expect(started).toHaveLength(1);
   const refused = await Promise.all(
-    runs.filter((run) => run.child.exitCode !== null).map((run) => run.result),
+    runs
+      .filter((run) => run.child.exitCode !== null)
+      .map(async (run) => run.result),
   );
   expect(refused).toHaveLength(3);
   for (const result of refused) {
@@ -343,7 +354,7 @@ test("simultaneous continuations admit exactly one worker and one started record
     expect(result.stderr).toContain(started[0]?.id ?? "missing-holder");
   }
   writeFileSync(f.gate, "release");
-  const results = await Promise.all(runs.map((run) => run.result));
+  const results = await Promise.all(runs.map(async (run) => run.result));
   expect(results.filter((result) => result.exit === 0)).toHaveLength(1);
   expect(f.workers()).toHaveLength(1);
 });
@@ -528,9 +539,9 @@ for (const [signal, exit] of [
     expect(stderr).toContain("no vendor session");
     expect(stderr).toContain("ended stopped");
     expect(stderr).toContain(`agx worker run ${f.ticket}`);
-    expect(f.records().filter((entry) => entry.kind !== "refusal")).toEqual(
-      before,
-    );
+    expect(
+      f.records().filter((entry) => entry.kind !== "refusal"),
+    ).toStrictEqual(before);
     expect(
       f.records().filter((entry) => entry.kind === "refusal"),
     ).toHaveLength(1);

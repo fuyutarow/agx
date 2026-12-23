@@ -4,6 +4,7 @@
 // Owner 2026-10-06: coordinators dug final reports out of stream-json by hand, many workers ended with
 // none, and prose reports vary in shape so a coordinator could not check them mechanically. Nothing
 // here calls a model or fails a run: an invalid or missing report is recorded, never fatal.
+import { Result, TaggedError } from "better-result";
 import { jsonText, z } from "@agx/shared/zod.ts";
 import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -89,9 +90,20 @@ for a final RETURN that needs the coordinator and ends the run.`;
 export const withReportInstruction = (text: string): string =>
   `${text.trimEnd()}\n\n${REPORT_INSTRUCTION}\n`;
 
-export type ParsedReport =
-  | { ok: true; report: WorkerReport; warnings?: string[] }
-  | { ok: false; error: string };
+/** The worker ended without a final message. */
+export class ReportMissing extends TaggedError("ReportMissing")<{
+  message: string;
+}> {}
+
+/** The final message is not a report; the message says whether it is not JSON or which field is wrong. */
+export class ReportInvalid extends TaggedError("ReportInvalid")<{
+  message: string;
+}> {}
+
+export type ParsedReport = Result<
+  { report: WorkerReport; warnings: string[] },
+  ReportMissing | ReportInvalid
+>;
 
 /** Complete top-level JSON object spans, including objects embedded in surrounding prose. */
 const jsonObjectSpans = (text: string): { start: number; end: number }[] => {
@@ -157,7 +169,7 @@ export function parseReturn(lastMessage: string): ParsedReturn {
 export function interimReturnWriter(path: string | undefined) {
   let previous: string | undefined;
   let pending = Promise.resolve();
-  const record = (message: string): Promise<void> => {
+  const record = async (message: string): Promise<void> => {
     if (path === undefined || message === previous) return pending;
     const parsed = parseReturn(message);
     if (parsed.kind !== "valid" || parsed.record.interim !== true)
@@ -169,7 +181,7 @@ export function interimReturnWriter(path: string | undefined) {
     });
     return pending;
   };
-  return Object.assign(record, { flush: (): Promise<void> => pending });
+  return Object.assign(record, { flush: async (): Promise<void> => pending });
 }
 
 const FENCE = /^```(?:json)?\s*\n([\s\S]*?)\n```$/u;
@@ -183,19 +195,20 @@ const originalExitText = (exit: unknown): string => {
 /** Preserve a reported nonnumeric exit as text while keeping the report readable. */
 const normalizeReportCheckExits = (value: unknown): unknown => {
   const report = z.record(z.string(), z.unknown()).safeParse(value);
-  if (!report.success || !Array.isArray(report.data.checks)) return value;
-  const checks = report.data.checks.map((check: unknown) => {
+  if (!report.success || !Array.isArray(report.data["checks"])) return value;
+  const checks = report.data["checks"].map((check: unknown) => {
     const parsed = z.record(z.string(), z.unknown()).safeParse(check);
-    if (!parsed.success || typeof parsed.data.exit === "number") return check;
+    if (!parsed.success || typeof parsed.data["exit"] === "number")
+      return check;
     if (
-      parsed.data.exit === "unknown" &&
-      typeof parsed.data.exit_text === "string"
+      parsed.data["exit"] === "unknown" &&
+      typeof parsed.data["exit_text"] === "string"
     )
       return parsed.data;
     return {
       ...parsed.data,
       exit: "unknown",
-      exit_text: originalExitText(parsed.data.exit),
+      exit_text: originalExitText(parsed.data["exit"]),
     };
   });
   return { ...report.data, checks };
@@ -204,11 +217,12 @@ const normalizeReportCheckExits = (value: unknown): unknown => {
 /** Preserve string results and serialize other JSON values without accepting a missing result. */
 const normalizeReportCheckResults = (value: unknown): unknown => {
   const report = z.record(z.string(), z.unknown()).safeParse(value);
-  if (!report.success || !Array.isArray(report.data.checks)) return value;
-  const checks = report.data.checks.map((check: unknown) => {
+  if (!report.success || !Array.isArray(report.data["checks"])) return value;
+  const checks = report.data["checks"].map((check: unknown) => {
     const parsed = z.record(z.string(), z.unknown()).safeParse(check);
-    if (!parsed.success || typeof parsed.data.result === "string") return check;
-    const result = z.json().safeParse(parsed.data.result);
+    if (!parsed.success || typeof parsed.data["result"] === "string")
+      return check;
+    const result = z.json().safeParse(parsed.data["result"]);
     return result.success
       ? { ...parsed.data, result: JSON.stringify(result.data) }
       : check;
@@ -248,7 +262,7 @@ export function parseReport(
 ): ParsedReport {
   const text = lastMessage.trim();
   if (structured === undefined && text === "")
-    return { ok: false, error: EMPTY_FINAL_MESSAGE };
+    return Result.err(new ReportMissing({ message: EMPTY_FINAL_MESSAGE }));
   const candidateText = (FENCE.exec(text)?.[1] ?? text)
     .replace(RETURN_FENCE, "")
     .trim();
@@ -261,7 +275,8 @@ export function parseReport(
         normalizeReportCheckResults(normalizeReportCheckExits(candidate.data)),
       )
     : undefined;
-  if (parsed?.success === true) return { ok: true, report: parsed.data };
+  if (parsed?.success === true)
+    return Result.ok({ report: parsed.data, warnings: [] });
   if (structured === undefined) {
     const valid = jsonObjectSpans(candidateText)
       .flatMap((span) => {
@@ -277,34 +292,36 @@ export function parseReport(
       .at(-1);
     if (valid !== undefined) {
       const trailing = candidateText.slice(valid.end).trim();
-      return {
-        ok: true,
+      return Result.ok({
         report: valid.report,
-        ...(trailing === ""
-          ? {}
-          : { warnings: [`trailing text after report JSON: ${trailing}`] }),
-      };
+        warnings:
+          trailing === ""
+            ? []
+            : [`trailing text after report JSON: ${trailing}`],
+      });
     }
   }
   if (!candidate.success)
-    return {
-      ok: false,
-      error: (candidate.error.issues[0]?.message ?? "unreadable").replace(
-        /^not valid JSON: /u,
-        "the final message is not JSON: ",
-      ),
-    };
+    return Result.err(
+      new ReportInvalid({
+        message: (candidate.error.issues[0]?.message ?? "unreadable").replace(
+          /^not valid JSON: /u,
+          "the final message is not JSON: ",
+        ),
+      }),
+    );
   const issues = parsed?.success === false ? parsed.error.issues : [];
-  return {
-    ok: false,
-    error: `the final message is JSON of the wrong shape: ${issues
-      .slice(0, 3)
-      .map(
-        (i) =>
-          `${i.path.length === 0 ? "(root)" : i.path.join(".")}: ${i.message}`,
-      )
-      .join("; ")}`,
-  };
+  return Result.err(
+    new ReportInvalid({
+      message: `the final message is JSON of the wrong shape: ${issues
+        .slice(0, 3)
+        .map(
+          (i) =>
+            `${i.path.length === 0 ? "(root)" : i.path.join(".")}: ${i.message}`,
+        )
+        .join("; ")}`,
+    }),
+  );
 }
 
 const bullets = (items: string[], empty = "(none)"): string =>
@@ -355,7 +372,8 @@ export function managerReport(
 ): WorkerReport & { source: "manager"; observed: Record<string, unknown> } {
   const paths = observed.changedPaths;
   const progress = observed.progress;
-  const last = typeof progress?.last === "string" ? progress.last : undefined;
+  const last =
+    typeof progress?.["last"] === "string" ? progress["last"] : undefined;
   const count = (key: string): string =>
     typeof progress?.[key] === "number" ? `${progress[key]} ${key}` : "";
   const countList = ["commands", "turns", "files"]

@@ -28,7 +28,9 @@ const decodeRecord = (line: string): z.output<typeof RecordSchema> => {
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 const id = "66666666-6666-4666-8666-666666666666";
@@ -65,7 +67,7 @@ async function fixture(mode = "ok", missing = false) {
     const binary = join(root, "reason-network");
     await Bun.write(
       binary,
-      `#!${process.execPath}\nimport ${JSON.stringify(resolve("tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
+      `#!${process.execPath}\nimport ${JSON.stringify(resolve(join(import.meta.dir, "../fixtures/reason-notice.ts")))};\n`,
     );
     await chmod(binary, 0o755);
   }
@@ -95,12 +97,12 @@ async function fixture(mode = "ok", missing = false) {
     const home = join(root, `home-${runId}`);
     await Bun.write(
       join(home, "fake.json"),
-      JSON.stringify({ log, mode, awaitSends: extra.FAKE_AWAIT_SENDS }),
+      JSON.stringify({ log, mode, awaitSends: extra["FAKE_AWAIT_SENDS"] }),
     );
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         "--internal-end-notice",
         JSON.stringify(request(runId)),
       ],
@@ -111,7 +113,7 @@ async function fixture(mode = "ok", missing = false) {
           CLAUDE_CODE_SESSION_ID: "dispatcher-session",
           CODEX_THREAD_ID: "worker-thread",
           PATH: root,
-          HOME: process.env.HOME ?? root,
+          HOME: process.env["HOME"] ?? root,
           REASON_NETWORK_HOME: home,
           AGX_STATE_DIR: stateDir,
           FAKE_CANARY: "parent-only",
@@ -153,7 +155,7 @@ async function fixture(mode = "ok", missing = false) {
 
 test("one terminal send per run to the address lookupAddress resolved, with no agent variable", async () => {
   const run = await fixture();
-  expect(await run.invoke()).toEqual({
+  expect(await run.invoke()).toStrictEqual({
     status: "accepted",
     exit: 0,
     receipt: "message id 01ARZ3NDEKTSV4RRFFQ69G5FA6",
@@ -161,7 +163,7 @@ test("one terminal send per run to the address lookupAddress resolved, with no a
   const calls = await run.calls();
   expect(
     calls.filter((c) => c.command === "who").map((c) => [c.agent, c.session]),
-  ).toEqual([["claude-code", "dispatcher"]]);
+  ).toStrictEqual([["claude-code", "dispatcher"]]);
   const sends = calls.filter((c) => c.command === "send");
   expect(sends).toHaveLength(1);
   const send = sends[0] ?? {
@@ -176,7 +178,7 @@ test("one terminal send per run to the address lookupAddress resolved, with no a
   expect(send.args[1]).toContain(`agx run ${id} test ended ok exit 0`);
   expect(send.args[1]).toContain("No reply needed; read: agx worker ls --json");
   // The parent set every agent variable (and these two on top); the send's environment is the allowlist and nothing else.
-  expect(send.envNames).toEqual(["HOME", "PATH", "REASON_NETWORK_HOME"]);
+  expect(send.envNames).toStrictEqual(["HOME", "PATH", "REASON_NETWORK_HOME"]);
   for (const name of [
     "CLAUDECODE",
     "CODEX_SESSION_ID",
@@ -202,15 +204,15 @@ test("the child environment is the allowlist: PATH, HOME and REASON_NETWORK_HOME
     ...Object.fromEntries(agentNames.map((name) => [name, "v"])),
     CODEX_SANDBOX_OTHER: "1",
   };
-  expect(terminalEnvironment(parent)).toEqual({
+  expect(terminalEnvironment(parent)).toStrictEqual({
     PATH: "/bin",
     HOME: "/home/x",
     REASON_NETWORK_HOME: "/rn",
   });
-  expect(terminalEnvironment({ PATH: "/bin", CLAUDECODE: "1" })).toEqual({
+  expect(terminalEnvironment({ PATH: "/bin", CLAUDECODE: "1" })).toStrictEqual({
     PATH: "/bin",
   });
-  expect(terminalEnvironment({})).toEqual({});
+  expect(terminalEnvironment({})).toStrictEqual({});
 });
 
 test("two notices for different runs started together are both accepted", async () => {
@@ -224,12 +226,12 @@ test("two notices for different runs started together are both accepted", async 
       join(run.root, "state-other"),
     ),
   ]);
-  expect(first).toEqual({
+  expect(first).toStrictEqual({
     status: "accepted",
     exit: 0,
     receipt: "message id 01ARZ3NDEKTSV4RRFFQ69G5FA6",
   });
-  expect(second).toEqual({
+  expect(second).toStrictEqual({
     status: "accepted",
     exit: 0,
     receipt: "message id 01ARZ3NDEKTSV4RRFFQ69G5FA7",
@@ -241,7 +243,7 @@ test("two notices for different runs started together are both accepted", async 
       .filter((c) => c.delivery !== undefined)
       .map((c) => c.delivery ?? "")
       .toSorted((left, right) => left.localeCompare(right)),
-  ).toEqual([id, otherId]);
+  ).toStrictEqual([id, otherId]);
   expect(calls.some((c) => c.command === "mcp")).toBe(false);
 });
 
@@ -253,7 +255,7 @@ test("a send without a message id is unknown and is not retried", async () => {
       (await run.calls()).filter((c) => c.command === "send"),
     ).toHaveLength(1);
   }
-  expect((await (await fixture("unknown")).invoke())?.receipt).toBe(
+  expect((await (await fixture("unknown")).invoke())?.["receipt"]).toBe(
     "receipt unavailable",
   );
 });

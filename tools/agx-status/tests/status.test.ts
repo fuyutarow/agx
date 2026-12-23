@@ -12,7 +12,7 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const fixtureRoot = await mkdtemp(join(stateTmpdir(), "agx-status-"));
-afterAll(() => rm(fixtureRoot, { recursive: true, force: true }));
+afterAll(async () => rm(fixtureRoot, { recursive: true, force: true }));
 const repo = join(fixtureRoot, "repo");
 const cliPath = join(import.meta.dir, "../src/status.ts");
 const counts = { total: 3, unlanded: 1, collectable: 0, legacy: 0 };
@@ -178,7 +178,7 @@ test("current fixture folds workspace, findings and judgment state into JSON", a
   const output = parseOutput(result.stdout);
   expect(output).not.toBeNull();
   if (output === null) return;
-  expect(output).toEqual({
+  expect(output).toStrictEqual({
     schema: 1,
     runs: {
       source: "current",
@@ -247,7 +247,7 @@ test("CLI leaves the state directory unchanged", async () => {
   const result = await run(dir);
   const after = (await readdir(dir)).toSorted();
   expect(result.exitCode).toBe(0);
-  expect(after).toEqual(before);
+  expect(after).toStrictEqual(before);
 });
 
 import * as stateFs from "node:fs/promises";
@@ -259,7 +259,7 @@ test("single state directory precedence and startup refusals preserve data", asy
     join(stateTmpdir(), "agx-state-contract-"),
   );
   await using _cleanup = {
-    [Symbol.asyncDispose]: () =>
+    [Symbol.asyncDispose]: async () =>
       stateFs.rm(root, { recursive: true, force: true }),
   };
   {
@@ -312,7 +312,7 @@ test("single state directory precedence and startup refusals preserve data", asy
     expect(
       await stateFs.readFile(join(root, "agx-next/sentinel"), "utf8"),
     ).toBe("unchanged");
-    expect(await stateFs.readdir(root)).toEqual(["agx-next"]);
+    expect(await stateFs.readdir(root)).toStrictEqual(["agx-next"]);
     await stateFs.mkdir(join(root, "agx"));
     expect(await stateRefusal(migrationEnv)).toBeUndefined();
   }
@@ -321,6 +321,6 @@ test("single state directory precedence and startup refusals preserve data", asy
 // The shared preload still injects retired configuration; isolate refusal tests.
 function stateTestEnv(): NodeJS.ProcessEnv {
   const env = { ...subprocessEnvironment() };
-  delete env.AGX_NEXT_STATE_DIR;
+  delete env["AGX_NEXT_STATE_DIR"];
   return env;
 }

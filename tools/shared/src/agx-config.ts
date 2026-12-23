@@ -400,7 +400,7 @@ async function committedPolicy(
   }
   if (revision === undefined)
     return Result.ok({ revision, text: undefined, vcs });
-  const names = (rev: string) =>
+  const names = async (rev: string) =>
     readCommand(
       vcs === "jj"
         ? [
@@ -500,7 +500,7 @@ export async function listAgxRepos(): Promise<
   >
 > {
   const directory = join(
-    process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"),
+    process.env["XDG_CONFIG_HOME"] ?? join(homedir(), ".config"),
     "agx/repos",
   );
   const entries = await onPathAsync(directory, async () =>
@@ -706,10 +706,10 @@ async function resolveConfig(
     if (!envelope.success) return refuse(configIssueMessage(envelope.error));
     if (!Object.hasOwn(envelope.data, "schema"))
       return refuse("missing required schema; expected schema = 1");
-    const schema = z.literal(1).safeParse(envelope.data.schema);
+    const schema = z.literal(1).safeParse(envelope.data["schema"]);
     if (!schema.success)
       return refuse(
-        `unsupported schema ${configValue(envelope.data.schema)}; expected schema = 1`,
+        `unsupported schema ${configValue(envelope.data["schema"])}; expected schema = 1`,
       );
     const parsed = Config.safeParse(envelope.data);
     if (!parsed.success) return refuse(configIssueMessage(parsed.error));

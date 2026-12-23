@@ -32,11 +32,11 @@ import {
 } from "#tools/jj-precommit.ts";
 
 const die = (m: string, code = 2): never => {
-  console.error(`jj-commit: ${m}`);
+  process.stderr.write(`jj-commit: ${m}\n`);
   process.exit(code);
 };
 
-const envBookmark = process.env.BOOKMARK;
+const envBookmark = process.env["BOOKMARK"];
 
 // strictFlags alone lets --__proto__ reach type-flag before the unknown-flag check (BG1).
 const rejectPrototypeFlag = (type: string, flag: string): void => {
@@ -227,7 +227,7 @@ const sel = [
 ];
 if (!changed.some((path) => selected(sel, path)))
   die("no changed path selected (name paths after -- or use --records)");
-console.log(`jj-commit: ${sel.length} path(s)`);
+process.stdout.write(`jj-commit: ${sel.length} path(s)\n`);
 
 const tmp = mkdtempSync(join(tmpdir(), "jj-precommit-"));
 const pathsFile = join(tmp, "paths");
@@ -303,7 +303,9 @@ if ((await at(bookmark)) !== (await at("@-"))) {
 const tpl =
   'commit_id.short() ++ " " ++ change_id.short() ++ " " ++ description.first_line() ++ "\\n"';
 await $`jj log --no-graph -r @- -T ${tpl}`;
-console.log((await $`jj diff -r @- --stat`.text()).trim().split("\n").at(-1));
+process.stdout.write(
+  `${(await $`jj diff -r @- --stat`.text()).trim().split("\n").at(-1)}\n`,
+);
 await $`jj bookmark list ${bookmark}`;
 
 async function rebaseCandidate(
@@ -312,8 +314,8 @@ async function rebaseCandidate(
   remote: string,
 ): Promise<string> {
   const competing = remoteId.slice(0, 12);
-  console.error(
-    `jj-commit: push race with competing commit ${competing}; rebasing ${candidate.slice(0, 12)} onto ${remote}`,
+  process.stderr.write(
+    `jj-commit: push race with competing commit ${competing}; rebasing ${candidate.slice(0, 12)} onto ${remote}\n`,
   );
   const rebase = await $`jj rebase -b ${bookmark} -d ${remote}`.nothrow();
   if (rebase.exitCode !== 0) {
@@ -333,12 +335,12 @@ async function rebaseCandidate(
   const invalidated = rebasedPaths.filter((path) => selected(sel, path));
   if (invalidated.length > 0) {
     await rerunGate(rebased, remoteId);
-    console.log(
-      `jj-commit: pre-commit gate rerun because rebase changed selected path(s): ${invalidated.join(", ")}`,
+    process.stdout.write(
+      `jj-commit: pre-commit gate rerun because rebase changed selected path(s): ${invalidated.join(", ")}\n`,
     );
   } else {
-    console.log(
-      "jj-commit: rebase was clean and touched no selected paths; pre-commit gate not rerun",
+    process.stdout.write(
+      "jj-commit: rebase was clean and touched no selected paths; pre-commit gate not rerun\n",
     );
   }
   return rebased;
@@ -390,8 +392,8 @@ async function pushWithRetry(): Promise<void> {
         .text()
     ).trim();
     if (onRemote === "x" && r.exitCode !== 0)
-      console.log(
-        "jj-commit: push landed; the local Git refresh failed (index.lock) and is re-imported by the next jj command",
+      process.stdout.write(
+        "jj-commit: push landed; the local Git refresh failed (index.lock) and is re-imported by the next jj command\n",
       );
     if (onRemote === "x") {
       landed = true;
@@ -407,8 +409,8 @@ async function pushWithRetry(): Promise<void> {
         `push race with competing commit ${latest === "" ? "unknown" : latest.slice(0, 12)}; retry limit ${maxAttempts} reached (local commit ${original.slice(0, 12)} kept, not pushed)`,
         1,
       );
-    console.error(
-      `jj-commit: push race with competing commit ${latest === "" ? "unknown" : latest.slice(0, 12)}; fetching and retrying (${attempt + 1}/${maxAttempts})`,
+    process.stderr.write(
+      `jj-commit: push race with competing commit ${latest === "" ? "unknown" : latest.slice(0, 12)}; fetching and retrying (${attempt + 1}/${maxAttempts})\n`,
     );
   }
   if (!landed)

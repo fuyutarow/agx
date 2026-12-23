@@ -50,5 +50,5 @@ test("help and bare invocation do not touch run state", () => {
   expect(bare.code).toBe(2);
   expect(bare.out).toBe("");
   chmodSync(state, 0o700);
-  expect(readdirSync(state)).toEqual([]);
+  expect(readdirSync(state)).toStrictEqual([]);
 });

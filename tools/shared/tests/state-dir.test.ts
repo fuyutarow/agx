@@ -83,19 +83,19 @@ test("XDG state home is shared by the independent run-temp and GPU paths", () =>
     join(homedir(), ".local/state"),
   );
 
-  const previousHome = process.env.HOME;
-  const previousXdg = process.env.XDG_STATE_HOME;
+  const previousHome = process.env["HOME"];
+  const previousXdg = process.env["XDG_STATE_HOME"];
   using _restore = {
     [Symbol.dispose]() {
-      if (previousHome === undefined) delete process.env.HOME;
-      else process.env.HOME = previousHome;
-      if (previousXdg === undefined) delete process.env.XDG_STATE_HOME;
-      else process.env.XDG_STATE_HOME = previousXdg;
+      if (previousHome === undefined) delete process.env["HOME"];
+      else process.env["HOME"] = previousHome;
+      if (previousXdg === undefined) delete process.env["XDG_STATE_HOME"];
+      else process.env["XDG_STATE_HOME"] = previousXdg;
     },
   };
-  process.env.HOME = home;
-  process.env.XDG_STATE_HOME = "relative-xdg";
+  process.env["HOME"] = home;
+  process.env["XDG_STATE_HOME"] = "relative-xdg";
   expect(gpuStatePath()).toBe(join(home, ".local/state/gpu-owner.json"));
-  process.env.XDG_STATE_HOME = xdg;
+  process.env["XDG_STATE_HOME"] = xdg;
   expect(gpuStatePath()).toBe(join(xdg, "gpu-owner.json"));
 });

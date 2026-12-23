@@ -18,7 +18,7 @@ import {
 } from "#src/index.ts";
 import { validated } from "#src/schemas.ts";
 
-test("public schemas reject the retired GPU contract and invalid counts/readings", async () => {
+test("public schemas reject the retired GPU contract and invalid counts/readings", () => {
   const reading: GpuReading = {
     nowPct: 20,
     avg15Pct: null,
@@ -48,7 +48,7 @@ test("public schemas reject the retired GPU contract and invalid counts/readings
   expect(
     RunsSchema.safeParse([{ id: "run", lane: 3, row: "terra" }]).success,
   ).toBe(false);
-  expect(await validated(LaneCountSchema, -1, 0)).toBe(0);
+  expect(validated(LaneCountSchema, -1, 0)).toBe(0);
 });
 
 test("selectors return parsed data from their exported schemas", async () => {

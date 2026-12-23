@@ -1,10 +1,11 @@
-# bun lint reads bunfig.toml [lint]: the rules, their levels and the type check.
+# bun lint reads .oxlintrc.json: the shared level in .oxlint/ and agx's differences. bunfig.toml [lint] turns the type check on.
 
 [lint]
 alias = "l"
 description = "Every static check: rules and types, unused code, Markdown, changesets and the tasks themselves"
 depends = [
   "lint:ts",
+  "lint:level",
   "lint:unused",
   "lint:md",
   "lint:changesets",
@@ -16,6 +17,11 @@ depends = [
 hide = true
 description = "Rules and types of every TypeScript file"
 run = "bun lint"
+
+["lint:level"]
+hide = true
+description = "Refuse an edited copy of the shared level; a difference of agx goes to .oxlintrc.json with its reason"
+run = "bun tools/lint-level.ts"
 
 ["lint:staged"]
 hide = true

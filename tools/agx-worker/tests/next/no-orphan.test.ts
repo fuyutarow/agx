@@ -10,7 +10,9 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 async function scratch() {
@@ -67,20 +69,17 @@ test("legacy ownerless record folds to ended lost; ls and ls --wait write nothin
     expect(await Bun.file(join(root, "records.fold.json")).text()).toBe(
       '{"state":"orphaned"}',
     );
-    expect((await readdir(root)).toSorted()).toEqual([
+    expect((await readdir(root)).toSorted()).toStrictEqual([
       "records.fold.json",
       "records.jsonl",
     ]);
   }
 });
 
-test("the run type accepts ended lost and refuses orphaned", () => {
-  const states = (base: ListedRun): ListedRun[] => [
-    { ...base, state: "ended", outcome: "lost" },
-    // @ts-expect-error -- the repository's type check fails here if "orphaned" becomes a run state again.
-    { ...base, state: "orphaned" },
-  ];
-  expect(states).toBeFunction();
+test("the run type has no orphaned state", () => {
+  // The type check fails on this line when "orphaned" becomes a run state again.
+  const refused: "orphaned" extends ListedRun["state"] ? never : true = true;
+  expect(refused).toBe(true);
 });
 
 test("derived loss includes the recorded systemd unit Result", async () => {
@@ -91,15 +90,15 @@ test("derived loss includes the recorded systemd unit Result", async () => {
     '#!/usr/bin/env bun\nprocess.stdout.write("oom-kill\\n");\n',
   );
   await chmod(binary, 0o755);
-  const previous = process.env.PATH;
-  process.env.PATH = `${root}:${previous ?? ""}`;
+  const previous = process.env["PATH"];
+  process.env["PATH"] = `${root}:${previous ?? ""}`;
   const result = await lossEvidence({
     pid: 2147483647,
     start: "old-boot:1",
     unit: "agt_fixture.service",
   });
-  if (previous === undefined) delete process.env.PATH;
-  else process.env.PATH = previous;
+  if (previous === undefined) delete process.env["PATH"];
+  else process.env["PATH"] = previous;
   expect(result).toMatchObject({
     reason: "owner-gone",
     unit: "agt_fixture.service",

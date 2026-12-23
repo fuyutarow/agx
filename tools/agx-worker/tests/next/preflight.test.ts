@@ -61,19 +61,23 @@ test("premise refusal preserves the first diagnostic line and all observed outpu
 function inheritedEnv() {
   const env = { ...subprocessEnvironment() };
   Reflect.deleteProperty(env, "AGX_NEXT_STATE_DIR");
-  env.MISE_GLOBAL_CONFIG_FILE = join(tmpdir(), "agx-preflight-mise.toml");
-  env.XDG_CONFIG_HOME = join(tmpdir(), "agx-preflight-config");
+  env["MISE_GLOBAL_CONFIG_FILE"] = join(tmpdir(), "agx-preflight-mise.toml");
+  env["XDG_CONFIG_HOME"] = join(tmpdir(), "agx-preflight-config");
   const bin = join(tmpdir(), "preflight-bin");
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, "mise"), '#!/usr/bin/env bun\nconsole.log("{}");\n');
   chmodSync(join(bin, "mise"), 0o755);
-  env.PATH = `${bin}:${process.env.PATH}`;
+  env["PATH"] = `${bin}:${process.env["PATH"]}`;
   return env;
 }
 afterEach(async () => {
-  await Promise.all(routeServers.splice(0).map((server) => server.stop(true)));
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    routeServers.splice(0).map(async (server) => server.stop(true)),
+  );
+  await Promise.all(
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -107,7 +111,7 @@ test("public check warns about user bus and shared VCS store without changing ti
   const bin = join(root, "bin");
   await mkdir(bin);
   await symlink(
-    resolve("tools/agx-worker/src/next/cli.ts"),
+    resolve(join(import.meta.dir, "../../src/next/cli.ts")),
     join(bin, "agx-worker"),
   );
 
@@ -119,7 +123,7 @@ test("public check warns about user bus and shared VCS store without changing ti
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx/src/agx.ts"),
+        resolve(join(import.meta.dir, "../../../agx/src/agx.ts")),
         "worker",
         "check",
         ticket,
@@ -131,7 +135,7 @@ test("public check warns about user bus and shared VCS store without changing ti
       {
         env: {
           ...inheritedEnv(),
-          PATH: `${bin}:${inheritedEnv().PATH}`,
+          PATH: `${bin}:${inheritedEnv()["PATH"]}`,
           AGX_STATE_DIR: join(root, "state"),
           XDG_STATE_HOME: join(root, "xdg-state"),
           XDG_CONFIG_HOME: join(root, "config"),
@@ -205,7 +209,7 @@ test("check and run report writes, home, mise, live workspace and premises toget
   await writeFile(log, records);
   const env = {
     ...inheritedEnv(),
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     AGX_STATE_DIR: state,
     AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
       .pathname,
@@ -214,7 +218,7 @@ test("check and run report writes, home, mise, live workspace and premises toget
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         command,
         ticket,
         "--cd",
@@ -291,7 +295,7 @@ test("check warns only about overlapping runs whose ticket or workspace shares t
   const child = Bun.spawn(
     [
       process.execPath,
-      resolve("tools/agx-worker/src/next/cli.ts"),
+      resolve(join(import.meta.dir, "../../src/next/cli.ts")),
       "check",
       ticket,
       "--cd",
@@ -329,7 +333,7 @@ test("inspection deadlines stay operational across VCS, mise and premise reads",
   });
   const environment = verificationEnvironment(
     root,
-    { ...inheritedEnv(), PATH: `${bin}:${process.env.PATH}` },
+    { ...inheritedEnv(), PATH: `${bin}:${process.env["PATH"]}` },
     {},
     undefined,
     20,
@@ -380,7 +384,7 @@ process.exit(75);
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         command,
         ticket,
         "--cd",
@@ -389,7 +393,7 @@ process.exit(75);
       {
         env: {
           ...inheritedEnv(),
-          PATH: `${bin}:${process.env.PATH}`,
+          PATH: `${bin}:${process.env["PATH"]}`,
           AGX_STATE_DIR: state,
           AGX_CONFIG: new URL(
             "../../src/roster/policy.example.toml",

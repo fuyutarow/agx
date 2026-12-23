@@ -53,7 +53,7 @@ test("state resolution uses the explicit path, XDG, then home; empty values fall
       [
         process.execPath,
         "-e",
-        `import { stateDir } from ${JSON.stringify(resolve("tools/agx-worker/src/next/store.ts"))}; console.log(stateDir());`,
+        `import { stateDir } from ${JSON.stringify(resolve(join(import.meta.dir, "../../src/next/store.ts")))}; console.log(stateDir());`,
       ],
       { env: example.env },
     );

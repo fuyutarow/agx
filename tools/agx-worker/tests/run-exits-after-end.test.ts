@@ -39,14 +39,14 @@ import { acquireWorkspaceLock } from ${JSON.stringify(store)};
 const root = process.argv[2];
 if (root === undefined) throw new Error("missing root");
 const lock = await acquireWorkspaceLock(join(root, "current-runs.json"), root);
-if (!lock.ok) throw new Error(lock.error);
+if (lock.isErr()) throw lock.error;
 const released = new Promise<void>((resolve) => {
   process.stdin.once("data", () => resolve());
   process.stdin.once("end", () => resolve());
 });
 process.stdout.write(String(process.pid) + "\\n");
 await released;
-await lock.release();
+await lock.value.release();
 `,
   );
   const holder = Bun.spawn([process.execPath, script, root], {
@@ -72,7 +72,7 @@ async function fixture() {
   const root = temps.register(
     mkdtempSync(join(tmpdir(), `agx-test-${process.pid}-run-exits-`)),
   );
-  cleanups.push(() => rm(root, { recursive: true, force: true }));
+  cleanups.push(async () => rm(root, { recursive: true, force: true }));
   await prepareTicketRepo(root);
   const state = join(root, "state");
   mkdirSync(state);

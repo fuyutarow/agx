@@ -66,7 +66,7 @@ describe("agx ws gc", () => {
     expect(dryBroken).toHaveLength(1);
     expect(dryBroken[0]?.[0]).toBe(missing);
     expect(dryBroken[0]?.[5]).toContain(`directory missing: ${missing}`);
-    expect(dryResult.data.broken).toEqual([missing]);
+    expect(dryResult.data.broken).toStrictEqual([missing]);
     expect(dryResult.data.complete).toBe(false);
     expect(
       dryResult.data.rows.some(
@@ -92,7 +92,7 @@ describe("agx ws gc", () => {
         (row) => row[0] === healthy && row[2] === "removable",
       ),
     ).toBe(true);
-    expect(realResult.data.broken).toEqual([missing]);
+    expect(realResult.data.broken).toStrictEqual([missing]);
     expect(existsSync(healthy)).toBe(false);
   });
 
@@ -308,7 +308,7 @@ describe("agx ws gc", () => {
         .map((l) => l.split("\t"))
         .map(([d, , v]) => [d?.split("/").pop() ?? "", v ?? ""] as const),
     );
-    expect(verdict).toEqual({
+    expect(verdict).toStrictEqual({
       proj: "keep",
       ws_done: "removable",
       ws_live: "keep",
@@ -325,7 +325,7 @@ describe("agx ws gc", () => {
     for (const s of ["live", "cont", "dirty"])
       expect(existsSync(wsDir(path, s))).toBe(true);
     expect(existsSync(join(wsDir(path, "dirty"), "w.txt"))).toBe(true);
-    expect(listing(join(path, "..", "proj.ws"))).toEqual([
+    expect(listing(join(path, "..", "proj.ws"))).toStrictEqual([
       "ws_cont",
       "ws_dirty",
       "ws_live",
@@ -538,7 +538,7 @@ describe("WS-GC-JJ-LIST", () => {
       Object.fromEntries(
         rows.map(([dir, kind, verdict]) => [dir, [kind, verdict]]),
       ),
-    ).toEqual({
+    ).toStrictEqual({
       [path]: ["main", "keep"],
       [dirs.modern]: ["ws", "keep"],
       [dirs.empty]: ["ws", "removable"],
@@ -577,7 +577,7 @@ const child = Bun.spawn([${JSON.stringify(rip)}, ...process.argv.slice(2)], {std
     const collected = await ws(
       ["gc", "--apply", "--include-unrecorded"],
       path,
-      baseEnv({ PATH: `${tracedBin}:${bin}:${process.env.PATH}` }),
+      baseEnv({ PATH: `${tracedBin}:${bin}:${process.env["PATH"]}` }),
     );
     expect(collected.code, collected.err).toBe(0);
     const ripped = (await Bun.file(trace).text()).trim().split("\n");
@@ -594,7 +594,7 @@ const child = Bun.spawn([${JSON.stringify(rip)}, ...process.argv.slice(2)], {std
     ).out
       .trim()
       .split("\n");
-    expect(registered).toEqual([
+    expect(registered).toStrictEqual([
       "default",
       "landed",
       "precious",

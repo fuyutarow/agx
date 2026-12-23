@@ -88,7 +88,7 @@ process.stdout.write(JSON.stringify({report: {summary: "done", changes: [], chec
   };
   const env = {
     ...subprocessEnvironment(),
-    PATH: `${root}:${process.env.PATH ?? ""}`,
+    PATH: `${root}:${process.env["PATH"] ?? ""}`,
     HOME: root,
     AGX_STATE_DIR: state,
     XDG_STATE_HOME: join(root, "tmp"),
@@ -179,11 +179,14 @@ test("a round-2 pass names its round and round 1's failure everywhere a consumer
   const logs = result.runFiles.filter((name) =>
     /^verify-round-\d+-\d+\.log$/u.test(name),
   );
-  expect(logs).toEqual(["verify-round-1-01.log", "verify-round-2-01.log"]);
+  expect(logs).toStrictEqual([
+    "verify-round-1-01.log",
+    "verify-round-2-01.log",
+  ]);
   // The recorded verify field keeps its shape; the round is a new field.
-  expect(result.ended?.verify.map((check) => check.exit)).toEqual([0]);
+  expect(result.ended?.verify.map((check) => check.exit)).toStrictEqual([0]);
   expect(result.ended?.verify[0]?.log_path).toEndWith("verify-round-2-01.log");
-  expect(result.ended?.verify_round).toEqual({
+  expect(result.ended?.verify_round).toStrictEqual({
     round: 2,
     of: 2,
     earlier: [{ round: 1, exits: [1] }],
@@ -192,8 +195,10 @@ test("a round-2 pass names its round and round 1's failure everywhere a consumer
   expect(result.message).toContain("ended ok exit 0");
   expect(result.message).toContain("verify: round 2 of 2: 0 (round 1: 1)");
   // ls carries the round in JSON and in the human line.
-  expect(result.listJson[0]?.verify.map((check) => check.exit)).toEqual([0]);
-  expect(result.listJson[0]?.verify_round).toEqual({
+  expect(result.listJson[0]?.verify.map((check) => check.exit)).toStrictEqual([
+    0,
+  ]);
+  expect(result.listJson[0]?.verify_round).toStrictEqual({
     round: 2,
     of: 2,
     earlier: [{ round: 1, exits: [1] }],
@@ -209,12 +214,12 @@ test("persistent failure names round 3 and both earlier failures", async () => {
   expect(result.receipt.outcome).toBe("verify-failed");
   expect(
     result.runFiles.filter((name) => /^verify-round-\d+-\d+\.log$/u.test(name)),
-  ).toEqual([
+  ).toStrictEqual([
     "verify-round-1-01.log",
     "verify-round-2-01.log",
     "verify-round-3-01.log",
   ]);
-  expect(result.ended?.verify_round).toEqual({
+  expect(result.ended?.verify_round).toStrictEqual({
     round: 3,
     of: 3,
     earlier: [

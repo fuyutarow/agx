@@ -39,7 +39,7 @@ export async function readPackage(root: string, pkg: string) {
         message: `tools/${pkg}/package.json: invalid package JSON or missing version`,
       }),
     );
-  const version = z.string().safeParse(parsed.data.version);
+  const version = z.string().safeParse(parsed.data["version"]);
   if (!version.success)
     return Result.err(
       new ChangesetRefused({
@@ -52,7 +52,7 @@ export async function readPackage(root: string, pkg: string) {
   });
 }
 
-const pathExists = (path: Parameters<typeof accessPath>[0]) =>
+const pathExists = async (path: Parameters<typeof accessPath>[0]) =>
   accessPath(path).then(
     () => true,
     () => false,

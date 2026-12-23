@@ -45,7 +45,7 @@ export const EndNoticeResult = z.preprocess((value) => {
   const current = EndNoticeResultShape.safeParse(value);
   if (current.success) return current.data;
   const object = z.record(z.string(), z.unknown()).safeParse(value);
-  if (!object.success || object.data.status !== undefined) return value;
+  if (!object.success || object.data["status"] !== undefined) return value;
   const legacy = LegacyEndNoticeResult.safeParse(value);
   if (!legacy.success) return value;
   return {

@@ -30,11 +30,11 @@ test("ambiguous selector lists only the first 20 sorted candidates", () => {
 
 test("exact ids and unique prefixes resolve", () => {
   const rows = [{ id: "run-a" }, { id: "run-ab" }, { id: "run-bc" }];
-  expect(resolveRunId(rows, "run-a")).toEqual({
+  expect(resolveRunId(rows, "run-a")).toStrictEqual({
     kind: "resolved",
     row: { id: "run-a" },
   });
-  expect(resolveRunId(rows, "run-b")).toEqual({
+  expect(resolveRunId(rows, "run-b")).toStrictEqual({
     kind: "resolved",
     row: { id: "run-bc" },
   });

@@ -10,7 +10,7 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 const scratch = await mkdtemp(join(tmpdir(), "ws-jj-count-"));
 const ws = join(import.meta.dir, "../src/ws.ts");
 const realJj = Bun.which("jj") ?? "jj";
-afterAll(() => rm(scratch, { recursive: true, force: true }));
+afterAll(async () => rm(scratch, { recursive: true, force: true }));
 
 async function fixture() {
   const root = scratch;
@@ -46,7 +46,7 @@ async function fixture() {
     ]);
     return { out, err, code };
   };
-  const plainPath = process.env.PATH ?? "";
+  const plainPath = process.env["PATH"] ?? "";
   const jj = async (args: string[], cwd = repo) => {
     const result = await run([realJj, ...args], cwd, plainPath);
     expect(result.code, result.err).toBe(0);
@@ -113,5 +113,5 @@ test("each agx ws command starts a fixed number of jj processes", async () => {
     rm: rmResult.jj.length,
     // rm reads the workspace tree once with `jj file list` for its inventory; the aggregate graph
     // no longer carries every tree.
-  }).toEqual({ add: 8, doctor: 0, gc: 6, rm: 12 });
+  }).toStrictEqual({ add: 8, doctor: 0, gc: 6, rm: 12 });
 });

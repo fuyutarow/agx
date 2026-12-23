@@ -8,7 +8,7 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 const StatusSchema = z.object({ workspaces: z.object({ here: z.number() }) });
 
 const root = await mkdtemp(join(tmpdir(), "agx-status-repo-flag-"));
-afterAll(() => rm(root, { recursive: true, force: true }));
+afterAll(async () => rm(root, { recursive: true, force: true }));
 const repo = join(root, "repo");
 const state = join(root, "state");
 const bin = join(root, "bin");
@@ -40,9 +40,9 @@ await writeFile(
 const env: NodeJS.ProcessEnv = {
   ...subprocessEnvironment(),
   AGX_STATE_DIR: state,
-  PATH: `${bin}:${process.env.PATH ?? ""}`,
+  PATH: `${bin}:${process.env["PATH"] ?? ""}`,
 };
-delete env.AGX_NEXT_STATE_DIR;
+delete env["AGX_NEXT_STATE_DIR"];
 
 async function run(args: string[], overrides: Record<string, string> = {}) {
   const child = Bun.spawn(
@@ -82,7 +82,7 @@ test("repo and cwd identify the same repository and default to the current direc
     expect(actual.success).toBe(true);
     expect(expected.success).toBe(true);
     if (!actual.success || !expected.success) continue;
-    expect(actual.data).toEqual(expected.data);
+    expect(actual.data).toStrictEqual(expected.data);
     expect(actual.data.workspaces.here).toBe(2);
   }
 });

@@ -15,7 +15,7 @@ export const ADD_TIMEOUT_MS = 900_000;
 export function addTimeoutMs(
   env: NodeJS.ProcessEnv = process.env,
 ): number | undefined {
-  const timeout = Timeout.safeParse(env.WS_ADD_TIMEOUT_MS ?? ADD_TIMEOUT_MS);
+  const timeout = Timeout.safeParse(env["WS_ADD_TIMEOUT_MS"] ?? ADD_TIMEOUT_MS);
   return timeout.success ? timeout.data : undefined;
 }
 
@@ -77,7 +77,7 @@ export async function runAddCommand(
     enterStep("flush command output");
     await Promise.all(
       [process.stdout, process.stderr].map(
-        (stream) =>
+        async (stream) =>
           new Promise<void>((resolve) => {
             // Bun acknowledges an empty write before earlier large writes have drained.
             stream.end(() => {

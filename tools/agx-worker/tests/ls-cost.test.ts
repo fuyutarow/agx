@@ -54,19 +54,19 @@ const judged = (id: string, evidence: boolean) => ({
 });
 const renderRows = (rows: object[]) =>
   `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`;
-const previous = process.env.AGX_STATE_DIR;
+const previous = process.env["AGX_STATE_DIR"];
 const roots: string[] = [];
 afterEach(async () => {
   await flushRunPublications();
-  if (previous === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = previous;
+  if (previous === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = previous;
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
 const fixture = () => {
   const root = mkdtempSync(join(tmpdir(), "agx-ls-cost-"));
   roots.push(root);
-  process.env.AGX_STATE_DIR = root;
+  process.env["AGX_STATE_DIR"] = root;
   return root;
 };
 const jsonLines = (path: string) =>
@@ -93,7 +93,7 @@ const baseStarted = (id: string) => ({
 test("a new started record carries decision_id, not pick_audit; the audit is stored by that id", () => {
   const root = fixture();
   const pickAudit = newRoutingAudit({ path: "/tmp/t.md", sha256: null });
-  pickAudit.input = { big: "x".repeat(5000) };
+  pickAudit["input"] = { big: "x".repeat(5000) };
   recordRoutingPick({ id: "terra-medium", route: "codex" }, "jev", pickAudit);
   setPendingPickAudit({
     audit: pickAudit,
@@ -105,10 +105,10 @@ test("a new started record carries decision_id, not pick_audit; the audit is sto
   append(baseStarted("run-new"), root, false);
 
   const started = jsonLines(recordPath(root)).find(
-    (row) => row.kind === "started",
+    (row) => row["kind"] === "started",
   );
-  expect(started?.decision_id).toBe(pickAudit.decision_id);
-  expect(started?.usage_id).toBe("usage-1");
+  expect(started?.["decision_id"]).toBe(pickAudit["decision_id"]);
+  expect(started?.["usage_id"]).toBe("usage-1");
   expect(started).not.toHaveProperty("pick_audit");
   expect(readFileSync(recordPath(root), "utf8")).not.toContain("xxxxxxxxxx");
 
@@ -119,11 +119,13 @@ test("a new started record carries decision_id, not pick_audit; the audit is sto
   const routing = jsonLines(journal);
   const stored = routing.filter(
     (row) =>
-      z.object({ decision_id: z.string() }).safeParse(row.audit).data
-        ?.decision_id === pickAudit.decision_id,
+      z.object({ decision_id: z.string() }).safeParse(row["audit"]).data
+        ?.decision_id === pickAudit["decision_id"],
   );
   expect(stored).toHaveLength(1);
-  expect(stored[0]?.audit).toMatchObject({ input: { big: "x".repeat(5000) } });
+  expect(stored[0]?.["audit"]).toMatchObject({
+    input: { big: "x".repeat(5000) },
+  });
 
   // The lifecycle row references the decision; it does not repeat the audit.
   append(
@@ -140,11 +142,11 @@ test("a new started record carries decision_id, not pick_audit; the audit is sto
     false,
   );
   const lifecycle = jsonLines(journal).filter(
-    (row) => row.source === "lifecycle",
+    (row) => row["source"] === "lifecycle",
   );
   expect(lifecycle).toHaveLength(1);
-  expect(lifecycle[0]?.audit).toEqual({
-    decision_id: pickAudit.decision_id,
+  expect(lifecycle[0]?.["audit"]).toStrictEqual({
+    decision_id: pickAudit["decision_id"],
     outcome_kind: "held",
     run_id: "run-new",
     worker_outcome: null,

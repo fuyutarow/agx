@@ -9,7 +9,8 @@ import { subprocessEnvironment } from "#src/subprocess-env.ts";
 test("embedded isolation helper preserves argv and denies target writes", async () => {
   const root = await mkdtemp(join(tmpdir(), "readonly-embedded-"));
   await using _cleanup = {
-    [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
+    [Symbol.asyncDispose]: async () =>
+      rm(root, { recursive: true, force: true }),
   };
   const execute = async (argv: string[]) => {
     const invocation = readonlyCommand(argv, root);

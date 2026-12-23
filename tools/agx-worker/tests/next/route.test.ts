@@ -50,11 +50,11 @@ function loadedRosterShape(loaded: Awaited<ReturnType<typeof loadRoster>>) {
   return loaded.value.roster;
 }
 
-const priorRoster = process.env.AGX_CONFIG;
-const priorUrl = process.env.JEV_URL;
-const priorHome = process.env.HOME;
-const priorStateDir = process.env.AGX_STATE_DIR;
-const priorTypesafeKey = process.env.TYPESAFE_API_KEY;
+const priorRoster = process.env["AGX_CONFIG"];
+const priorUrl = process.env["JEV_URL"];
+const priorHome = process.env["HOME"];
+const priorStateDir = process.env["AGX_STATE_DIR"];
+const priorTypesafeKey = process.env["TYPESAFE_API_KEY"];
 const servers: ReturnType<typeof Bun.serve>[] = [];
 const roots: string[] = [];
 // Claude rows carry AA durations since 1.22.75, so with both routes open the cheapest
@@ -68,7 +68,7 @@ async function isolateState() {
   await mkdir(home, { recursive: true });
   // Jev is posted only when a key resolves; pin one so the local server always answers
   // instead of the result depending on the live fnox or legacy key file.
-  process.env.TYPESAFE_API_KEY = "routing-fixture-secret";
+  process.env["TYPESAFE_API_KEY"] = "routing-fixture-secret";
   await writeFile(
     join(root, "catalog.toml"),
     await readFile(
@@ -80,10 +80,10 @@ async function isolateState() {
     new URL("../../src/roster/policy.example.toml", import.meta.url),
     "utf8",
   );
-  process.env.AGX_CONFIG = join(root, "roster.toml");
-  await writeFile(process.env.AGX_CONFIG, roster);
-  process.env.HOME = home;
-  process.env.AGX_STATE_DIR = join(root, "state");
+  process.env["AGX_CONFIG"] = join(root, "roster.toml");
+  await writeFile(process.env["AGX_CONFIG"], roster);
+  process.env["HOME"] = home;
+  process.env["AGX_STATE_DIR"] = join(root, "state");
   return { root, home };
 }
 
@@ -189,7 +189,7 @@ function startServer(
     },
   });
   servers.push(server);
-  process.env.JEV_URL = `http://127.0.0.1:${server.port}/choice`;
+  process.env["JEV_URL"] = `http://127.0.0.1:${server.port}/choice`;
   return {
     server,
     request: () => requestBody,
@@ -227,16 +227,16 @@ function pickAuditOf(
   const id = started?.decision_id;
   if (id === undefined) expect.unreachable("started record has no decision_id");
   const row = routingEvents().events.find(
-    (event) => event.audit?.decision_id === id,
+    (event) => event.audit?.["decision_id"] === id,
   );
   if (row === undefined) expect.unreachable(`no routing row for ${id}`);
   const audit = row.audit ?? {};
   return {
     audit,
     source: row.source,
-    probabilities: audit.choice_probabilities,
-    answer: audit.answer,
-    usage_snapshot: audit.usage_snapshot,
+    probabilities: audit["choice_probabilities"],
+    answer: audit["answer"],
+    usage_snapshot: audit["usage_snapshot"],
   };
 }
 
@@ -255,25 +255,25 @@ async function expectRefusal(brief: string, timeoutS = 600) {
   const event = routingEvents().events.at(-1);
   expect(event?.row).toBeNull();
   expect(event?.outcome).toBe("refusal");
-  expect(event?.audit?.reason).toBe(result.message);
+  expect(event?.audit?.["reason"]).toBe(result.message);
   return { message: result.message, event };
 }
 
 afterEach(async () => {
   await flushRunPublications();
-  if (priorRoster === undefined) delete process.env.AGX_CONFIG;
-  else process.env.AGX_CONFIG = priorRoster;
+  if (priorRoster === undefined) delete process.env["AGX_CONFIG"];
+  else process.env["AGX_CONFIG"] = priorRoster;
   for (const server of servers.splice(0)) await server.stop(true);
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
-  if (priorUrl === undefined) delete process.env.JEV_URL;
-  else process.env.JEV_URL = priorUrl;
-  if (priorHome === undefined) delete process.env.HOME;
-  else process.env.HOME = priorHome;
-  if (priorStateDir === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = priorStateDir;
-  if (priorTypesafeKey === undefined) delete process.env.TYPESAFE_API_KEY;
-  else process.env.TYPESAFE_API_KEY = priorTypesafeKey;
+  if (priorUrl === undefined) delete process.env["JEV_URL"];
+  else process.env["JEV_URL"] = priorUrl;
+  if (priorHome === undefined) delete process.env["HOME"];
+  else process.env["HOME"] = priorHome;
+  if (priorStateDir === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = priorStateDir;
+  if (priorTypesafeKey === undefined) delete process.env["TYPESAFE_API_KEY"];
+  else process.env["TYPESAFE_API_KEY"] = priorTypesafeKey;
 });
 
 describe("retired Jev endpoint overrides", () => {
@@ -330,13 +330,13 @@ describe("capability constrained routing", () => {
         );
         expect(selected.route).toBe("codex");
         const criteria = server.request()?.questions.worker.criteria ?? {};
-        expect(typeof criteria.mechanical).toBe("string");
-        expect(typeof criteria.localized).toBe("string");
-        expect(typeof criteria.cross_module).toBe("string");
+        expect(typeof criteria["mechanical"]).toBe("string");
+        expect(typeof criteria["localized"]).toBe("string");
+        expect(typeof criteria["cross_module"]).toBe("string");
         expect(
           Object.keys(criteria).some((id) => id.startsWith("model_")),
         ).toBe(false);
-        expect(server.request()?.state.routes).toBeUndefined();
+        expect(server.request()?.state["routes"]).toBeUndefined();
       });
     }
   }
@@ -440,8 +440,8 @@ describe("capability constrained routing", () => {
     const successSkew = await capture(["accept", "accept", "accept", "accept"]);
     const empty = await capture([]);
     const inverted = await capture(["reject", "reject", "reject", "reject"]);
-    expect(empty).toEqual(successSkew);
-    expect(inverted).toEqual(successSkew);
+    expect(empty).toStrictEqual(successSkew);
+    expect(inverted).toStrictEqual(successSkew);
   });
 
   test("historical Sol 6.1 grades cannot alter class-based selection", async () => {
@@ -506,7 +506,7 @@ describe("capability constrained routing", () => {
     const server = startServer("localized", { localized: 1 });
     expect((await route("owner ruling replay")).id).toBe(LOCALIZED_SELECTION);
     const request = server.request();
-    expect(request?.state.history).toBeUndefined();
+    expect(request?.state["history"]).toBeUndefined();
     expect(request?.state.task.length).toBeLessThanOrEqual(2400);
     expect(request?.questions.worker.instructions).toContain(ROUTING_OBJECTIVE);
     expect(request?.questions.worker.instructions).toContain(
@@ -519,7 +519,7 @@ describe("capability constrained routing", () => {
     expect(classCriteria).toContain("mechanical");
     expect(classCriteria).toContain("localized");
     expect(classCriteria).toContain("cross_module");
-    expect(request?.state.routes).toBeUndefined();
+    expect(request?.state["routes"]).toBeUndefined();
     expect(JSON.stringify(request?.state)).not.toMatch(
       /windows|used_percent|elapsed_fraction|pace/u,
     );
@@ -546,11 +546,11 @@ describe("capability constrained routing", () => {
     expect(request.state).not.toHaveProperty("task_size");
     expect(request.state).not.toHaveProperty("published_task_metrics");
     expect(
-      server.request()?.questions.worker.criteria.mechanical,
+      server.request()?.questions.worker.criteria["mechanical"],
     ).toBeDefined();
     const filters = z
       .array(z.object({ reason: z.string(), removed: z.array(z.unknown()) }))
-      .safeParse(routingEvents().events.at(-1)?.audit?.filters);
+      .safeParse(routingEvents().events.at(-1)?.audit?.["filters"]);
     if (!filters.success) expect.unreachable("missing routing filter audit");
     expect(
       filters.data.find(
@@ -651,10 +651,10 @@ describe("capability constrained routing", () => {
       parsed.ticket.timeout_s,
     );
     expect(selected.id).toBe("terra-high");
-    expect(server.request()?.state.routes).toBeUndefined();
+    expect(server.request()?.state["routes"]).toBeUndefined();
     expect(server.request()?.state).not.toHaveProperty("task_size");
     expect(
-      server.request()?.questions.worker.criteria.cross_module,
+      server.request()?.questions.worker.criteria["cross_module"],
     ).toBeDefined();
     expect(
       Object.keys(server.request()?.questions.worker.criteria ?? {}).some(
@@ -699,11 +699,11 @@ describe("capability constrained routing", () => {
     const selected = await route("comparable routing replay");
     expect(selected.id).toBe(LOCALIZED_SELECTION);
     const request = server.request();
-    expect(request?.state.routes).toBeUndefined();
+    expect(request?.state["routes"]).toBeUndefined();
     expect(JSON.stringify(request?.state)).not.toMatch(
       /windows|used_percent|elapsed_fraction|pace/u,
     );
-    expect(request?.questions.worker.criteria.localized).toBeDefined();
+    expect(request?.questions.worker.criteria["localized"]).toBeDefined();
 
     const started = appendStarted(selected.id);
     expect(started?.kind).toBe("started");
@@ -722,8 +722,10 @@ describe("capability constrained routing", () => {
 
     const selected = await route("exclude a capped route");
     expect(selected.route).toBe("codex");
-    expect(server.request()?.state.routes).toBe(undefined);
-    expect(server.request()?.questions.worker.criteria.localized).toBeDefined();
+    expect(server.request()?.state["routes"]).toBe(undefined);
+    expect(
+      server.request()?.questions.worker.criteria["localized"],
+    ).toBeDefined();
     expect(
       Object.keys(server.request()?.questions.worker.criteria ?? {}).some(
         (id) => id.startsWith("model_"),
@@ -753,7 +755,7 @@ describe("capability constrained routing", () => {
     const server = startServer("localized", { localized: 1 });
 
     const selected = await route("stale usage replay");
-    expect(server.request()?.state.routes).toBeUndefined();
+    expect(server.request()?.state["routes"]).toBeUndefined();
     appendStarted(selected.id);
   });
 
@@ -767,11 +769,11 @@ describe("capability constrained routing", () => {
     expect(message).toContain('Jev choice "not-a-roster-row"');
     expect(message).toContain("no row is substituted");
     expect(event?.source).toBe("refused-invalid-class");
-    expect(event?.audit?.choice_probabilities).toEqual({
+    expect(event?.audit?.["choice_probabilities"]).toStrictEqual({
       "not-a-roster-row": 1,
     });
-    expect(event?.audit?.usage_snapshot).toBeDefined();
-    expect(server.request()?.state.routes).toBeUndefined();
+    expect(event?.audit?.["usage_snapshot"]).toBeDefined();
+    expect(server.request()?.state["routes"]).toBeUndefined();
   });
 });
 
@@ -860,8 +862,8 @@ test("route contract: Jev payload hides roster rows while classifying the ticket
       );
   }
   expect(injected).not.toMatch(/\b(low|medium|high|xhigh|max|effort)\b/iu);
-  expect(Object.keys(request.questions)).toEqual(["worker"]);
-  expect(Object.keys(request.questions.worker.criteria)).toEqual([
+  expect(Object.keys(request.questions)).toStrictEqual(["worker"]);
+  expect(Object.keys(request.questions.worker.criteria)).toStrictEqual([
     "mechanical",
     "localized",
     "cross_module",
@@ -979,7 +981,7 @@ test("a missing worker answer is refused and recorded, with no default row", asy
   const { message, event } = await expectRefusal("missing answer fixture");
   expect(message).toContain('no answer for question "worker"');
   expect(event?.source).toBe("refused-missing-answer");
-  expect(event?.audit?.answer).toBeNull();
+  expect(event?.audit?.["answer"]).toBeNull();
 });
 
 test("an HTTP error from Jev is refused naming the status", async () => {
@@ -994,7 +996,7 @@ test("an HTTP error from Jev is refused naming the status", async () => {
   );
   expect(message).toContain("upstream down");
   expect(event?.source).toBe("refused-http-503");
-  expect(event?.audit?.http_status).toBe(503);
+  expect(event?.audit?.["http_status"]).toBe(503);
 });
 
 test("a 200 reply that is not a valid answer object is refused", async () => {
@@ -1089,7 +1091,7 @@ test("every shipped Jev option is readable and keeps its row measurements", asyn
     );
   }
   for (const row of rows) expect(row).not.toHaveProperty("use_for");
-  expect(optionOrder.map((row) => row.id)).toEqual(
+  expect(optionOrder.map((row) => row.id)).toStrictEqual(
     rows
       .toSorted(
         (a, b) =>
@@ -1110,7 +1112,7 @@ test("every shipped Jev option is readable and keeps its row measurements", asyn
       price_cached_in: row.price_cached_in,
       price_out: row.price_out,
     })),
-  ).toEqual(measurements);
+  ).toStrictEqual(measurements);
   for (const text of texts) {
     expect(text).not.toMatch(/(?:^|[.!?]\s*)-/u);
     expect(text).not.toMatch(/\s's\s/u);
@@ -1248,40 +1250,40 @@ test("audit retains class probabilities, the bar, qualifying rows, and determini
   const journal = routingEvents();
   const decision = journal.events.at(-1);
   const audit = decision?.audit;
-  expect(audit?.input).toEqual(server.rawRequest());
-  expect(audit?.input_sha256).toBe(
+  expect(audit?.["input"]).toStrictEqual(server.rawRequest());
+  expect(audit?.["input_sha256"]).toBe(
     createHash("sha256")
       .update(server.rawBody() ?? "")
       .digest("hex"),
   );
-  expect(audit?.input_truncated).toBe(false);
-  expect(audit?.requirement_class).toBe("localized");
-  expect(audit?.tb4_bar).toBe(15);
-  expect(audit?.qualifying_rows).toContain("terra-low");
-  expect(audit?.selected_row).toBe(LOCALIZED_SELECTION);
-  expect(typeof audit?.credit_covered).toBe("boolean");
-  expect(Array.isArray(audit?.ordered_candidate_ids)).toBe(true);
+  expect(audit?.["input_truncated"]).toBe(false);
+  expect(audit?.["requirement_class"]).toBe("localized");
+  expect(audit?.["tb4_bar"]).toBe(15);
+  expect(audit?.["qualifying_rows"]).toContain("terra-low");
+  expect(audit?.["selected_row"]).toBe(LOCALIZED_SELECTION);
+  expect(typeof audit?.["credit_covered"]).toBe("boolean");
+  expect(Array.isArray(audit?.["ordered_candidate_ids"])).toBe(true);
   const orderedCandidateIds = z
     .array(z.string())
-    .safeParse(audit?.ordered_candidate_ids);
+    .safeParse(audit?.["ordered_candidate_ids"]);
   expect(orderedCandidateIds.success).toBe(true);
   if (orderedCandidateIds.success)
     expect(orderedCandidateIds.data[0]).toBe(selected.id);
-  expect(audit?.anonymization_map).toBeUndefined();
-  expect(audit?.measured_evidence).toBeUndefined();
-  expect(audit?.choice_probabilities).toEqual({ localized: 1 });
+  expect(audit?.["anonymization_map"]).toBeUndefined();
+  expect(audit?.["measured_evidence"]).toBeUndefined();
+  expect(audit?.["choice_probabilities"]).toStrictEqual({ localized: 1 });
   expect(selected.id).toBe(LOCALIZED_SELECTION);
   expect(
-    server.rawRequest()?.questions.worker.criteria.localized,
+    server.rawRequest()?.questions.worker.criteria["localized"],
   ).toBeDefined();
   const started = appendStarted(selected.id);
   if (started?.kind === "started")
-    expect(pickAuditOf(started).audit).toEqual(audit ?? {});
+    expect(pickAuditOf(started).audit).toStrictEqual(audit ?? {});
 });
 
 test("configured brief limit preserves short briefs and declares line-boundary cuts", async () => {
   await isolateState();
-  const config = process.env.AGX_CONFIG;
+  const config = process.env["AGX_CONFIG"];
   if (config === undefined) expect.unreachable("missing fixture config");
   await writeFile(
     config,
@@ -1307,7 +1309,7 @@ test("configured brief limit preserves short briefs and declares line-boundary c
     task_truncation_notice:
       "The task is truncated; omitted text is not evidence of missing input.",
   });
-  expect(routingEvents().events.at(-1)?.audit?.input_truncated).toBe(true);
+  expect(routingEvents().events.at(-1)?.audit?.["input_truncated"]).toBe(true);
   expect(server.rawRequest()?.questions.worker.instructions).not.toContain(
     "reason_code",
   );
@@ -1327,9 +1329,9 @@ test("route contract: the selected row depends on the ticket class, and the choi
     const row = await route(`ticket-class:${ticketClass}`);
     const request = server.rawRequest();
     const criteria = request?.questions.worker.criteria ?? {};
-    expect(typeof criteria.mechanical).toBe("string");
-    expect(typeof criteria.localized).toBe("string");
-    expect(typeof criteria.cross_module).toBe("string");
+    expect(typeof criteria["mechanical"]).toBe("string");
+    expect(typeof criteria["localized"]).toBe("string");
+    expect(typeof criteria["cross_module"]).toBe("string");
     expect(Object.keys(criteria).some((id) => id.startsWith("model_"))).toBe(
       false,
     );
@@ -1362,22 +1364,22 @@ test("bar_unmet audits and selects the highest TB4 row inside the published time
   });
   const audit = routingEvents().events.at(-1)?.audit;
   expect(selected.id).toBe("terra-high");
-  expect(audit?.requirement_class).toBe("cross_module");
-  expect(audit?.tb4_bar).toBe(40);
-  expect(audit?.qualifying_rows).toEqual([]);
-  expect(audit?.bar_unmet).toBe(true);
-  expect(audit?.selected_row).toBe(selected.id);
+  expect(audit?.["requirement_class"]).toBe("cross_module");
+  expect(audit?.["tb4_bar"]).toBe(40);
+  expect(audit?.["qualifying_rows"]).toStrictEqual([]);
+  expect(audit?.["bar_unmet"]).toBe(true);
+  expect(audit?.["selected_row"]).toBe(selected.id);
   expect(server.calls()).toBe(1);
 });
 
 test("Jev transport failure is refused naming the failed request, with no default row", async () => {
   await isolateState();
-  process.env.JEV_URL = "http://127.0.0.1:1/unreachable";
+  process.env["JEV_URL"] = "http://127.0.0.1:1/unreachable";
   const { message, event } = await expectRefusal("unreachable Jev fixture");
   expect(message).toStartWith("route refused: Jev request failed: ");
   expect(message).toContain("no row is substituted");
   expect(event?.source).toBe("refused-request-failed");
-  expect(event?.audit?.request_failure).not.toBeNull();
+  expect(event?.audit?.["request_failure"]).not.toBeNull();
   expect(Object.hasOwn(loadedRosterShape(await loadRoster()), "default")).toBe(
     false,
   );
@@ -1385,8 +1387,8 @@ test("Jev transport failure is refused naming the failed request, with no defaul
 
 test("a missing Jev key is refused on one line that ends with the command storing it", async () => {
   const { root } = await isolateState();
-  delete process.env.TYPESAFE_API_KEY;
-  const priorPath = process.env.PATH;
+  delete process.env["TYPESAFE_API_KEY"];
+  const priorPath = process.env["PATH"];
   const bin = join(root, "bin");
   await mkdir(bin, { recursive: true });
   // Replays fnox 1.50.0: `get` on a machine whose global config has no such secret; one provider.
@@ -1395,9 +1397,9 @@ test("a missing Jev key is refused on one line that ends with the command storin
     "#!/bin/sh\nif [ \"$1\" = provider ]; then echo age; exit 0; fi\necho \"Error: fnox::secret::not_found (https://fnox.jdx.dev)\n\n  × Secret 'TYPESAFE_API_KEY' not found in profile 'default'\" >&2\nexit 1\n",
     { mode: 0o755 },
   );
-  process.env.PATH = `${bin}:${priorPath ?? ""}`;
+  process.env["PATH"] = `${bin}:${priorPath ?? ""}`;
   const refused = await expectRefusal("missing key fixture").finally(() => {
-    process.env.PATH = priorPath;
+    process.env["PATH"] = priorPath;
   });
   expect(refused.message).toContain("fnox config has no TYPESAFE_API_KEY; ");
   expect(refused.message).toContain("no row is substituted");
@@ -1415,8 +1417,8 @@ test("a valid Jev pick is selected and recorded as before", async () => {
   expect(event?.row).toBe(selected.id);
   expect(event?.source).toBe("jev-classified");
   expect(event?.outcome).toBe("selected");
-  expect(event?.audit?.selection_mode).toBe("class");
-  expect(event?.audit?.requirement_class).toBe("localized");
+  expect(event?.audit?.["selection_mode"]).toBe("class");
+  expect(event?.audit?.["requirement_class"]).toBe("localized");
 });
 
 const auditFields = [
@@ -1455,8 +1457,8 @@ for (const choice of ["localized", "not-a-class"]) {
     const decision = routingEvents().events.at(-1);
     for (const field of auditFields)
       expect(Object.hasOwn(decision?.audit ?? {}, field)).toBe(true);
-    expect(decision?.audit?.raw_reply).toContain(choice);
-    expect(decision?.audit?.ticket_path).toBe("/fixture/ticket.md");
+    expect(decision?.audit?.["raw_reply"]).toContain(choice);
+    expect(decision?.audit?.["ticket_path"]).toBe("/fixture/ticket.md");
     expect(JSON.stringify(decision)).not.toContain("TYPESAFE_API_KEY");
   });
 }
@@ -1476,9 +1478,9 @@ test("refusal and pre-start failure retain full audit fields without a started r
       {
         env: {
           ...subprocessEnvironment(),
-          ...(process.env.JEV_URL === undefined
+          ...(process.env["JEV_URL"] === undefined
             ? {}
-            : { JEV_URL: process.env.JEV_URL }),
+            : { JEV_URL: process.env["JEV_URL"] }),
           TYPESAFE_API_KEY: "routing-fixture-secret",
         },
         stdout: "pipe",
@@ -1498,13 +1500,14 @@ test("refusal and pre-start failure retain full audit fields without a started r
     );
     // A pre-start failure row references its decision; the full audit is
     // stored once, on the pick row carrying the same decision_id.
-    const decisionId = event?.audit?.decision_id;
+    const decisionId = event?.audit?.["decision_id"];
     const stored = routingEvents().events.find(
       (row) =>
-        row.audit?.decision_id === decisionId && row.audit?.input !== undefined,
+        row.audit?.["decision_id"] === decisionId &&
+        row.audit?.["input"] !== undefined,
     );
     if (masked.length === 0)
-      expect(event?.audit).toEqual({
+      expect(event?.audit).toStrictEqual({
         decision_id: decisionId,
         outcome_kind: "held",
         exit: 1,
@@ -1534,7 +1537,7 @@ test("route: ticket min_effort removes rows below it", async () => {
         after: z.array(z.string()),
       }),
     )
-    .safeParse(routingEvents().events.at(-1)?.audit?.filters);
+    .safeParse(routingEvents().events.at(-1)?.audit?.["filters"]);
   expect(filters.success).toBe(true);
   if (!filters.success) return;
   const filter = filters.data.find(
@@ -1595,7 +1598,7 @@ test("class criteria are pairwise distinct: no shared sentence, each states its 
       const other = sentences(criteria[second] ?? "");
       expect(
         [...sentences(criteria[first] ?? "")].filter((part) => other.has(part)),
-      ).toEqual([]);
+      ).toStrictEqual([]);
     }
 });
 
@@ -1718,7 +1721,7 @@ test("a close class call prints one min_class hint without changing the row, and
     return {
       row: row.id,
       text,
-      margin: routingEvents().events.at(-1)?.audit?.top_margin,
+      margin: routingEvents().events.at(-1)?.audit?.["top_margin"],
     };
   };
   const plain = { path: "/t.md", sha256: "" };
@@ -1808,11 +1811,11 @@ test("a return with a small lead is set aside and the likeliest class routes; a 
   for (const reason of ["split", "uncheckable", "contradiction"]) {
     const near = await routed(reason, { mechanical: 0.4, [reason]: 0.5 });
     expect(near.result).toMatchObject({ kind: "selected" });
-    expect(near.audit?.set_aside_return).toBe(reason);
-    expect(near.audit?.set_aside_margin).toBeCloseTo(0.1);
+    expect(near.audit?.["set_aside_return"]).toBe(reason);
+    expect(near.audit?.["set_aside_margin"]).toBeCloseTo(0.1);
     const clear = await routed(reason, { mechanical: 0.3, [reason]: 0.6 });
     expect(clear.result).toMatchObject({ kind: "refused", exitCode: 2 });
-    expect(clear.audit?.set_aside_return).toBeNull();
-    expect(clear.audit?.selection_mode).toBe("refusal");
+    expect(clear.audit?.["set_aside_return"]).toBeNull();
+    expect(clear.audit?.["selection_mode"]).toBe("refusal");
   }
 });

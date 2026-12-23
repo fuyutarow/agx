@@ -14,7 +14,7 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { startFakeJev } from "#tests/fake-jev.ts";
 
 const jev = startFakeJev();
-afterAll(() => jev.stop());
+afterAll(async () => jev.stop());
 
 const roots: string[] = [];
 afterEach(() => {
@@ -95,7 +95,7 @@ function fixture() {
   ]);
   const env: NodeJS.ProcessEnv = {
     ...subprocessEnvironment(),
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     HOME: home,
     XDG_CONFIG_HOME: join(home, "config"),
     XDG_STATE_HOME: join(home, "state"),

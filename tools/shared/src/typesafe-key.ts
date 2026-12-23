@@ -1,11 +1,12 @@
 // The TypeSafe (Jev) API key, found in ONE place for every caller: dispatch's auto pick and, later,
-// repo-retrieve's judge. Zero-dep like the hooks (Bun only).
+// repo-retrieve's judge.
 //
 // Order: TYPESAFE_API_KEY in the environment (a caller under `fnox exec`), then `fnox get` (the
 // machine's secret store: macOS Keychain on the Mac, an age file on WSL — ~/.config/fnox), then the
 // legacy ~/.config/typesafe/.env. Each miss is named, so "no key" always says where it looked, and
 // a fnox miss says which kind it was, because each kind has a different repair command.
 // The key is returned to the caller only; it is never printed, logged or put in argv.
+import { Result, TaggedError } from "better-result";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -17,19 +18,25 @@ export type FnoxMiss =
   | { kind: "no-secret" }
   | { kind: "failed"; detail: string };
 
-export type KeyLookup =
-  | { ok: true; key: string; source: "env" | "fnox" | "file" }
-  | { ok: false; reason: string; fnox: FnoxMiss; recover?: string };
+/** A secret and which of the places held it. */
+export type Secret = { key: string; source: "env" | "fnox" | "file" };
+
+/** No place holds the secret; the message names every place, and `recover` is the command that stores it. */
+export class SecretMissing extends TaggedError("SecretMissing")<{
+  message: string;
+  fnox: FnoxMiss;
+  recover: string | undefined;
+}> {}
 
 const legacyFile = (): string =>
-  join(process.env.HOME ?? homedir(), ".config/typesafe/.env");
+  join(process.env["HOME"] ?? homedir(), ".config/typesafe/.env");
 
 const fnoxBin = (): string | null =>
-  Bun.which("fnox", { PATH: process.env.PATH ?? "" });
+  Bun.which("fnox", { PATH: process.env["PATH"] ?? "" });
 
 function fnoxRun(args: string[]) {
   return Bun.spawnSync([fnoxBin() ?? "fnox", ...args], {
-    cwd: process.env.HOME ?? homedir(),
+    cwd: process.env["HOME"] ?? homedir(),
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
@@ -40,7 +47,7 @@ function fnoxRun(args: string[]) {
 /** fnox's own error text as one bounded line. A failed lookup never holds the value. */
 function fnoxError(stderr: string): string {
   const text = stderr
-    .replaceAll(process.env.HOME ?? homedir(), "~")
+    .replaceAll(process.env["HOME"] ?? homedir(), "~")
     .replaceAll(/[│×]/gu, " ")
     .replaceAll(/\s+/gu, " ")
     .trim();
@@ -50,32 +57,28 @@ function fnoxError(stderr: string): string {
   return (message ?? text).slice(0, 200).trim();
 }
 
-function fromFnox(
-  name: string,
-): { ok: true; key: string } | { ok: false; miss: FnoxMiss } {
+/** fnox gave no value; `miss` says which repair applies. */
+class FnoxMissed extends TaggedError("FnoxMissed")<{ miss: FnoxMiss }> {}
+
+function fromFnox(name: string): Result<string, FnoxMissed> {
+  const missed = (miss: FnoxMiss) => Result.err(new FnoxMissed({ miss }));
   const r = fnoxRun(["get", name]);
   if (r.exitCode !== 0) {
     const error = fnoxError(r.stderr.toString());
     if (error.startsWith("No configuration file found"))
-      return { ok: false, miss: { kind: "no-config" } };
+      return missed({ kind: "no-config" });
     if (/^Secret \S+ not found/u.test(error))
-      return { ok: false, miss: { kind: "no-secret" } };
+      return missed({ kind: "no-secret" });
     const exit = `fnox exit ${r.exitCode ?? "killed"}`;
-    return {
-      ok: false,
-      miss: {
-        kind: "failed",
-        detail: error === "" ? exit : `${exit}: ${error}`,
-      },
-    };
+    return missed({
+      kind: "failed",
+      detail: error === "" ? exit : `${exit}: ${error}`,
+    });
   }
   const key = r.stdout.toString().trim();
   return key === ""
-    ? {
-        ok: false,
-        miss: { kind: "failed", detail: "fnox returned an empty value" },
-      }
-    : { ok: true, key };
+    ? missed({ kind: "failed", detail: "fnox returned an empty value" })
+    : Result.ok(key);
 }
 
 function fromLegacyFile(): string | undefined {
@@ -124,36 +127,42 @@ export function resolveSecret(
   environment: NodeJS.ProcessEnv,
   file: () => string | undefined,
   fileDescription: string,
-): KeyLookup {
+): Result<Secret, SecretMissing> {
   const env = environment[name];
   if (env !== undefined && env !== "")
-    return { ok: true, key: env, source: "env" };
+    return Result.ok({ key: env, source: "env" });
   const fnox =
     fnoxBin() === null
-      ? { ok: false as const, miss: { kind: "not-installed" as const } }
+      ? Result.err(new FnoxMissed({ miss: { kind: "not-installed" } }))
       : fromFnox(name);
-  if (fnox.ok) return { ok: true, key: fnox.key, source: "fnox" };
+  if (fnox.isOk()) return Result.ok({ key: fnox.value, source: "fnox" });
   const key = file();
-  if (key !== undefined) return { ok: true, key, source: "file" };
-  return {
-    ok: false,
-    reason: `no ${name} (env unset; ${missText(name, fnox.miss)}; ${fileDescription})`,
-    fnox: fnox.miss,
-  };
+  if (key !== undefined) return Result.ok({ key, source: "file" });
+  return Result.err(
+    new SecretMissing({
+      message: `no ${name} (env unset; ${missText(name, fnox.error.miss)}; ${fileDescription})`,
+      fnox: fnox.error.miss,
+      recover: undefined,
+    }),
+  );
 }
 
 /**
  * The key and where it came from, or why none was found (every place tried is named) and the
  * command that stores it.
  */
-export function typesafeKey(): KeyLookup {
-  const lookup = resolveSecret(
+export function typesafeKey(): Result<Secret, SecretMissing> {
+  return resolveSecret(
     "TYPESAFE_API_KEY",
     process.env,
     fromLegacyFile,
     `${legacyFile()} absent or without the key`,
+  ).mapError(
+    ({ message, fnox }) =>
+      new SecretMissing({
+        message,
+        fnox,
+        recover: fnoxRecovery("TYPESAFE_API_KEY", fnox),
+      }),
   );
-  return lookup.ok
-    ? lookup
-    : { ...lookup, recover: fnoxRecovery("TYPESAFE_API_KEY", lookup.fnox) };
 }

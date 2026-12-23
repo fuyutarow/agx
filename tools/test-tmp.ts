@@ -25,8 +25,8 @@ for (const key of [
   "TYPESAFE_API_KEY",
 ])
   delete process.env[key];
-delete process.env.MISE_NO_CONFIG;
-delete process.env.MISE_PARANOID;
+delete process.env["MISE_NO_CONFIG"];
+delete process.env["MISE_PARANOID"];
 for (const key of [
   "MISE_CONFIG_DIR",
   "MISE_GLOBAL_CONFIG_FILE",
@@ -44,11 +44,11 @@ const tempRootIsInHome =
     !tempFromHome.startsWith(`..${sep}`));
 // Test scratch under the real home can make mise discover host-global config despite path overrides.
 if (process.platform !== "win32" && tempRootIsInHome)
-  process.env.TMPDIR = "/tmp";
+  process.env["TMPDIR"] = "/tmp";
 
 await import("@agx/shared/test-tmp.ts");
 
-const tempRoot = process.env.TMPDIR ?? tmpdir();
+const tempRoot = process.env["TMPDIR"] ?? tmpdir();
 
 async function guardReasonNetwork(root: string): Promise<void> {
   const bin = join(root, "guard-bin");
@@ -62,18 +62,19 @@ async function guardReasonNetwork(root: string): Promise<void> {
     );
     await chmod(stub, 0o755);
   }
-  process.env.PATH = `${bin}${process.platform === "win32" ? ";" : ":"}${process.env.PATH ?? ""}`;
+  process.env["PATH"] =
+    `${bin}${process.platform === "win32" ? ";" : ":"}${process.env["PATH"] ?? ""}`;
 }
 
 await guardReasonNetwork(tempRoot);
 let previousPath: string | undefined;
 beforeEach(async () => {
-  previousPath = process.env.PATH;
+  previousPath = process.env["PATH"];
   await guardReasonNetwork(tmpdir());
 });
 afterEach(() => {
-  if (previousPath === undefined) delete process.env.PATH;
-  else process.env.PATH = previousPath;
+  if (previousPath === undefined) delete process.env["PATH"];
+  else process.env["PATH"] = previousPath;
 });
 
 // Give agx a temporary default; fixtures can override it in their own child env.

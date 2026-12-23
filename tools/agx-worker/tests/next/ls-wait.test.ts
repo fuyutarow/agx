@@ -106,7 +106,7 @@ test("--wait on a running run returns its row after an ended record is appended"
   );
   expect(await child.exited).toBe(0);
   const rows = Rows.safeParse(await new Response(child.stdout).text());
-  expect(rows.success && rows.data).toEqual([
+  expect(rows.success && rows.data).toStrictEqual([
     { id: "run-live", state: "ended" },
   ]);
 });
@@ -135,7 +135,7 @@ test("--wait on a ticket ignores old ended runs and waits for its running run", 
   );
   expect(await child.exited).toBe(0);
   const rows = Rows.safeParse(await new Response(child.stdout).text());
-  expect(rows.success && rows.data).toEqual([
+  expect(rows.success && rows.data).toStrictEqual([
     { id: "run-live", state: "ended" },
   ]);
 });
@@ -150,7 +150,7 @@ test("--wait on a ticket with only old ended runs waits for a new run to end", a
   );
   expect(await child.exited).toBe(0);
   const rows = Rows.safeParse(await new Response(child.stdout).text());
-  expect(rows.success && rows.data).toEqual([
+  expect(rows.success && rows.data).toStrictEqual([
     { id: "run-new", state: "ended" },
   ]);
 });
@@ -160,7 +160,7 @@ test("--wait returns a run whose process died without an ended record as ended l
   const child = await spawnWait(root, "run-gone", "--json");
   expect(await child.exited).toBe(0);
   const rows = Rows.safeParse(await new Response(child.stdout).text());
-  expect(rows.success && rows.data).toEqual([
+  expect(rows.success && rows.data).toStrictEqual([
     { id: "run-gone", state: "ended" },
   ]);
 });
@@ -183,7 +183,7 @@ test("--wait writes no file", async () => {
   await (
     await spawnWait(root, "run-done")
   ).exited;
-  expect(readdirSync(join(root, "state"))).toEqual(["records.jsonl"]);
+  expect(readdirSync(join(root, "state"))).toStrictEqual(["records.jsonl"]);
   expect(readFileSync(join(root, "state", "records.jsonl"), "utf8")).toBe(
     before,
   );

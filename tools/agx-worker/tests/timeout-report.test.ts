@@ -13,7 +13,7 @@ import { startFakeJev } from "#tests/fake-jev.ts";
 
 // Routed runs call Jev; the loopback fake keeps them hermetic.
 const jev = startFakeJev();
-afterAll(() => jev.stop());
+afterAll(async () => jev.stop());
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0))

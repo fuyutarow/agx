@@ -48,7 +48,7 @@ async function fixture(custom?: string) {
     JJ_CONFIG: "",
     JJ_USER: "Fixture",
     JJ_EMAIL: "fixture@example.com",
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     TKT_RECORDS: records,
   };
   async function run(
@@ -102,7 +102,8 @@ async function fixture(custom?: string) {
   );
   await chmod(shim, 0o755);
   await writeFile(records, "[]");
-  const tkt = (args: string[]) => run([bun, cli, ...args, "--repo", repo]);
+  const tkt = async (args: string[]) =>
+    run([bun, cli, ...args, "--repo", repo]);
   const record = (ticket: string, extra: object = {}) => ({
     id: `run-${ticket}`,
     ticket,
@@ -171,14 +172,14 @@ test("gc modes preserve effects and JSON uses the workspace envelope", async () 
       expect(value.counts["would-collect"]).toBe(
         lines.filter((line) => line.startsWith("would-collect\t")).length,
       );
-      expect(value.broken).toEqual([]);
+      expect(value.broken).toStrictEqual([]);
       expect(value.complete).toBe(true);
     }
   }
 });
 function stateTestEnv(): NodeJS.ProcessEnv {
   const env = { ...subprocessEnvironment() };
-  delete env.AGX_NEXT_STATE_DIR;
+  delete env["AGX_NEXT_STATE_DIR"];
   return env;
 }
 

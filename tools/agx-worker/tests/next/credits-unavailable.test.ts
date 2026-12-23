@@ -83,11 +83,11 @@ function fakeClaude(root: string): { bin: string; calls: () => unknown[] } {
 }
 
 function isolatedWorkerEnvironment(root: string) {
-  process.env.HOME = root;
-  process.env.AGX_STATE_DIR = join(root, "state");
-  process.env.XDG_CONFIG_HOME = join(root, "config");
-  process.env.ANTHROPIC_API_KEY = "inline-test-secret";
-  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  process.env["HOME"] = root;
+  process.env["AGX_STATE_DIR"] = join(root, "state");
+  process.env["XDG_CONFIG_HOME"] = join(root, "config");
+  process.env["ANTHROPIC_API_KEY"] = "inline-test-secret";
+  delete process.env["ANTHROPIC_AUTH_TOKEN"];
 }
 
 function runConfig(root: string, claudeBin: string, extra = {}) {
@@ -134,7 +134,7 @@ test("the worker CLI defaults to stop: a credits failure ends as capacity on the
     new Response(child.stdout).text(),
   ]);
   expect(exit).toBe(75);
-  expect(claude.calls()).toEqual([{ key: true, token: false }]);
+  expect(claude.calls()).toStrictEqual([{ key: true, token: false }]);
   expect(
     decodedJson(
       z.looseObject({ outcome: z.string(), cause: z.string() }),
@@ -153,7 +153,7 @@ test("policy stop: a credits failure ends as capacity on the first attempt, writ
   const run = await runClaude(
     runConfig(root, claude.bin, { route: "claude-api" }),
   );
-  expect(claude.calls()).toEqual([{ key: true, token: false }]);
+  expect(claude.calls()).toStrictEqual([{ key: true, token: false }]);
   const relay = toRelay(run);
   expect(relay.outcome).toBe("capacity");
   expect(relay.cause).toBe("credits_unavailable");
@@ -175,8 +175,8 @@ function mechanicalJev(): void {
       }),
   });
   servers.push(server);
-  process.env.JEV_URL = `http://127.0.0.1:${server.port}/`;
-  process.env.TYPESAFE_API_KEY = "routing-fixture-secret";
+  process.env["JEV_URL"] = `http://127.0.0.1:${server.port}/`;
+  process.env["TYPESAFE_API_KEY"] = "routing-fixture-secret";
 }
 
 /** A policy file with the example's keys, only the two named rows kept, and the given credits policy. */
@@ -225,13 +225,13 @@ const Filter = z.looseObject({
 
 function lastFilters(): z.output<typeof Filter>[] {
   const audit = routingEvents().events.at(-1)?.audit;
-  return decoded(z.array(Filter), audit?.filters ?? []);
+  return decoded(z.array(Filter), audit?.["filters"] ?? []);
 }
 
 test("a fresh marker removes claude rows from routing under the default policy and the audit names the filter", async () => {
   const root = tempRoot();
   isolatedWorkerEnvironment(root);
-  process.env.AGX_CONFIG = await policyKeeping(
+  process.env["AGX_CONFIG"] = await policyKeeping(
     root,
     ["haiku-medium", "astra-medium"],
     undefined,
@@ -244,14 +244,14 @@ test("a fresh marker removes claude rows from routing under the default policy a
     (entry) => entry.reason === "claude-api credits unavailable",
   );
   expect(filter?.before).toContain("haiku-medium");
-  expect(filter?.after).toEqual(["astra-medium"]);
-  expect(filter?.removed.map((row) => row.row)).toEqual(["haiku-medium"]);
+  expect(filter?.after).toStrictEqual(["astra-medium"]);
+  expect(filter?.removed.map((row) => row.row)).toStrictEqual(["haiku-medium"]);
 });
 
 test("without a marker claude rows stay in routing and the filter removes nothing", async () => {
   const root = tempRoot();
   isolatedWorkerEnvironment(root);
-  process.env.AGX_CONFIG = await policyKeeping(
+  process.env["AGX_CONFIG"] = await policyKeeping(
     root,
     ["haiku-medium", "astra-medium"],
     undefined,
@@ -261,14 +261,14 @@ test("without a marker claude rows stay in routing and the filter removes nothin
   const filter = lastFilters().find(
     (entry) => entry.reason === "claude-api credits unavailable",
   );
-  expect(filter?.removed).toEqual([]);
+  expect(filter?.removed).toStrictEqual([]);
   expect(filter?.after).toContain("haiku-medium");
 });
 
 test("a stale marker no longer removes claude rows", async () => {
   const root = tempRoot();
   isolatedWorkerEnvironment(root);
-  process.env.AGX_CONFIG = await policyKeeping(
+  process.env["AGX_CONFIG"] = await policyKeeping(
     root,
     ["haiku-medium", "astra-medium"],
     undefined,
@@ -286,7 +286,7 @@ test("a stale marker no longer removes claude rows", async () => {
   const filter = lastFilters().find(
     (entry) => entry.reason === "claude-api credits unavailable",
   );
-  expect(filter?.removed).toEqual([]);
+  expect(filter?.removed).toStrictEqual([]);
 });
 
 const Receipt = z.looseObject({
@@ -385,12 +385,12 @@ if (internalClaude) {
   expect(routes[0]).toBe("claude");
   expect(routes.slice(1)).toHaveLength(1);
   expect(routes[1]).not.toBe("claude");
-  expect(claude.calls()).toEqual([{ key: true, token: false }]);
+  expect(claude.calls()).toStrictEqual([{ key: true, token: false }]);
   expect(
     readFileSync(join(root, "state", "claude-credits-unavailable"), "utf8"),
   ).toContain("credits unavailable");
   const receipt = decodedJson(Receipt, stdout.trim().split("\n").at(-1) ?? "");
-  expect(receipt.rows).toEqual(["haiku-medium", "astra-medium"]);
+  expect(receipt.rows).toStrictEqual(["haiku-medium", "astra-medium"]);
   expect(receipt.row).toBe("astra-medium");
 });
 

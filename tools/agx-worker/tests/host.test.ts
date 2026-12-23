@@ -47,8 +47,8 @@ function fixture() {
     XDG_STATE_HOME: join(root, "xdg-state"),
     XDG_CONFIG_HOME: join(root, "config"),
   };
-  delete env.AGX_CODEX_HOST_FILE;
-  delete env.AGX_NEXT_STATE_DIR;
+  delete env["AGX_CODEX_HOST_FILE"];
+  delete env["AGX_NEXT_STATE_DIR"];
   return {
     root,
     path,
@@ -68,7 +68,7 @@ function fixture() {
         {
           env: {
             ...env,
-            PATH: `${join(root, "bin")}:${process.env.PATH ?? ""}`,
+            PATH: `${join(root, "bin")}:${process.env["PATH"] ?? ""}`,
           },
           stdin: "ignore",
           stdout: "pipe",
@@ -91,7 +91,7 @@ test("public agx host check and exclusive declare round trip through the launch 
   using f = fixture();
   const absent = await f.invoke("check", "--json");
   expect(absent.exit, absent.stderr).toBe(1);
-  expect(checkOutput(absent.stdout)).toEqual({
+  expect(checkOutput(absent.stdout)).toStrictEqual({
     schema: 1,
     path: f.path,
     status: "absent",
@@ -101,16 +101,16 @@ test("public agx host check and exclusive declare round trip through the launch 
   expect(() => lstatSync(join(f.root, "state"))).toThrow("ENOENT");
   const reason = '  isolated "box"\nwith backslash \\ and 日本語  ';
   const created = await f.invoke("declare", "--unsandboxed-reason", reason);
-  expect(created).toEqual({ stdout: `${f.path}\n`, stderr: "", exit: 0 });
+  expect(created).toStrictEqual({ stdout: `${f.path}\n`, stderr: "", exit: 0 });
   expect(lstatSync(f.path).mode & 0o777).toBe(0o600);
   expect(lstatSync(join(f.root, "config/agx")).mode & 0o777).toBe(0o700);
-  expect(readCodexHostDeclaration(f.path)).toEqual({
+  expect(readCodexHostDeclaration(f.path)).toStrictEqual({
     kind: "valid",
     declaration: { unsandboxedReason: reason.trim() },
   });
   const checked = await f.invoke("check", "--json");
   expect(checked.exit, checked.stderr).toBe(0);
-  expect(checkOutput(checked.stdout)).toEqual({
+  expect(checkOutput(checked.stdout)).toStrictEqual({
     schema: 1,
     path: f.path,
     status: "valid",
@@ -190,25 +190,25 @@ test("retired path blocks creation; current valid file takes precedence without 
 
 test("unreadable and non-file paths are invalid, override path is honored", async () => {
   using f = fixture();
-  f.env.AGX_CODEX_HOST_FILE = join(f.root, "override");
-  mkdirSync(f.env.AGX_CODEX_HOST_FILE);
+  f.env["AGX_CODEX_HOST_FILE"] = join(f.root, "override");
+  mkdirSync(f.env["AGX_CODEX_HOST_FILE"]);
   expect((await f.invoke("check", "--json")).exit).toBe(2);
-  rmSync(f.env.AGX_CODEX_HOST_FILE, { recursive: true });
+  rmSync(f.env["AGX_CODEX_HOST_FILE"], { recursive: true });
   writeFileSync(
-    f.env.AGX_CODEX_HOST_FILE,
+    f.env["AGX_CODEX_HOST_FILE"],
     'schema = 1\nunsandboxed_reason = "box"\n',
   );
-  chmodSync(f.env.AGX_CODEX_HOST_FILE, 0o000);
+  chmodSync(f.env["AGX_CODEX_HOST_FILE"], 0o000);
   using _mode = {
     [Symbol.dispose]: () => {
-      chmodSync(f.env.AGX_CODEX_HOST_FILE ?? "", 0o600);
+      chmodSync(f.env["AGX_CODEX_HOST_FILE"] ?? "", 0o600);
     },
   };
   {
     const checked = await f.invoke("check", "--json");
     expect(checked.exit).toBe(2);
     expect(checkOutput(checked.stdout)).toMatchObject({
-      path: f.env.AGX_CODEX_HOST_FILE,
+      path: f.env["AGX_CODEX_HOST_FILE"],
       status: "invalid",
     });
   }
@@ -220,7 +220,9 @@ test("competing declares create exactly once", async () => {
     f.invoke("declare", "--unsandboxed-reason", "first"),
     f.invoke("declare", "--unsandboxed-reason", "second"),
   ]);
-  expect(results.map((r) => r.exit).toSorted((a, b) => a - b)).toEqual([0, 2]);
+  expect(results.map((r) => r.exit).toSorted((a, b) => a - b)).toStrictEqual([
+    0, 2,
+  ]);
   expect((await f.invoke("check", "--json")).exit).toBe(0);
 });
 

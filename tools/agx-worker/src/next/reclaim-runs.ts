@@ -123,7 +123,7 @@ export async function reclaimRuns(
   noPins = false,
   json = false,
 ): Promise<number> {
-  const automatic = process.env.AGX_RECLAIM_AUTOMATIC === "1";
+  const automatic = process.env["AGX_RECLAIM_AUTOMATIC"] === "1";
   if (!Number.isFinite(days) || days < 0) {
     process.stderr.write(
       "agx worker reclaim-runs: --older-than must be a nonnegative number of days\n",

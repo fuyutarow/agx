@@ -7,13 +7,13 @@ test("core running summary excludes ended rows and counts empty identities as un
   );
   expect(
     runningSummary([...rows, { state: "ended", dispatcher_session: "here" }]),
-  ).toEqual({
+  ).toStrictEqual({
     running: 6,
     unattributed: 3,
     sessions: { here: { here: 2, other: 4 }, elsewhere: { here: 1, other: 5 } },
     noSession: { here: 0, other: 6 },
   });
-  expect(runningSummary([])).toEqual({
+  expect(runningSummary([])).toStrictEqual({
     running: 0,
     unattributed: 0,
     sessions: {},

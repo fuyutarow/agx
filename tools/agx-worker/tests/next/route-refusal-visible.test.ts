@@ -21,13 +21,13 @@ afterAll(tempDirs.assertRemoved);
 
 const servers: ReturnType<typeof Bun.spawn>[] = [];
 const roots: string[] = [];
-const priorStateDir = process.env.AGX_STATE_DIR;
+const priorStateDir = process.env["AGX_STATE_DIR"];
 afterEach(() => {
   for (const server of servers.splice(0)) server.kill();
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
-  if (priorStateDir === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = priorStateDir;
+  if (priorStateDir === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = priorStateDir;
 });
 const scratch = async (prefix: string): Promise<string> => {
   const root = registerTempDir(
@@ -108,7 +108,7 @@ describe("agx-worker run", () => {
       chmodSync(mise, 0o755);
       const env = {
         ...subprocessEnvironment(),
-        PATH: `${commandBin}:${process.env.PATH}`,
+        PATH: `${commandBin}:${process.env["PATH"]}`,
         AGX_STATE_DIR: state,
         XDG_STATE_HOME: join(root, "agx-tmp"),
         JEV_URL: `http://127.0.0.1:${jevPort}/choice`,
@@ -188,7 +188,7 @@ describe("agx-worker run", () => {
       expect(
         records.some(
           (record) =>
-            record.kind === "refusal" &&
+            record["kind"] === "refusal" &&
             JSON.stringify(record).includes(meaning),
         ),
       ).toBe(true);
@@ -202,12 +202,14 @@ describe("agx-worker run", () => {
       expect(
         records.some(
           (record) =>
-            record.kind === "ended" &&
-            record.id === binding.id &&
-            record.outcome === "refused",
+            record["kind"] === "ended" &&
+            record["id"] === binding.id &&
+            record["outcome"] === "refused",
         ),
       ).toBe(true);
-      expect(records.some((record) => record.kind === "started")).toBe(false);
+      expect(records.some((record) => record["kind"] === "started")).toBe(
+        false,
+      );
     },
   );
 });

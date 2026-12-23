@@ -84,9 +84,11 @@ test("installed jj reads neither snapshot, import/export refs nor integrate oper
   expect(
     await jj([...JJ_READ_ARGS, "file", "show", "-r", "@", "tracked.txt"]),
   ).toBe("recorded\n");
-  expect(await files(join(repo, ".jj", "repo", "op_heads"))).toEqual(heads);
-  expect(await files(join(repo, ".git", "refs"))).toEqual(refs);
-  expect(await readFile(join(repo, ".git", "HEAD"))).toEqual(head);
+  expect(await files(join(repo, ".jj", "repo", "op_heads"))).toStrictEqual(
+    heads,
+  );
+  expect(await files(join(repo, ".git", "refs"))).toStrictEqual(refs);
+  expect(await readFile(join(repo, ".git", "HEAD"))).toStrictEqual(head);
   expect(await readFile(lock, "utf8")).toBe("ownerless fixture\n");
-  expect(checkPremises(["rev:@"], repo)).toEqual({ status: "ok" });
+  expect(checkPremises(["rev:@"], repo)).toStrictEqual({ status: "ok" });
 });

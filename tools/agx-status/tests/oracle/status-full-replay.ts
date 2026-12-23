@@ -17,12 +17,12 @@ const nonEmpty = (value: string | undefined): string | undefined =>
 
 function stateDir(env: NodeJS.ProcessEnv): string {
   const override =
-    nonEmpty(env.AGX_NEXT_STATE_DIR) ?? nonEmpty(env.AGX_STATE_DIR);
+    nonEmpty(env["AGX_NEXT_STATE_DIR"]) ?? nonEmpty(env["AGX_STATE_DIR"]);
   if (override !== undefined) return override;
   const stateHome =
-    env.XDG_STATE_HOME === ""
+    env["XDG_STATE_HOME"] === ""
       ? join(homedir(), ".local", "state")
-      : (env.XDG_STATE_HOME ?? join(homedir(), ".local", "state"));
+      : (env["XDG_STATE_HOME"] ?? join(homedir(), ".local", "state"));
   return join(stateHome, "agx-next");
 }
 
@@ -230,7 +230,7 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
       .text()
       .catch(() => null),
     Promise.all(
-      Object.values(paths).map((path) =>
+      Object.values(paths).map(async (path) =>
         stat(path)
           .then((info) => info.mtimeMs)
           .catch(() => 0),

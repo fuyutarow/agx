@@ -17,7 +17,7 @@ afterEach(async () => {
   await Promise.all(
     temporary
       .splice(0)
-      .map((root) => rm(root, { recursive: true, force: true })),
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -71,7 +71,7 @@ async function invoke(root: string, file: string, args: string[] = []) {
 
 async function releaseBytes(dir: string) {
   return Promise.all(
-    ["package.json", "CHANGELOG.md"].map((name) =>
+    ["package.json", "CHANGELOG.md"].map(async (name) =>
       Bun.file(join(dir, name)).text(),
     ),
   );
@@ -80,7 +80,7 @@ async function releaseBytes(dir: string) {
 test("canonical formatting round-trips through the shared schema", () => {
   const change = { bump: "minor", entry: "Add relay support" } as const;
   const parsed = parseChangeset(formatChangeset(change));
-  expect(parsed.isOk() && parsed.value).toEqual(change);
+  expect(parsed.isOk() && parsed.value).toStrictEqual(change);
   expect(ChangesetSchema.safeParse(change)).toMatchObject({
     success: true,
     data: change,
@@ -96,7 +96,7 @@ test.each([
   "---\r\nbump: patch\r\n---\r\n\r\nFix issue\r\n",
 ])("existing changeset bytes remain compatible: %j", (text) => {
   const parsed = parseChangeset(text);
-  expect(parsed.isOk() && parsed.value).toEqual({
+  expect(parsed.isOk() && parsed.value).toStrictEqual({
     bump: "patch",
     entry: "Fix issue",
   });
@@ -121,11 +121,11 @@ test("generator supports suite and scoped forms, keeps duplicate summaries, and 
     ["sample", "patch", "Same summary"],
   ])
     expect((await invoke(f.root, "changeset.ts", args)).exit).toBe(0);
-  expect(await readdir(f.changes)).toEqual([
+  expect(await readdir(f.changes)).toStrictEqual([
     "same-summary-2.md",
     "same-summary.md",
   ]);
-  expect(await lintChangesets(f.root)).toEqual([]);
+  expect(await lintChangesets(f.root)).toStrictEqual([]);
   const applied = await invoke(f.root, "apply.ts");
   expect(applied.exit, applied.stderr).toBe(0);
   expect(applied.stdout).toBe("VERSIONED suite@1.3.0 (2 changesets)\n");
@@ -149,8 +149,8 @@ test("malformed legacy changeset refuses before writing or consuming valid suite
   await Bun.write(join(f.dir, ".changes/bad.md"), "bump: huge\n\nBad\n");
   const before = await releaseBytes(f.dir);
   expect((await applyChangesets(f.root)).isErr()).toBe(true);
-  expect(await releaseBytes(f.dir)).toEqual(before);
-  expect(await readdir(f.changes)).toEqual(["valid.md"]);
+  expect(await releaseBytes(f.dir)).toStrictEqual(before);
+  expect(await readdir(f.changes)).toStrictEqual(["valid.md"]);
   expect(await lintChangesets(f.root)).toHaveLength(1);
 });
 
@@ -167,14 +167,14 @@ test("one suite apply consumes every in-flight member file with the highest bump
   );
   const frozen = await Bun.file(join(f.dir, "CHANGELOG.md")).text();
   const result = await applyChangesets(f.root);
-  expect(result.isOk() && result.value).toEqual({
+  expect(result.isOk() && result.value).toStrictEqual({
     pkg: "suite",
     version: "2.0.0",
     entries: 3,
   });
-  expect(await readdir(f.changes)).toEqual([]);
-  expect(await readdir(join(f.dir, ".changes"))).toEqual([]);
-  expect(await readdir(join(f.root, "tools/agx/.changes"))).toEqual([]);
+  expect(await readdir(f.changes)).toStrictEqual([]);
+  expect(await readdir(join(f.dir, ".changes"))).toStrictEqual([]);
+  expect(await readdir(join(f.root, "tools/agx/.changes"))).toStrictEqual([]);
   expect(await Bun.file(join(f.dir, "CHANGELOG.md")).text()).toBe(frozen);
   const log = await Bun.file(join(f.root, "CHANGELOG.md")).text();
   for (const entry of ["Suite fix", "Member feature", "Legacy suite break"])

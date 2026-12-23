@@ -9,18 +9,18 @@ import {
   minutesSinceLastResult,
 } from "#src/index.ts";
 
-const originalState = process.env.AGX_STATE_DIR;
+const originalState = process.env["AGX_STATE_DIR"];
 const dirs: string[] = [];
 function world() {
   const dir = mkdtempSync(join(tmpdir(), "agx-usehooks-facts-"));
   dirs.push(dir);
-  process.env.AGX_STATE_DIR = dir;
+  process.env["AGX_STATE_DIR"] = dir;
   mkdirSync(dir, { recursive: true });
   return { dir, ctx: { cwd: dir, repoRoot: dir, payload: {} } };
 }
 afterEach(() => {
-  if (originalState === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = originalState;
+  if (originalState === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = originalState;
   for (const dir of dirs.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });

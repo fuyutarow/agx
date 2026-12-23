@@ -59,7 +59,7 @@ function fixture() {
 
 const args = [process.execPath, cliPath, "worker"];
 const stats = (env: NodeJS.ProcessEnv) => {
-  const cwd = env.AGX_TEST_CWD!;
+  const cwd = env["AGX_TEST_CWD"]!;
   expect(cwd).toContain("agx-stats-corrupt-");
   return Bun.spawnSync([...args, "stats", "--usage", "jev", "--window", "7d"], {
     env,
@@ -166,7 +166,7 @@ test("a dated legacy file outside the window with a NUL-prefixed line is not rea
   expect(after.data.known_input_tokens).toBe(before.data.known_input_tokens);
   expect(after.data.known_output_tokens).toBe(before.data.known_output_tokens);
   expect(after.data.input_tokens).toBe(before.data.input_tokens);
-  expect(after.data.coverage.skipped_lines).toEqual([]);
+  expect(after.data.coverage.skipped_lines).toStrictEqual([]);
 });
 
 test("an in-window legacy file with one NUL-prefixed line totals the good lines and warns once", () => {
@@ -188,7 +188,7 @@ test("an in-window legacy file with one NUL-prefixed line totals the good lines 
   expect(data.data.known_input_tokens).toBe(55);
   expect(data.data.known_output_tokens).toBe(11);
   expect(data.data.coverage.legacy_known_usage_records).toBe(2);
-  expect(data.data.coverage.skipped_lines).toEqual([{ path, count: 1 }]);
+  expect(data.data.coverage.skipped_lines).toStrictEqual([{ path, count: 1 }]);
   expect(data.data.coverage.observed_records_complete).toBe(false);
   expect(data.data.input_tokens).toBeNull();
   expect(data.data.output_tokens).toBeNull();
@@ -209,6 +209,6 @@ test("an undated legacy file last written before the window is not read", () => 
   const data = Report.safeParse(result.stdout.toString());
   expect(data.success, result.stdout.toString()).toBe(true);
   if (!data.success) return;
-  expect(data.data.coverage.skipped_lines).toEqual([]);
+  expect(data.data.coverage.skipped_lines).toStrictEqual([]);
   expect(data.data.known_input_tokens).toBeNull();
 });

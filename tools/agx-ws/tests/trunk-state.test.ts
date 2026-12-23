@@ -24,11 +24,11 @@ const env = (): Record<string, string | undefined> => {
   const base: Record<string, string | undefined> = {
     ...subprocessEnvironment(),
   };
-  delete base.AGX_NEXT_STATE_DIR;
+  delete base["AGX_NEXT_STATE_DIR"];
   return {
     ...base,
     JJ_CONFIG: "",
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
     HOME: home,
     XDG_STATE_HOME: join(home, "state"),
     AGX_STATE_DIR: join(home, "state/agx"),
@@ -62,7 +62,7 @@ const jj = async (args: string[], cwd: string) => {
   expect(r.code, `jj ${args.join(" ")}: ${r.err}`).toBe(0);
   return r.out.trim();
 };
-const commitOf = (rev: string, cwd: string) =>
+const commitOf = async (rev: string, cwd: string) =>
   jj(["log", "--no-graph", "-r", rev, "-T", "commit_id"], cwd);
 
 let counter = 0;
@@ -106,9 +106,9 @@ async function advanceLocal(path: string, text: string) {
   await jj(["commit", "-m", text], path);
   await jj(["bookmark", "set", "alpha", "-r", "@-"], path);
 }
-const add = (path: string, slug: string, extra: string[] = []) =>
+const add = async (path: string, slug: string, extra: string[] = []) =>
   run(["bun", WS, "add", slug, "--no-fetch", ...extra], path);
-const wsParent = (path: string, slug: string) =>
+const wsParent = async (path: string, slug: string) =>
   commitOf(`ws_${slug}@`, path).catch(() => "");
 
 describe("AGX-WS-TRUNK-AHEAD-MESSAGE-1103", () => {

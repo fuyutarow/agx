@@ -14,24 +14,26 @@ import {
 } from "#src/next/store.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-const previousState = process.env.AGX_STATE_DIR;
-const previousPath = process.env.PATH;
+const previousState = process.env["AGX_STATE_DIR"];
+const previousPath = process.env["PATH"];
 const roots: string[] = [];
 afterEach(async () => {
   await flushRunPublications();
-  if (previousState === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = previousState;
-  if (previousPath === undefined) delete process.env.PATH;
-  else process.env.PATH = previousPath;
+  if (previousState === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = previousState;
+  if (previousPath === undefined) delete process.env["PATH"];
+  else process.env["PATH"] = previousPath;
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "agx-lost-race-"));
   roots.push(root);
-  process.env.AGX_STATE_DIR = root;
+  process.env["AGX_STATE_DIR"] = root;
   await Bun.write(
     join(root, "records.jsonl"),
     Bun.file(join(import.meta.dir, "fixtures/lost-race-records.jsonl")),
@@ -50,7 +52,7 @@ test("the five observed started/ended sequences preserve outcome and verificatio
     expect(row.verify.length).toBeGreaterThan(0);
     expect(row.evidence).toBeUndefined();
   }
-  expect(await foldedRuns()).toEqual(rows);
+  expect(await foldedRuns()).toStrictEqual(rows);
 });
 
 for (const fold of [fullFoldedRuns, foldedRuns]) {
@@ -74,7 +76,7 @@ for (const fold of [fullFoldedRuns, foldedRuns]) {
       ],
       { stdout: "ignore", stderr: "pipe", timeout: 4000 },
     );
-    const finished = owner.exited.then(() => Bun.write(gone, "gone"));
+    const finished = owner.exited.then(async () => Bun.write(gone, "gone"));
     const target = {
       ...start,
       pid: owner.pid,
@@ -92,7 +94,7 @@ for (const fold of [fullFoldedRuns, foldedRuns]) {
       `#!${process.execPath}\nawait Bun.write(${JSON.stringify(gate)}, "finish");\nwhile (!(await Bun.file(${JSON.stringify(gone)}).exists())) await Bun.sleep(5);\nprocess.stdout.write("success\\n");\n`,
     );
     await chmod(binary, 0o755);
-    process.env.PATH = `${root}:${previousPath ?? ""}`;
+    process.env["PATH"] = `${root}:${previousPath ?? ""}`;
     const rows = await fold();
     await finished;
     expect(owner.exitCode).toBe(0);
@@ -170,10 +172,10 @@ test("doctor distinguishes observed completions, missing returns, legacy history
       expect(parsed.success).toBe(true);
       return parsed.success ? [parsed.data] : [];
     });
-  expect(findings.filter((row) => row.finding === "lost")).toEqual([]);
-  expect(findings.filter((row) => row.finding === "missing-return")).toEqual(
-    [],
-  );
+  expect(findings.filter((row) => row.finding === "lost")).toStrictEqual([]);
+  expect(
+    findings.filter((row) => row.finding === "missing-return"),
+  ).toStrictEqual([]);
   expect(findings.filter((row) => row.finding === "unjudged")).toHaveLength(1);
   expect(
     findings.filter(
@@ -181,7 +183,7 @@ test("doctor distinguishes observed completions, missing returns, legacy history
         row.object.split("/").at(-1) !== "killed" &&
         row.object.split("/").at(-1) !== "a7473fdd-ae5e-4dc2-be2f-3c63aa50dcbd",
     ),
-  ).toEqual([]);
+  ).toStrictEqual([]);
   expect(
     findings.find((row) => row.object.split("/").at(-1) === "legacy"),
   ).toBeUndefined();

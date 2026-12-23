@@ -42,14 +42,16 @@ const roots: string[] = [];
 const children: ReturnType<typeof Bun.spawn>[] = [];
 const servers: ReturnType<typeof Bun.serve>[] = [];
 afterEach(async () => {
-  await Promise.all(roots.map((root) => cleanupRoot(root)));
+  await Promise.all(roots.map(async (root) => cleanupRoot(root)));
   for (const child of children.splice(0)) child.kill("SIGKILL");
   for (const server of servers.splice(0)) await server.stop(true);
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
-const cli = resolve("tools/agx-worker/src/next/cli.ts");
+const cli = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "agx-stop-"));
   roots.push(root);
@@ -58,12 +60,12 @@ async function fixture() {
   const wrapper = join(root, "agx-worker");
   await Bun.write(
     wrapper,
-    `#!${process.execPath}\nconst child = Bun.spawn([process.execPath, ${JSON.stringify(resolve("tools/agx-worker/src/next/cli.ts"))}, ...process.argv.slice(2)], {stdin:"inherit", stdout:"inherit", stderr:"inherit"}); process.exit(await child.exited);`,
+    `#!${process.execPath}\nconst child = Bun.spawn([process.execPath, ${JSON.stringify(resolve(join(import.meta.dir, "../../src/next/cli.ts")))}, ...process.argv.slice(2)], {stdin:"inherit", stdout:"inherit", stderr:"inherit"}); process.exit(await child.exited);`,
   );
   await chmod(wrapper, 0o755);
   const env: NodeJS.ProcessEnv = {
     ...subprocessEnvironment(),
-    PATH: `${root}:${process.env.PATH ?? ""}`,
+    PATH: `${root}:${process.env["PATH"] ?? ""}`,
     AGX_STATE_DIR: state,
     XDG_STATE_HOME: join(root, "xdg"),
     XDG_CONFIG_HOME: join(root, "config"),
@@ -73,7 +75,11 @@ async function fixture() {
   Reflect.deleteProperty(env, "AGX_NEXT_STATE_DIR");
   const invoke = async (...args: string[]) => {
     const child = Bun.spawn(
-      [process.execPath, resolve("tools/agx-worker/src/next/cli.ts"), ...args],
+      [
+        process.execPath,
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        ...args,
+      ],
       {
         env,
         stdout: "pipe",
@@ -128,7 +134,7 @@ async function unitRun(
     `#!${process.execPath}\nconst args = process.argv.slice(2); if (args.includes("--property=MainPID")) process.stdout.write(${JSON.stringify(String(owner.pid))}); else if (args.includes("stop")) { if (${options.signal === true}) process.kill(${owner.pid}, "SIGKILL"); const reason = ${JSON.stringify(options.stopStderr ?? "")}; if (reason !== "") process.stderr.write(reason); process.exit(${options.stopExit}); } else process.exit(2);`,
   );
   await chmod(binary, 0o755);
-  f.env.PATH = `${f.root}:${f.env.PATH ?? ""}`;
+  f.env["PATH"] = `${f.root}:${f.env["PATH"] ?? ""}`;
   return { owner, started };
 }
 
@@ -300,7 +306,7 @@ describe("real run stop", () => {
           AGX_TEST_READY_URL: `http://127.0.0.1:${server.port}/ready`,
           TYPESAFE_API_KEY: "test",
           AGX_CONFIG: resolve(
-            "tools/agx-worker/src/roster/policy.example.toml",
+            join(import.meta.dir, "../../src/roster/policy.example.toml"),
           ),
           AGX_WORKER_PATH_SOURCE: "dispatcher",
           ...(session === null ? {} : { AGX_TEST_VENDOR_SESSION: session }),
@@ -344,7 +350,7 @@ describe("real run stop", () => {
               ]),
         ];
         if (unit !== null) {
-          f.env.INVOCATION_ID = "fixture-invocation";
+          f.env["INVOCATION_ID"] = "fixture-invocation";
           await Bun.write(
             join(f.root, "systemd-run"),
             `#!${process.execPath}\nimport { subprocessEnvironment } from ${JSON.stringify(new URL("../../../shared/src/subprocess-env.ts", import.meta.url).pathname)};\nconst args = process.argv.slice(2); const child = Bun.spawn([process.execPath, ${JSON.stringify(cli)}, ...args.slice(args.indexOf("--") + 2)], {env:subprocessEnvironment({ INVOCATION_ID: "fixture-invocation" }), stdout:"inherit", stderr:"inherit"}); await Bun.write(${JSON.stringify(join(f.root, "main-pid"))}, String(process.pid)); process.exit(await child.exited);`,
@@ -427,7 +433,7 @@ describe("real run stop", () => {
         const { f, ticket, resumedSession } = setup;
         const { start, stopped } = stoppedRun;
         if (session !== null && unit === null)
-          f.env.AGX_TEST_FINISH_RESUME = "1";
+          f.env["AGX_TEST_FINISH_RESUME"] = "1";
         const [listed, alreadyStopped, continuation] = await Promise.all([
           f.invoke("ls", start.id, "--json"),
           f.invoke("stop", start.id),
@@ -475,7 +481,7 @@ test("systemd stop uses only a matching recorded unit and PID", async () => {
     `#!${process.execPath}\nconst args = process.argv.slice(2); if (args.includes("show")) process.stdout.write(String(${owner.pid})); else { await Bun.write(${JSON.stringify(join(f.root, "unit-call"))}, JSON.stringify(args)); process.kill(${owner.pid}, "SIGKILL"); }`,
   );
   await chmod(binary, 0o755);
-  f.env.PATH = `${f.root}:${f.env.PATH ?? ""}`;
+  f.env["PATH"] = `${f.root}:${f.env["PATH"] ?? ""}`;
   // A live PID in a different unit must not authorize stopping that unit.
   const matchingBinary = await Bun.file(binary).text();
   await Bun.write(
@@ -575,7 +581,9 @@ describe("direct systemctl stop", () => {
       JEV_URL: `http://127.0.0.1:${server.port}`,
       AGX_TEST_READY_URL: `http://127.0.0.1:${server.port}/ready`,
       TYPESAFE_API_KEY: "test",
-      AGX_CONFIG: resolve("tools/agx-worker/src/roster/policy.example.toml"),
+      AGX_CONFIG: resolve(
+        join(import.meta.dir, "../../src/roster/policy.example.toml"),
+      ),
       AGX_WORKER_PATH_SOURCE: "dispatcher",
       INVOCATION_ID: "fixture-invocation",
     });

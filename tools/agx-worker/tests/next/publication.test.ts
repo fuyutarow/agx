@@ -6,7 +6,7 @@ import { append, flushRunPublications } from "#src/next/store.ts";
 import { leaseFor } from "#src/next/lease.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
-const previous = process.env.AGX_STATE_DIR;
+const previous = process.env["AGX_STATE_DIR"];
 const roots: string[] = [];
 function inheritedEnv() {
   const env = { ...subprocessEnvironment() };
@@ -16,10 +16,12 @@ function inheritedEnv() {
 afterEach(async () => {
   mock.restore();
   await flushRunPublications();
-  if (previous === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = previous;
+  if (previous === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = previous;
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 const Snapshot = z.object({
@@ -46,7 +48,7 @@ const Listing = z.object({
 test("record append publishes core facts atomically; ended bf3bb781 cannot remain working", async () => {
   const root = await mkdtemp(join(tmpdir(), "agx-publication-"));
   roots.push(root);
-  process.env.AGX_STATE_DIR = root;
+  process.env["AGX_STATE_DIR"] = root;
   append({
     kind: "started",
     id: "bf3bb781",
@@ -133,7 +135,7 @@ test("workspace publication reads no log bytes with a large unrelated history", 
   expect(bytes).toBeGreaterThan(500_000);
   const opening = spyOn(fs, "openSync");
   const rows = await workspaceRuns(root, root);
-  expect(rows.map((run) => run.id)).toEqual(["run-0"]);
+  expect(rows.map((run) => run.id)).toStrictEqual(["run-0"]);
   expect(opening).not.toHaveBeenCalled();
 });
 
@@ -144,7 +146,7 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
   const root = await mkdtemp(join(tmpdir(), "agx-seal-loss-"));
   roots.push(root);
   // Deliberately keep the ambient state elsewhere: publication must use its root.
-  process.env.AGX_STATE_DIR = join(root, "unused-state");
+  process.env["AGX_STATE_DIR"] = join(root, "unused-state");
   const start = {
     kind: "started",
     id: "lost",
@@ -172,10 +174,12 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
     [start, live].map((row) => JSON.stringify(row) + "\n").join(""),
   );
   const held = await acquireWorkspaceLock(root, root);
-  if (!held.ok) expect.unreachable(held.error);
+  if (held.isErr()) expect.unreachable(held.error.message);
   await publishCurrentRuns(root);
-  await held.release();
-  expect(events(root).filter((event) => event.kind === "ended")).toEqual([]);
+  await held.value.release();
+  expect(events(root).filter((event) => event.kind === "ended")).toStrictEqual(
+    [],
+  );
   // Separate processes contend for the same kernel lock, with no shared cache.
   const observers = Array.from({ length: 2 }, () =>
     Bun.spawn(
@@ -269,8 +273,8 @@ test("publication never ends a run whose unit remains active after its pid disap
     `#!${process.execPath}\nprocess.stdout.write(process.argv.includes("--property=ActiveState") ? "active\\n" : "success\\n");\n`,
   );
   await chmod(binary, 0o755);
-  const previousPath = process.env.PATH;
-  process.env.PATH = `${root}:${previousPath ?? ""}`;
+  const previousPath = process.env["PATH"];
+  process.env["PATH"] = `${root}:${previousPath ?? ""}`;
   await (async () => {
     await Bun.write(
       join(root, "records.jsonl"),
@@ -290,13 +294,15 @@ test("publication never ends a run whose unit remains active after its pid disap
       }) + "\n",
     );
     await publishCurrentRuns(root);
-    expect(events(root).filter((event) => event.kind === "ended")).toEqual([]);
+    expect(
+      events(root).filter((event) => event.kind === "ended"),
+    ).toStrictEqual([]);
     expect((await foldedRuns(root))[0]).toMatchObject({
       state: "running",
       ended_at: null,
     });
   })().finally(() => {
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
+    if (previousPath === undefined) delete process.env["PATH"];
+    else process.env["PATH"] = previousPath;
   });
 });

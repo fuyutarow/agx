@@ -47,11 +47,11 @@ test("claude-session never passes a key; claude-api file, inherited and redacted
     `#!/bin/sh\necho called >> '${root}/fnox.log'\nexit 1\n`,
     { mode: 0o755 },
   );
-  process.env.PATH = `${root}:${process.env.PATH ?? ""}`;
-  process.env.HOME = root;
-  process.env.AGX_STATE_DIR = join(root, "state");
-  delete process.env.ANTHROPIC_API_KEY;
-  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  process.env["PATH"] = `${root}:${process.env["PATH"] ?? ""}`;
+  process.env["HOME"] = root;
+  process.env["AGX_STATE_DIR"] = join(root, "state");
+  delete process.env["ANTHROPIC_API_KEY"];
+  delete process.env["ANTHROPIC_AUTH_TOKEN"];
   const bin = join(root, "claude");
   writeFileSync(
     bin,
@@ -91,11 +91,11 @@ test("claude-session never passes a key; claude-api file, inherited and redacted
   let run = await runClaude(session);
   expect(run.credential).toBe("subscription");
   expect(run.credential_source).toBeUndefined();
-  process.env.ANTHROPIC_API_KEY = "inherited-secret";
+  process.env["ANTHROPIC_API_KEY"] = "inherited-secret";
   run = await runClaude(session);
   expect(run.credential).toBe("subscription");
   expect(run.exitCode).toBe(0);
-  expect(shape()).toEqual([
+  expect(shape()).toStrictEqual([
     [false, false, false],
     [false, false, false],
   ]);
@@ -106,22 +106,22 @@ test("claude-session never passes a key; claude-api file, inherited and redacted
   expect(run.credential).toBe("api_key");
   expect(run.credential_source).toBe("env");
   // No env key: fnox is consulted (and fails), then the file key is used; the token is dropped.
-  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env["ANTHROPIC_API_KEY"];
   writeFileSync(keyPath, "file-secret\n", { mode: 0o600 });
-  process.env.ANTHROPIC_AUTH_TOKEN = "token-secret";
-  process.env.AGX_TEST_ECHO = "1";
+  process.env["ANTHROPIC_AUTH_TOKEN"] = "token-secret";
+  process.env["AGX_TEST_ECHO"] = "1";
   run = await runClaude(api);
   expect(JSON.stringify(toRelay(run))).not.toContain("file-secret");
   expect(run.credential).toBe("api_key");
   expect(run.credential_source).toBe("file");
   expect(existsSync(join(root, "fnox.log"))).toBe(true);
   expect(toRelay(run).result).toBe("[REDACTED]");
-  process.env.ANTHROPIC_API_KEY = "inherited-secret";
+  process.env["ANTHROPIC_API_KEY"] = "inherited-secret";
   run = await runClaude(api);
   expect(toRelay(run).result).toBe("[REDACTED]");
 
   // A credits failure on claude-api ends the attempt as capacity, writes the marker, and is not retried on subscription.
-  process.env.AGX_TEST_FAIL = "1";
+  process.env["AGX_TEST_FAIL"] = "1";
   const before = calls().length;
   run = await runClaude(api);
   expect(run.credential).toBe("api_key");
@@ -149,9 +149,9 @@ test("claude-session never passes a key; claude-api file, inherited and redacted
   expect(creditsMarkerStatus()).toMatchObject({ present: true, fresh: false });
 
   // No key anywhere: claude-api ends as credential_unavailable without spawning claude.
-  delete process.env.AGX_TEST_FAIL;
-  delete process.env.ANTHROPIC_API_KEY;
-  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  delete process.env["AGX_TEST_FAIL"];
+  delete process.env["ANTHROPIC_API_KEY"];
+  delete process.env["ANTHROPIC_AUTH_TOKEN"];
   chmodSync(keyPath, 0o644);
   const spawned = calls().length;
   run = await runClaude(api);
@@ -164,7 +164,7 @@ test("claude-session never passes a key; claude-api file, inherited and redacted
 
   // Full observed call order: session (no key), session (inherited key stripped), api inherited,
   // api file (token dropped), api inherited redacted, api failing (one call, no retry), session after marker.
-  expect(shape()).toEqual([
+  expect(shape()).toStrictEqual([
     [false, false, false],
     [false, false, false],
     [true, false, false],
@@ -177,33 +177,33 @@ test("claude-session never passes a key; claude-api file, inherited and redacted
 
 test("claude-api credential resolution reads env, then fnox, then file and ignores the credits marker; claude-session never resolves a key", async () => {
   const root = mkdtempSync(join(tmpdir(), "agx-credential-pick-"));
-  const oldHome = process.env.HOME;
-  const oldState = process.env.AGX_STATE_DIR;
-  const oldPath = process.env.PATH;
-  const oldKey = process.env.ANTHROPIC_API_KEY;
-  const oldToken = process.env.ANTHROPIC_AUTH_TOKEN;
+  const oldHome = process.env["HOME"];
+  const oldState = process.env["AGX_STATE_DIR"];
+  const oldPath = process.env["PATH"];
+  const oldKey = process.env["ANTHROPIC_API_KEY"];
+  const oldToken = process.env["ANTHROPIC_AUTH_TOKEN"];
   using cleanup = new DisposableStack();
   cleanup.defer(() => {
     rmSync(root, { recursive: true, force: true });
   });
   cleanup.defer(() => {
-    if (oldPath === undefined) delete process.env.PATH;
-    else process.env.PATH = oldPath;
-    if (oldHome === undefined) delete process.env.HOME;
-    else process.env.HOME = oldHome;
-    if (oldState === undefined) delete process.env.AGX_STATE_DIR;
-    else process.env.AGX_STATE_DIR = oldState;
-    if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY;
-    else process.env.ANTHROPIC_API_KEY = oldKey;
-    if (oldToken === undefined) delete process.env.ANTHROPIC_AUTH_TOKEN;
-    else process.env.ANTHROPIC_AUTH_TOKEN = oldToken;
+    if (oldPath === undefined) delete process.env["PATH"];
+    else process.env["PATH"] = oldPath;
+    if (oldHome === undefined) delete process.env["HOME"];
+    else process.env["HOME"] = oldHome;
+    if (oldState === undefined) delete process.env["AGX_STATE_DIR"];
+    else process.env["AGX_STATE_DIR"] = oldState;
+    if (oldKey === undefined) delete process.env["ANTHROPIC_API_KEY"];
+    else process.env["ANTHROPIC_API_KEY"] = oldKey;
+    if (oldToken === undefined) delete process.env["ANTHROPIC_AUTH_TOKEN"];
+    else process.env["ANTHROPIC_AUTH_TOKEN"] = oldToken;
   });
-  process.env.HOME = root;
-  process.env.AGX_STATE_DIR = join(root, "state");
+  process.env["HOME"] = root;
+  process.env["AGX_STATE_DIR"] = join(root, "state");
   // The machine's real fnox must not supply a key: look for it only in the empty temp root.
-  process.env.PATH = root;
-  delete process.env.ANTHROPIC_API_KEY;
-  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  process.env["PATH"] = root;
+  delete process.env["ANTHROPIC_API_KEY"];
+  delete process.env["ANTHROPIC_AUTH_TOKEN"];
   // Nothing configured: the claude-api resolver finds no key.
   expect(resolveCredential({})).toBe("subscription");
 
@@ -211,7 +211,7 @@ test("claude-api credential resolution reads env, then fnox, then file and ignor
   writeFileSync(join(root, "fnox"), "#!/bin/sh\nprintf 'fnox-secret\\n'\n", {
     mode: 0o755,
   });
-  expect(claudeCredentialDetails({})).toEqual({
+  expect(claudeCredentialDetails({})).toStrictEqual({
     credential: "api_key",
     credential_source: "fnox",
   });
@@ -223,7 +223,7 @@ test("claude-api credential resolution reads env, then fnox, then file and ignor
     "file-secret",
     { mode: 0o600 },
   );
-  expect(claudeCredentialDetails({})).toEqual({
+  expect(claudeCredentialDetails({})).toStrictEqual({
     credential: "api_key",
     credential_source: "file",
   });
@@ -244,8 +244,8 @@ test("claude-api credential resolution reads env, then fnox, then file and ignor
   // claude-session never resolves or passes a key, even with one inherited, and does not consult fnox or the file.
   const bin = join(root, "claude-session-bin");
   writeFileSync(bin, '#!/bin/sh\necho \'{"result":"ok"}\'\n', { mode: 0o755 });
-  process.env.ANTHROPIC_API_KEY = "inherited";
-  process.env.ANTHROPIC_AUTH_TOKEN = "inherited";
+  process.env["ANTHROPIC_API_KEY"] = "inherited";
+  process.env["ANTHROPIC_AUTH_TOKEN"] = "inherited";
   writeFileSync(
     join(root, "fnox"),
     "#!/bin/sh\necho called >> '" + root + "/fnox.log'\nexit 1\n",
@@ -282,10 +282,10 @@ test("a Claude result event saying the credit balance is too low ends the attemp
       if (!Object.hasOwn(old, key)) delete process.env[key];
     Object.assign(process.env, old);
   });
-  process.env.HOME = root;
-  process.env.AGX_STATE_DIR = join(root, "state");
-  process.env.ANTHROPIC_API_KEY = "inline-test-secret";
-  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  process.env["HOME"] = root;
+  process.env["AGX_STATE_DIR"] = join(root, "state");
+  process.env["ANTHROPIC_API_KEY"] = "inline-test-secret";
+  delete process.env["ANTHROPIC_AUTH_TOKEN"];
   const bin = join(root, "claude");
   const log = join(root, "calls.log");
   // Mirrors the attempt-01.json shape: a stream-json result event with is_error true.
@@ -338,12 +338,12 @@ test("an interim RETURN in a Claude assistant message reaches the run's interim 
       if (!Object.hasOwn(old, key)) delete process.env[key];
     Object.assign(process.env, old);
   });
-  process.env.HOME = root;
-  process.env.AGX_STATE_DIR = join(root, "state");
-  process.env.ANTHROPIC_API_KEY = "inline-test-secret";
-  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  process.env["HOME"] = root;
+  process.env["AGX_STATE_DIR"] = join(root, "state");
+  process.env["ANTHROPIC_API_KEY"] = "inline-test-secret";
+  delete process.env["ANTHROPIC_AUTH_TOKEN"];
   const journal = join(root, "run", "interim.jsonl");
-  process.env.AGX_INTERIM_REPORTS_FILE = journal;
+  process.env["AGX_INTERIM_REPORTS_FILE"] = journal;
   const interim = fenced({ interim: true });
   const events = join(root, "events.jsonl");
   writeFileSync(

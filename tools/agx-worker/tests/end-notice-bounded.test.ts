@@ -8,7 +8,9 @@ import { scheduleEndNotice } from "#src/next/end-notice.ts";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -43,7 +45,7 @@ async function deliver(input: { hangs: boolean; deadlineMs: number }) {
   const log = join(root, "calls.jsonl");
   await script(
     join(root, "reason-network"),
-    `import ${JSON.stringify(resolve("tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
+    `import ${JSON.stringify(resolve(join(import.meta.dir, "fixtures/reason-notice.ts")))};\n`,
   );
   const dead = Bun.spawnSync([process.execPath, "-e", "0"]);
   const request = {
@@ -68,7 +70,7 @@ async function deliver(input: { hangs: boolean; deadlineMs: number }) {
   const child = Bun.spawn(
     [
       process.execPath,
-      resolve("tools/agx-worker/src/next/cli.ts"),
+      resolve(join(import.meta.dir, "../src/next/cli.ts")),
       "--internal-end-notice",
       JSON.stringify(request),
     ],
@@ -78,7 +80,7 @@ async function deliver(input: { hangs: boolean; deadlineMs: number }) {
       stderr: "ignore",
       env: {
         ...subprocessEnvironment(),
-        PATH: `${root}:${process.env.PATH ?? ""}`,
+        PATH: `${root}:${process.env["PATH"] ?? ""}`,
         AGX_STATE_DIR: state,
         REASON_NETWORK_HOME: home,
       },
@@ -117,7 +119,7 @@ test("a notice whose relay never accepts exits within its deadline plus a small 
     hangs: true,
     deadlineMs,
   });
-  expect(notices.map((notice) => notice.status)).toEqual(["deadline"]);
+  expect(notices.map((notice) => notice.status)).toStrictEqual(["deadline"]);
   expect(elapsedMs).toBeLessThan(deadlineMs + 6_000);
   expect(exit).toBe(0);
   // The helper that held the sender's pipes is killed with it.
@@ -130,7 +132,7 @@ test("an accepted notice exits promptly even when the sender left a helper on it
     hangs: false,
     deadlineMs: 30_000,
   });
-  expect(notices.map((notice) => notice.status)).toEqual(["accepted"]);
+  expect(notices.map((notice) => notice.status)).toStrictEqual(["accepted"]);
   expect(elapsedMs).toBeLessThan(5_000);
   expect(exit).toBe(0);
   expect(await alive(helper)).toBe(false);
@@ -163,7 +165,7 @@ function schedule(root: string, marker: string) {
       resultPath: null,
       verifyExits: [],
       detachUnit: true,
-      env: { PATH: `${root}:${process.env.PATH ?? ""}`, MARKER: marker },
+      env: { PATH: `${root}:${process.env["PATH"] ?? ""}`, MARKER: marker },
     },
     [worker],
   );

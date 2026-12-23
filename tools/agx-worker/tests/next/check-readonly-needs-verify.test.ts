@@ -9,7 +9,9 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -49,7 +51,7 @@ test("preflight requires verify for read-only tickets and accepts a human oracle
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
         "check",
         path,
         "--cd",
@@ -60,7 +62,7 @@ test("preflight requires verify for read-only tickets and accepts a human oracle
         cwd: root,
         env: {
           ...subprocessEnvironment(),
-          PATH: `${bin}:${process.env.PATH ?? ""}`,
+          PATH: `${bin}:${process.env["PATH"] ?? ""}`,
           AGX_NEXT_STATE_DIR: undefined,
           AGX_STATE_DIR: join(root, "state"),
           XDG_STATE_HOME: join(root, "xdg-state"),
@@ -68,7 +70,7 @@ test("preflight requires verify for read-only tickets and accepts a human oracle
           JEV_URL: `http://127.0.0.1:${server.port}/choice`,
           TYPESAFE_API_KEY: "fixture",
           AGX_CONFIG: resolve(
-            "tools/agx-worker/src/roster/policy.example.toml",
+            join(import.meta.dir, "../../src/roster/policy.example.toml"),
           ),
         },
         stdout: "pipe",

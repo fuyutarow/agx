@@ -26,9 +26,9 @@ test("failed checkout is forgotten and buried before readiness", async () => {
     JJ_CONFIG: "",
     JJ_USER: "test",
     JJ_EMAIL: "test@example.com",
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
   };
-  delete env.AGX_NEXT_STATE_DIR;
+  delete env["AGX_NEXT_STATE_DIR"];
   await mkdir(join(root, "home"), { recursive: true });
   const run = async (args: string[], cwd = root) => {
     const child = Bun.spawn(args, { cwd, env, stdout: "pipe", stderr: "pipe" });
@@ -102,9 +102,9 @@ test("discard-broken removes missing checkout files but retains unsaved edits", 
     JJ_CONFIG: "",
     JJ_USER: "test",
     JJ_EMAIL: "test@example.com",
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${bin}:${process.env["PATH"]}`,
   };
-  delete env.AGX_NEXT_STATE_DIR;
+  delete env["AGX_NEXT_STATE_DIR"];
   await mkdir(join(root, "home"), { recursive: true });
   const run = async (args: string[], cwd = root) => {
     const child = Bun.spawn(args, { cwd, env, stdout: "pipe", stderr: "pipe" });

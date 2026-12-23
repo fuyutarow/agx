@@ -4,9 +4,12 @@ import { appendFile, writeFile } from "node:fs/promises";
 
 const args = process.argv.slice(2);
 const model = args[args.indexOf("-m") + 1] ?? "";
-const mode = process.env.AGX_CAPACITY_FIXTURE;
-if (process.env.AGX_CAPACITY_LOG !== undefined)
-  await appendFile(process.env.AGX_CAPACITY_LOG, `${JSON.stringify(args)}\n`);
+const mode = process.env["AGX_CAPACITY_FIXTURE"];
+if (process.env["AGX_CAPACITY_LOG"] !== undefined)
+  await appendFile(
+    process.env["AGX_CAPACITY_LOG"],
+    `${JSON.stringify(args)}\n`,
+  );
 const emit = (event: unknown) =>
   process.stdout.write(`${JSON.stringify(event)}\n`);
 if (mode === "claude" || mode === "claude-stderr") {

@@ -23,19 +23,21 @@ import {
 import { subprocessEnvironment } from "#src/subprocess-env.ts";
 
 const roots: string[] = [];
-const originalXdg = process.env.XDG_CONFIG_HOME;
+const originalXdg = process.env["XDG_CONFIG_HOME"];
 afterEach(async () => {
-  if (originalXdg === undefined) delete process.env.XDG_CONFIG_HOME;
-  else process.env.XDG_CONFIG_HOME = originalXdg;
+  if (originalXdg === undefined) delete process.env["XDG_CONFIG_HOME"];
+  else process.env["XDG_CONFIG_HOME"] = originalXdg;
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 async function fixture(policy?: string) {
   const parent = await mkdtemp(join(tmpdir(), "agx-config-"));
   roots.push(parent);
-  process.env.XDG_CONFIG_HOME = join(parent, "config");
-  const localDirectory = join(process.env.XDG_CONFIG_HOME, "agx/repos");
+  process.env["XDG_CONFIG_HOME"] = join(parent, "config");
+  const localDirectory = join(process.env["XDG_CONFIG_HOME"], "agx/repos");
   await mkdir(localDirectory, { recursive: true });
   const local = join(localDirectory, "repo.toml");
   const root = join(parent, "repo");
@@ -74,7 +76,7 @@ async function fixture(policy?: string) {
   await writeFile(join(root, "base"), "base\n");
   await jj(["commit", "-m", "Base policy"]);
   await jj(["bookmark", "create", "main", "-r", "@-"]);
-  const writeLocal = (text: string) =>
+  const writeLocal = async (text: string) =>
     writeFile(local, `root = ${JSON.stringify(root)}\n${text}`);
   return { parent, root, jj, local, localDirectory, writeLocal };
 }
@@ -82,7 +84,7 @@ async function fixture(policy?: string) {
 async function gitFixture(policy?: string) {
   const parent = await mkdtemp(join(tmpdir(), "agx-config-git-"));
   roots.push(parent);
-  process.env.XDG_CONFIG_HOME = join(parent, "config");
+  process.env["XDG_CONFIG_HOME"] = join(parent, "config");
   const root = join(parent, "repo");
   await mkdir(root);
   const git = async (args: string[]) => {
@@ -249,7 +251,7 @@ test("TOML decode normalizes nested safe integer values", () => {
   const tooLarge = BigInt(Number.MAX_SAFE_INTEGER) + 1n;
   expect(
     normalizeTomlIntegers({ schema: 1n, nested: [{ edition: 2n }], tooLarge }),
-  ).toEqual({ schema: 1, nested: [{ edition: 2 }], tooLarge });
+  ).toStrictEqual({ schema: 1, nested: [{ edition: 2 }], tooLarge });
 });
 test("verify.always replaces by key from L1 to L2, including an empty override", async () => {
   const f = await fixture(
@@ -260,20 +262,20 @@ test("verify.always replaces by key from L1 to L2, including an empty override",
     expect(result.isOk()).toBe(true);
     return result.isOk() ? result.value.verifyAlways : undefined;
   };
-  expect(await commands()).toEqual(["first", "second"]);
+  expect(await commands()).toStrictEqual(["first", "second"]);
   await f.writeLocal('schema = 1\n[verify]\nalways = ["local"]\n');
-  expect(await commands()).toEqual(["local"]);
+  expect(await commands()).toStrictEqual(["local"]);
   await f.writeLocal("schema = 1\n[verify]\n");
-  expect(await commands()).toEqual(["first", "second"]);
+  expect(await commands()).toStrictEqual(["first", "second"]);
   await f.writeLocal("schema = 1\n[verify]\nalways = []\n");
-  expect(await commands()).toEqual([]);
+  expect(await commands()).toStrictEqual([]);
 });
 test("L2 can declare verify.always without L1", async () => {
   const f = await fixture();
   await f.writeLocal('schema = 1\n[verify]\nalways = ["local"]\n');
   const result = await resolveAgxConfig(f.root);
   expect(result.isOk()).toBe(true);
-  if (result.isOk()) expect(result.value.verifyAlways).toEqual(["local"]);
+  if (result.isOk()) expect(result.value.verifyAlways).toStrictEqual(["local"]);
 });
 test.each([
   'verify = "wrong"',
@@ -361,7 +363,7 @@ test("only trunk policy is authoritative, including committed nontrunk edits", a
   const heads = await readdir(join(f.root, ".jj/repo/op_heads"));
   const bytes = await readFile(join(f.root, "agx.toml"), "utf8");
   expect(await home(f.root)).toBe(join(f.root, "committed"));
-  expect(await readdir(join(f.root, ".jj/repo/op_heads"))).toEqual(heads);
+  expect(await readdir(join(f.root, ".jj/repo/op_heads"))).toStrictEqual(heads);
   expect(await readFile(join(f.root, "agx.toml"), "utf8")).toBe(bytes);
   await f.jj(["commit", "-m", "Nontrunk policy"]);
   expect(await home(f.root)).toBe(join(f.root, "committed"));
@@ -466,7 +468,7 @@ test("old workspace bases cannot supply policy or the retired-file refusal", asy
   const local = join(f.parent, "local-tickets");
   await f.writeLocal(`schema = 1\ntickets = ${JSON.stringify(local)}\n`);
   expect(await home(secondary)).toBe(local);
-  expect(await readdir(join(f.root, ".jj/repo/op_heads"))).toEqual(heads);
+  expect(await readdir(join(f.root, ".jj/repo/op_heads"))).toStrictEqual(heads);
 });
 
 test.each(["working", "trunk", "recorded-workspace", "secondary"])(
@@ -530,14 +532,14 @@ test("repository [route] parses allow", async () => {
   const result = await resolveAgxConfigWithProvenance(f.root);
   expect(result.isOk()).toBe(true);
   if (result.isOk())
-    expect(result.value.repoRoute).toEqual({ allow: ["claude-session"] });
+    expect(result.value.repoRoute).toStrictEqual({ allow: ["claude-session"] });
 });
 test("repository [route] accepts an omitted default", async () => {
   const f = await fixture('schema = 1\n[route]\nallow = ["claude-session"]\n');
   const result = await resolveAgxConfigWithProvenance(f.root);
   expect(result.isOk()).toBe(true);
   if (result.isOk())
-    expect(result.value.repoRoute).toEqual({ allow: ["claude-session"] });
+    expect(result.value.repoRoute).toStrictEqual({ allow: ["claude-session"] });
 });
 test("repository [worker] sandbox is read from L1; absent means no repository default", async () => {
   const declared = await fixture('schema = 1\n[worker]\nsandbox = "none"\n');
@@ -563,7 +565,7 @@ test("repository [worker] write_vcs_store and writable are read from L1 with ~/ 
   expect(result.isOk()).toBe(true);
   if (result.isOk()) {
     expect(result.value.workerWriteVcsStore).toBe(true);
-    expect(result.value.workerWritable).toEqual([
+    expect(result.value.workerWritable).toStrictEqual([
       join(homedir(), ".cache/fd"),
       "/srv/data",
     ]);
@@ -575,7 +577,7 @@ test("repository [worker] write_vcs_store and writable are read from L1 with ~/ 
   expect(bare.isOk()).toBe(true);
   if (bare.isOk()) {
     expect(bare.value.workerWriteVcsStore).toBe(false);
-    expect(bare.value.workerWritable).toEqual([]);
+    expect(bare.value.workerWritable).toStrictEqual([]);
   }
 });
 test.each([
@@ -676,10 +678,10 @@ process.exit(await child.exited);
 `,
     { mode: 0o755 },
   );
-  const originalPath = process.env.PATH;
-  process.env.PATH = `${bin}:${originalPath}`;
+  const originalPath = process.env["PATH"];
+  process.env["PATH"] = `${bin}:${originalPath}`;
   const selectedHome = await home(f.root).finally(() => {
-    process.env.PATH = originalPath;
+    process.env["PATH"] = originalPath;
   });
   expect(selectedHome).toBe(join(f.root, "committed"));
 });
@@ -693,10 +695,10 @@ test("silent config command failure includes command, cwd and child exit", async
     '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "jj 0.46.0"; exit 0; fi\nexit 9\n',
     { mode: 0o755 },
   );
-  const originalPath = process.env.PATH;
-  process.env.PATH = `${bin}:${originalPath}`;
+  const originalPath = process.env["PATH"];
+  process.env["PATH"] = `${bin}:${originalPath}`;
   const result = await resolveAgxConfig(f.root).finally(() => {
-    process.env.PATH = originalPath;
+    process.env["PATH"] = originalPath;
   });
   expect(result.isOk()).toBe(false);
   if (result.isErr()) {
@@ -725,14 +727,14 @@ test("config read expiry carries its named operational timeout", async () => {
 async function listingFixture() {
   const parent = await mkdtemp(join(tmpdir(), "agx-list-"));
   roots.push(parent);
-  process.env.XDG_CONFIG_HOME = join(parent, "config");
-  const directory = join(process.env.XDG_CONFIG_HOME, "agx/repos");
+  process.env["XDG_CONFIG_HOME"] = join(parent, "config");
+  const directory = join(process.env["XDG_CONFIG_HOME"], "agx/repos");
   return { parent, directory };
 }
 
 test("L2 listing is empty without its directory and names sorted files by their stems", async () => {
   const { parent, directory } = await listingFixture();
-  expect(await listAgxRepos()).toEqual(Result.ok([]));
+  expect(await listAgxRepos()).toStrictEqual(Result.ok([]));
   await mkdir(directory, { recursive: true });
   const first = {
     schema: 1,
@@ -755,7 +757,7 @@ test("L2 listing is empty without its directory and names sorted files by their 
   await symlink(target, join(directory, "alpha.toml"));
   await writeFile(join(directory, "ignored.txt"), "invalid");
   await mkdir(join(directory, "ignored.toml"));
-  expect(await listAgxRepos()).toEqual(
+  expect(await listAgxRepos()).toStrictEqual(
     Result.ok([
       {
         name: "alpha",
@@ -821,7 +823,7 @@ test("listing and local selection preserve valid usehooks and report the same in
   const listed = await listAgxRepos();
   expect(listed.isOk()).toBe(true);
   if (listed.isOk())
-    expect(listed.value[0]?.config.usehooks).toEqual({
+    expect(listed.value[0]?.config.usehooks).toStrictEqual({
       hooks: "hooks",
       link_task: "link",
       link_path: "pkg",

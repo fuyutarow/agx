@@ -236,8 +236,9 @@ export async function checkGraveyard(): Promise<
   Result<Graveyard, WorkspaceError>
 > {
   const env = gcEnvironment.getStore() ?? process.env;
-  const data = env.XDG_DATA_HOME ?? join(homedir(), ".local", "share");
-  const path = env.RIP_GRAVEYARD ?? env.GRAVEYARD ?? join(data, "graveyard");
+  const data = env["XDG_DATA_HOME"] ?? join(homedir(), ".local", "share");
+  const path =
+    env["RIP_GRAVEYARD"] ?? env["GRAVEYARD"] ?? join(data, "graveyard");
   const type = await fsType(path);
   if (type.isErr()) return type;
   if (type.value === "tmpfs" || type.value === "ramfs")
@@ -248,7 +249,7 @@ export async function checkGraveyard(): Promise<
 }
 
 function miseStateDir(): string {
-  const configured = process.env.MISE_STATE_DIR;
+  const configured = process.env["MISE_STATE_DIR"];
   if (configured !== undefined && configured !== "") return resolve(configured);
   return join(xdgStateHome(), "mise");
 }
@@ -1038,7 +1039,7 @@ async function unreadableTreeMatchesTrunk(
   const trunk = await trunkCommit(repo, cfg);
   if (trunk.isErr()) return trunk;
   if (trunk.value === null) return refuse(failure.error.message);
-  const tree = (revision: string) =>
+  const tree = async (revision: string) =>
     jjOut(
       [
         "file",
@@ -1556,7 +1557,7 @@ export async function agxRecords(
   if (
     agx === "agx" &&
     Bun.which("agx", {
-      PATH: gcEnvironment.getStore()?.PATH ?? process.env.PATH ?? "",
+      PATH: gcEnvironment.getStore()?.["PATH"] ?? process.env["PATH"] ?? "",
     }) === null
   )
     return refuse("agx is not on PATH: mise run deps");
@@ -1890,7 +1891,7 @@ export function emptyCommitGraph(): CommitGraph {
  * it listed every file of every workspace tree each run, which took minutes. Only the workspaces
  * that reach the content comparison or the inventory need a tree, so each is read once, on demand.
  */
-function commitFiles(
+async function commitFiles(
   repo: Repo,
   graph: CommitGraph,
   commit: string,
@@ -2509,7 +2510,7 @@ async function compareContent(
   if (pending.length === 0)
     return Result.ok({ differing, total: changed.length, consumed });
   const batch = await Promise.all(
-    [tip, trunk].map((revision) =>
+    [tip, trunk].map(async (revision) =>
       jjOut(
         [
           "diff",
@@ -2563,7 +2564,7 @@ async function compareContent(
     )
       continue;
     const patches = await Promise.all(
-      [tip, trunk].map((revision, index) =>
+      [tip, trunk].map(async (revision, index) =>
         // Plain paths have unquoted git headers. Split the batch by file so an
         // unsupported binary/addition still affects only that file. Unusual
         // path quoting keeps the existing individual-file fallback.
@@ -3790,7 +3791,7 @@ export async function gc(
   options: GcOptions,
 ): Promise<Result<GcResult, WorkspaceError>> {
   if (options.env !== undefined && gcEnvironment.getStore() === undefined)
-    return gcEnvironment.run({ ...process.env, ...options.env }, () =>
+    return gcEnvironment.run({ ...process.env, ...options.env }, async () =>
       gc(options),
     );
   const resolved = resolveRepo(options.repo);
@@ -3816,7 +3817,7 @@ export async function gc(
     if (cfg.isErr()) return cfg;
     const trunk = await landingTrunk(repo, cfg.value);
     if (trunk.isErr()) return trunk;
-    const tracing = process.env.AGX_WS_GC_TRACE === "1";
+    const tracing = process.env["AGX_WS_GC_TRACE"] === "1";
     const report = (step: string, ms: number, count?: number) => {
       if (tracing)
         writeSync(

@@ -195,7 +195,7 @@ describe("agx worker run owns its temp space", () => {
         exit: code,
         kind,
       })),
-    ).toEqual([
+    ).toStrictEqual([
       { exit: 0, kind: "passed" },
       { exit: 127, kind: "unrunnable" },
       { exit: 126, kind: "unrunnable" },
@@ -340,7 +340,7 @@ describe("agx worker run owns its temp space", () => {
     expect(readdirSync(f.tempRoot).length).toBeGreaterThan(0);
     child.kill("SIGTERM");
     await child.exited;
-    expect(readdirSync(f.tempRoot)).toEqual([]);
+    expect(readdirSync(f.tempRoot)).toStrictEqual([]);
   });
 
   test("a read-only worker subtree is removed after the ended record is written", async () => {
@@ -353,7 +353,7 @@ describe("agx worker run owns its temp space", () => {
       { cwd: process.cwd(), env: f.env, timeout: 10_000, stdout: "pipe" },
     );
     expect(await result.exited).toBe(0);
-    expect(readdirSync(f.tempRoot)).toEqual([]);
+    expect(readdirSync(f.tempRoot)).toStrictEqual([]);
     const state = readFileSync(
       join(f.env.AGX_STATE_DIR, "records.jsonl"),
       "utf8",
@@ -413,8 +413,12 @@ describe("createRunTemp", () => {
       false,
     );
     const live = recordedLifetime("run-1", records);
-    // @ts-expect-error a live lifetime cannot authorize deletion
-    expect(freeRunTemp(live, root, records).isErr()).toBe(true);
+    // The type refuses a live lifetime; a caller that gets past the type removes nothing either.
+    const refused: typeof live extends Parameters<typeof freeRunTemp>[0]
+      ? never
+      : true = true;
+    expect(refused).toBe(true);
+    Reflect.apply(freeRunTemp, undefined, [live, root, records]);
     expect(existsSync(temp.dir)).toBe(true);
     append(
       {

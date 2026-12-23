@@ -10,7 +10,9 @@ import { EndNoticeRequest } from "#src/next/end-notice.ts";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -53,7 +55,7 @@ async function deliver(input: Case) {
   const binary = join(root, "reason-network");
   await Bun.write(
     binary,
-    `#!${process.execPath}\nimport ${JSON.stringify(resolve("tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
+    `#!${process.execPath}\nimport ${JSON.stringify(resolve(join(import.meta.dir, "fixtures/reason-notice.ts")))};\n`,
   );
   await chmod(binary, 0o755);
   const dead = Bun.spawnSync([process.execPath, "-e", "0"]);
@@ -89,14 +91,14 @@ async function deliver(input: Case) {
   const result = Bun.spawnSync(
     [
       process.execPath,
-      resolve("tools/agx-worker/src/next/cli.ts"),
+      resolve(join(import.meta.dir, "../src/next/cli.ts")),
       "--internal-end-notice",
       JSON.stringify(request),
     ],
     {
       env: {
         ...subprocessEnvironment(),
-        PATH: `${root}:${process.env.PATH ?? ""}`,
+        PATH: `${root}:${process.env["PATH"] ?? ""}`,
         AGX_STATE_DIR: state,
         REASON_NETWORK_HOME: home,
       },
@@ -196,9 +198,9 @@ test("run end notice: no dispatcher_session sends none and records why", async (
     exit: 0,
     dispatcher: null,
   });
-  expect(sends).toEqual([]);
+  expect(sends).toStrictEqual([]);
   expect(notices).toHaveLength(1);
-  expect(notices[0]?.notice).toEqual({
+  expect(notices[0]?.notice).toStrictEqual({
     status: "skipped",
     exit: null,
     receipt: "skipped: no dispatcher session",
@@ -219,7 +221,7 @@ test("run end notice: a failed send is recorded and does not touch the outcome",
     exit: 1,
     receipt: "receipt unavailable",
   });
-  expect(endedLines).toEqual([
+  expect(endedLines).toStrictEqual([
     JSON.stringify({
       kind: "ended",
       id: runId("timeout"),
@@ -295,7 +297,7 @@ test("a bare Claude dispatcher is qualified for a real run end notice", async ()
   );
   await Bun.write(
     reason,
-    `#!${process.execPath}\nimport ${JSON.stringify(resolve("tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
+    `#!${process.execPath}\nimport ${JSON.stringify(resolve(join(import.meta.dir, "fixtures/reason-notice.ts")))};\n`,
   );
   await chmod(reason, 0o755);
   const mise = join(bin, "mise");
@@ -323,7 +325,7 @@ test("a bare Claude dispatcher is qualified for a real run end notice", async ()
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        resolve(join(import.meta.dir, "../src/next/cli.ts")),
         "run",
         ticket,
         "--cd",
@@ -332,11 +334,11 @@ test("a bare Claude dispatcher is qualified for a real run end notice", async ()
       {
         env: {
           ...subprocessEnvironment(),
-          PATH: `${bin}:${process.env.PATH}`,
+          PATH: `${bin}:${process.env["PATH"]}`,
           AGX_STATE_DIR: state,
           AGX_WORKER_BIN: vendor,
           AGX_CONFIG: resolve(
-            "tools/agx-worker/src/roster/policy.example.toml",
+            join(import.meta.dir, "../src/roster/policy.example.toml"),
           ),
           JEV_URL: `http://127.0.0.1:${server.port}/choice`,
           TYPESAFE_API_KEY: "test-key",

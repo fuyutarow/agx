@@ -54,7 +54,8 @@ async function main(): Promise<number> {
   if (jjChanged(context).every((path) => path.endsWith(".md"))) return 0;
   const tree = await mkdtemp(join(tmpdir(), "lint-staged-"));
   await using _tree = {
-    [Symbol.asyncDispose]: () => rm(tree, { recursive: true, force: true }),
+    [Symbol.asyncDispose]: async () =>
+      rm(tree, { recursive: true, force: true }),
   };
   jjExport(context, tree, jjCandidate(context));
   await linkModules(context.root, tree);

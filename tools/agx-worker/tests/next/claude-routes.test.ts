@@ -51,13 +51,13 @@ function setup(allow = '["codex", "claude-session"]') {
   const fnox = join(root, "bin", "fnox");
   writeFileSync(fnox, `#!/bin/sh\necho called >> '${root}/fnox.log'\nexit 1\n`);
   chmodSync(fnox, 0o755);
-  process.env.HOME = root;
-  process.env.XDG_CONFIG_HOME = join(root, "config");
-  process.env.AGX_STATE_DIR = join(root, "state");
-  process.env.PATH = `${join(root, "bin")}:${saved.PATH ?? ""}`;
-  process.env.AGX_CONFIG = join(root, "policy.toml");
+  process.env["HOME"] = root;
+  process.env["XDG_CONFIG_HOME"] = join(root, "config");
+  process.env["AGX_STATE_DIR"] = join(root, "state");
+  process.env["PATH"] = `${join(root, "bin")}:${saved["PATH"] ?? ""}`;
+  process.env["AGX_CONFIG"] = join(root, "policy.toml");
   writeFileSync(
-    process.env.AGX_CONFIG,
+    process.env["AGX_CONFIG"],
     example
       .replace(/^allow = .*$/mu, `allow = ${allow}`)
       .replace(
@@ -65,9 +65,9 @@ function setup(allow = '["codex", "claude-session"]') {
         '"claude-session" = "stop", "claude-api" = "continue"',
       ),
   );
-  delete process.env.ANTHROPIC_API_KEY;
-  delete process.env.ANTHROPIC_AUTH_TOKEN;
-  process.env.TYPESAFE_API_KEY = "fixture";
+  delete process.env["ANTHROPIC_API_KEY"];
+  delete process.env["ANTHROPIC_AUTH_TOKEN"];
+  process.env["TYPESAFE_API_KEY"] = "fixture";
   const server = Bun.serve({
     port: 0,
     fetch: () =>
@@ -78,21 +78,21 @@ function setup(allow = '["codex", "claude-session"]') {
       }),
   });
   servers.push(server);
-  process.env.JEV_URL = `http://127.0.0.1:${server.port}/`;
+  process.env["JEV_URL"] = `http://127.0.0.1:${server.port}/`;
   return root;
 }
 test("session-only routing neither calls fnox nor picks API even with a key", async () => {
   const root = setup();
-  process.env.ANTHROPIC_API_KEY = "secret";
+  process.env["ANTHROPIC_API_KEY"] = "secret";
   expect((await route("localized work", [], 600)).route).not.toBe("claude-api");
   expect(existsSync(join(root, "fnox.log"))).toBe(false);
-  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env["ANTHROPIC_API_KEY"];
   expect((await route("localized work", [], 600)).route).not.toBe("claude-api");
   expect(existsSync(join(root, "fnox.log"))).toBe(false);
 });
 test("declared API with a key is preferred; marker filters it", async () => {
   const root = setup('["codex", "claude-session", "claude-api"]');
-  process.env.ANTHROPIC_API_KEY = "secret";
+  process.env["ANTHROPIC_API_KEY"] = "secret";
   expect((await route("localized work", [], 600)).route).toBe("claude-api");
   mkdirSync(join(root, "state"), { recursive: true });
   writeFileSync(
@@ -105,7 +105,7 @@ test("API without a key is filtered and old route is rejected", async () => {
   const root = setup('["codex", "claude-api"]');
   expect((await route("localized work", [], 600)).route).toBe("codex");
   writeFileSync(
-    process.env.AGX_CONFIG!,
+    process.env["AGX_CONFIG"]!,
     example.replace(/^allow = .*$/mu, 'allow = ["claude"]'),
   );
   const loaded = await loadRoster({ repoRoot: root });
@@ -117,8 +117,8 @@ test("API without a key is filtered and old route is rejected", async () => {
 });
 test("session subprocess strips both credentials without fnox", async () => {
   const root = setup();
-  process.env.ANTHROPIC_API_KEY = "secret";
-  process.env.ANTHROPIC_AUTH_TOKEN = "token";
+  process.env["ANTHROPIC_API_KEY"] = "secret";
+  process.env["ANTHROPIC_AUTH_TOKEN"] = "token";
   const bin = join(root, "claude");
   writeFileSync(
     bin,

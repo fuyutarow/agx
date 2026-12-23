@@ -1,4 +1,4 @@
-import { Result } from "better-result";
+import { Result, TaggedError } from "better-result";
 import {
   onPath,
   onPathAsync,
@@ -64,18 +64,18 @@ import { agxTempRoot, RunTempRefused, runTempDir } from "#src/temp.ts";
 let pendingPickAudit: PickAudit | undefined;
 export function setPendingPickAudit(audit: PickAudit): void {
   pendingPickAudit = audit;
-  if (audit.audit?.launch_expected !== true) return;
+  if (audit.audit?.["launch_expected"] !== true) return;
   const root = stateDir();
   process.once("exit", (exit) => {
     if (
       pendingPickAudit === audit &&
       audit.audit !== undefined &&
-      audit.audit.ticket_path !== null
+      audit.audit["ticket_path"] !== null
     )
       recordRoutingPick(
         null,
         "pre-start-failure",
-        { decision_id: audit.audit.decision_id, outcome_kind: "held", exit },
+        { decision_id: audit.audit["decision_id"], outcome_kind: "held", exit },
         "pre-start failure",
         root,
       );
@@ -366,10 +366,10 @@ function parseCompleteRecordLines(
     if (
       malformed !== undefined &&
       raw.success &&
-      raw.data.kind === "started" &&
-      (LegacyIdentity.safeParse(raw.data.legacy).success ||
-        (typeof raw.data.legacy_key === "string" &&
-          raw.data.legacy_key.startsWith("run:")))
+      raw.data["kind"] === "started" &&
+      (LegacyIdentity.safeParse(raw.data["legacy"]).success ||
+        (typeof raw.data["legacy_key"] === "string" &&
+          raw.data["legacy_key"].startsWith("run:")))
     )
       malformed.push(raw.data);
     const reason = event.error.issues[0]?.message ?? "invalid event";
@@ -386,13 +386,26 @@ export const recordPath = (root = stateDir()): string =>
   join(root, "records.jsonl");
 export const now = (): string => Temporal.Now.instant().toString();
 
-type AcquiredWorkspaceLock = Readonly<{
-  ok: true;
+export type AcquiredWorkspaceLock = Readonly<{
   release: () => Promise<void>;
 }>;
-type WorkspaceLock =
-  AcquiredWorkspaceLock | Readonly<{ ok: false; error: string }>;
-const WORKSPACE_LOCK_BUSY = "workspace lock is busy or unavailable";
+
+/** Another process holds the lock now; waiting can help. */
+export class WorkspaceLockBusy extends TaggedError("WorkspaceLockBusy")<{
+  message: string;
+}> {}
+
+/** The lock itself could not be used: waiting does not help. */
+export class WorkspaceLockUnusable extends TaggedError(
+  "WorkspaceLockUnusable",
+)<{ message: string }> {}
+
+type WorkspaceLock = Result<
+  AcquiredWorkspaceLock,
+  WorkspaceLockBusy | WorkspaceLockUnusable
+>;
+const unusable = (message: string) =>
+  Result.err(new WorkspaceLockUnusable({ message }));
 const workspaceLockPath = (workspace: string, root: string) => {
   const key = createHash("sha256").update(resolve(workspace)).digest("hex");
   return join(root, "locks", key);
@@ -410,6 +423,9 @@ function linuxDeviceNumbers(device: bigint) {
   };
 }
 
+/** Naming the holder of a busy lock is a courtesy: a slow ps or lsof leaves it unnamed. */
+const HOLDER_READ_TIMEOUT_MS = 5_000;
+
 function processCommand(pid: number): string {
   const commandLine = `/proc/${pid}/cmdline`;
   const fromProc = onPath(commandLine, () =>
@@ -420,6 +436,7 @@ function processCommand(pid: number): string {
     cmd: ["ps", "-p", String(pid), "-o", "command="],
     stdout: "pipe",
     stderr: "ignore",
+    timeout: HOLDER_READ_TIMEOUT_MS,
   });
   return result.stdout.toString("utf8").trim().slice(0, 300);
 }
@@ -463,6 +480,7 @@ function lockHolder(
     cmd: ["lsof", "-t", path],
     stdout: "pipe",
     stderr: "ignore",
+    timeout: HOLDER_READ_TIMEOUT_MS,
   });
   const pid = Number(result.stdout.toString("utf8").trim().split("\n")[0]);
   if (!Number.isInteger(pid) || pid <= 0) return undefined;
@@ -486,7 +504,7 @@ export async function acquireWorkspaceLock(
     }),
   );
   if (library.isErr())
-    return { ok: false, error: `cannot load flock: ${library.error.message}` };
+    return unusable(`cannot load flock: ${library.error.message}`);
   const lockPath = workspaceLockPath(workspace, root);
   const opened = await onPathAsync(lockPath, async () => {
     await mkdir(join(root, "locks"), { recursive: true });
@@ -494,10 +512,7 @@ export async function acquireWorkspaceLock(
   });
   if (opened.isErr()) {
     library.value.close();
-    return {
-      ok: false,
-      error: `cannot open workspace lock: ${opened.error.message}`,
-    };
+    return unusable(`cannot open workspace lock: ${opened.error.message}`);
   }
   const file = opened.value;
   // LOCK_EX | LOCK_NB on both Linux and macOS. Node opens the descriptor close-on-exec,
@@ -512,20 +527,20 @@ export async function acquireWorkspaceLock(
     library.value.close();
     // EWOULDBLOCK is 11 on Linux and 35 on Darwin.
     if (errno === (process.platform === "darwin" ? 35 : 11))
-      return { ok: false, error: WORKSPACE_LOCK_BUSY };
-    return {
-      ok: false,
-      error: `flock failed: errno ${errno ?? "unavailable"}`,
-    };
+      return Result.err(
+        new WorkspaceLockBusy({
+          message: "workspace lock is busy or unavailable",
+        }),
+      );
+    return unusable(`flock failed: errno ${errno ?? "unavailable"}`);
   }
-  return {
-    ok: true,
+  return Result.ok({
     release: async () => {
       await file.close();
       library.value.close();
       // Never unlink: another process may already have opened this same inode.
     },
-  };
+  });
 }
 
 /** Retry a workspace lock without blocking the event loop; return its owner at the bound. */
@@ -537,7 +552,7 @@ export type WorkspaceLockWaitClock = {
 
 const defaultWorkspaceLockWaitClock = {
   now: () => performance.now(),
-  sleep: (milliseconds: number) => Bun.sleep(milliseconds),
+  sleep: async (milliseconds: number) => Bun.sleep(milliseconds),
   pollIntervalMs: 5,
 } satisfies WorkspaceLockWaitClock;
 
@@ -550,22 +565,23 @@ export async function acquireWorkspaceLockUntilAvailable(
   const path = workspaceLockPath(workspace, root);
   const deadline = clock.now() + timeoutMs;
   let lock = await acquireWorkspaceLock(workspace, root);
-  while (!lock.ok && lock.error === WORKSPACE_LOCK_BUSY) {
+  while (lock.isErr() && WorkspaceLockBusy.is(lock.error)) {
     const remaining = deadline - clock.now();
     if (remaining <= 0) break;
     await clock.sleep(Math.min(clock.pollIntervalMs, remaining));
     lock = await acquireWorkspaceLock(workspace, root);
   }
-  if (lock.ok || lock.error !== WORKSPACE_LOCK_BUSY) return lock;
+  if (lock.isOk() || !WorkspaceLockBusy.is(lock.error)) return lock;
 
   // Make one last attempt at the deadline so a lock released at the boundary wins.
   lock = await acquireWorkspaceLock(workspace, root);
-  if (lock.ok || lock.error !== WORKSPACE_LOCK_BUSY) return lock;
+  if (lock.isOk() || !WorkspaceLockBusy.is(lock.error)) return lock;
   const owner = onPath(path, () => lockHolder(path)).unwrapOr(undefined);
-  return {
-    ok: false,
-    error: `workspace lock stayed busy past ${timeoutMs}ms; ${owner === undefined ? "holder pid and command unavailable" : `holder pid=${owner.pid} command=${JSON.stringify(owner.command)}`}`,
-  };
+  return Result.err(
+    new WorkspaceLockBusy({
+      message: `workspace lock stayed busy past ${timeoutMs}ms; ${owner === undefined ? "holder pid and command unavailable" : `holder pid=${owner.pid} command=${JSON.stringify(owner.command)}`}`,
+    }),
+  );
 }
 
 export const runningWorkspaceRun = async (
@@ -584,7 +600,7 @@ function withDecisionReference(
   event: z.input<typeof EventSchema>,
   pickAudit: PickAudit | undefined,
 ): z.input<typeof EventSchema> {
-  const decisionId = pickAudit?.audit?.decision_id;
+  const decisionId = pickAudit?.audit?.["decision_id"];
   if (
     event.kind !== "started" ||
     event.pick_audit !== undefined ||
@@ -821,7 +837,7 @@ export async function overlapWarnings(
       const context = await ticketContext(
         isTicket ? dirname(resolve(path)) : resolve(path),
       );
-      return context.ok && context.root === repositoryRoot;
+      return context.isOk() && context.value.root === repositoryRoot;
     };
     const sharesRepository =
       (run.ticket_path !== undefined &&
@@ -1163,6 +1179,7 @@ const FoldFileSchema = z
     // Written by the fold of this same release (`writer`), so not re-validated per run: parsing
     // through RunSchema would cost seconds and reorder keys the full fold emits in fold order.
     runs: z.array(
+      // oxlint-disable-next-line eslint/no-restricted-syntax -- the reason is the two lines above.
       z.custom<FoldedRun>((run) => typeof run === "object" && run !== null),
     ),
     malformed: z.array(LegacyRow),
@@ -1317,7 +1334,7 @@ export async function workspaceRuns(
       new Map(publication.data.runs.map((run) => [run.id, run])),
       before,
       root,
-      () => workspaceRuns(workspace, root),
+      async () => workspaceRuns(workspace, root),
     );
   }
   process.stderr.write(
@@ -1651,8 +1668,8 @@ async function reconcileLostRuns(root: string): Promise<void> {
   );
   for (const workspace of new Set(candidates.map((run) => run.workspace))) {
     const lock = await acquireWorkspaceLock(workspace, root);
-    if (!lock.ok) continue;
-    await using _ownership = { [Symbol.asyncDispose]: lock.release };
+    if (lock.isErr()) continue;
+    await using _ownership = { [Symbol.asyncDispose]: lock.value.release };
     await sealWorkspaceLosses(workspace, root);
   }
 }
@@ -1713,15 +1730,16 @@ export async function publishCurrentRuns(
     probes = new Map((await readFoldedRuns(root)).map((run) => [run.id, run]));
   }
   const lock =
-    ownership ??
-    (await acquireWorkspaceLockUntilAvailable(path, root, undefined, clock));
-  if (!lock.ok) {
+    ownership === undefined
+      ? await acquireWorkspaceLockUntilAvailable(path, root, undefined, clock)
+      : Result.ok(ownership);
+  if (lock.isErr()) {
     process.stderr.write(
-      "agx: cannot publish current runs: " + lock.error + "\n",
+      `agx: cannot publish current runs: ${lock.error.message}\n`,
     );
     return;
   }
-  const held = lock;
+  const held = lock.value;
   let captured: z.output<typeof RecordIdentity> | null | undefined;
   const result = await onPathAsync(path, async () => {
     const source = await recordIdentity(root);

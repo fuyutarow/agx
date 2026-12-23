@@ -26,13 +26,13 @@ afterAll(tempDirs.assertRemoved);
 
 const servers: ReturnType<typeof Bun.spawn>[] = [];
 const roots: string[] = [];
-const priorStateDir = process.env.AGX_STATE_DIR;
+const priorStateDir = process.env["AGX_STATE_DIR"];
 afterEach(() => {
   for (const server of servers.splice(0)) server.kill();
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
-  if (priorStateDir === undefined) delete process.env.AGX_STATE_DIR;
-  else process.env.AGX_STATE_DIR = priorStateDir;
+  if (priorStateDir === undefined) delete process.env["AGX_STATE_DIR"];
+  else process.env["AGX_STATE_DIR"] = priorStateDir;
 });
 const scratch = async (prefix: string): Promise<string> => {
   const root = registerTempDir(
@@ -106,7 +106,7 @@ describe("agx-worker run", () => {
     chmodSync(mise, 0o755);
     const env = {
       ...subprocessEnvironment(),
-      PATH: `${commandBin}:${process.env.PATH}`,
+      PATH: `${commandBin}:${process.env["PATH"]}`,
       AGX_STATE_DIR: state,
       XDG_STATE_HOME: join(root, "agx-tmp"),
       JEV_URL: `http://127.0.0.1:${jevPort}/choice`,
@@ -146,7 +146,8 @@ describe("agx-worker run", () => {
     expect(
       records.some(
         (record) =>
-          record.kind === "refusal" && JSON.stringify(record).includes(reason),
+          record["kind"] === "refusal" &&
+          JSON.stringify(record).includes(reason),
       ),
     ).toBe(true);
     expect(
@@ -155,12 +156,12 @@ describe("agx-worker run", () => {
     expect(
       records.some(
         (record) =>
-          record.kind === "ended" &&
-          record.id === binding.id &&
-          record.outcome === "refused",
+          record["kind"] === "ended" &&
+          record["id"] === binding.id &&
+          record["outcome"] === "refused",
       ),
     ).toBe(true);
-    expect(records.some((record) => record.kind === "started")).toBe(false);
+    expect(records.some((record) => record["kind"] === "started")).toBe(false);
     // One cold start alone passed 5 s (5152 ms against the bun default); warm runs took 1.6-3 s.
   });
 
@@ -278,17 +279,17 @@ describe("agx-worker run", () => {
       expect(readFileSync(join(root, "order"), "utf8")).toBe(
         mode === "absent" ? "ticket\n" : "always-one\nalways-two\nticket\n",
       );
-      process.env.AGX_STATE_DIR = state;
+      process.env["AGX_STATE_DIR"] = state;
       const run = (await foldedRuns()).at(-1);
       expect(run?.outcome).toBe(
         mode === "failed" || mode === "missing-result" ? "verify-failed" : "ok",
       );
-      expect(run?.verify.map((entry) => entry.cmd)).toEqual(
+      expect(run?.verify.map((entry) => entry.cmd)).toStrictEqual(
         mode === "absent" ? [ticketCommand] : [...always, ticketCommand],
       );
       const ticketExit = mode === "missing-result" ? 1 : 0;
       const alwaysExits = [0, mode === "failed" ? 1 : 0, ticketExit];
-      expect(run?.verify.map((entry) => entry.exit)).toEqual(
+      expect(run?.verify.map((entry) => entry.exit)).toStrictEqual(
         mode === "absent" ? [0] : alwaysExits,
       );
       expect(run).toBeDefined();
@@ -310,12 +311,11 @@ describe("agx-worker run", () => {
         expect(run.verify[0]).not.toHaveProperty("source");
         expect(report).not.toHaveProperty("verify");
       } else {
-        expect(run.verify.slice(0, 2).map((entry) => entry.source)).toEqual([
-          "[verify].always",
-          "[verify].always",
-        ]);
+        expect(
+          run.verify.slice(0, 2).map((entry) => entry.source),
+        ).toStrictEqual(["[verify].always", "[verify].always"]);
         expect(run.verify[2]).not.toHaveProperty("source");
-        expect(report.verify).toEqual(run.verify);
+        expect(report.verify).toStrictEqual(run.verify);
         const alwaysResult = run.verify[0];
         if (alwaysResult === undefined)
           expect.unreachable("always verification result is missing");
@@ -411,7 +411,7 @@ describe("agx-worker run", () => {
     const root = await scratch("early-quit-");
     const state = join(root, "state");
     mkdirSync(state, { recursive: true });
-    process.env.AGX_STATE_DIR = state;
+    process.env["AGX_STATE_DIR"] = state;
     const started = "2026-10-14T01:00:00.000Z";
     const records = [
       {
@@ -444,7 +444,7 @@ describe("agx-worker run", () => {
       `${records.map((event) => JSON.stringify(event)).join("\n")}\n`,
     );
     expect((await foldedRuns())[0]?.failed_early_quit).toBe(true);
-    expect(await earlyQuitRows("th_purge", root)).toEqual(["sol-low"]);
+    expect(await earlyQuitRows("th_purge", root)).toStrictEqual(["sol-low"]);
     // The same run of a ticket that declares no writes is a normal success: read-only work
     // changes no files, so its row stays available.
     writeFileSync(
@@ -452,14 +452,14 @@ describe("agx-worker run", () => {
       `${records.map((event) => JSON.stringify(event.kind === "started" ? { ...event, writes: [] } : event)).join("\n")}\n`,
     );
     expect((await foldedRuns())[0]?.failed_early_quit).toBe(false);
-    expect(await earlyQuitRows("th_purge", root)).toEqual([]);
+    expect(await earlyQuitRows("th_purge", root)).toStrictEqual([]);
   });
 
   test("legacy early quits are read only for the matching ticket lineage", async () => {
     const root = await scratch("legacy-early-quit-");
     const state = join(root, "state");
     mkdirSync(state, { recursive: true });
-    process.env.AGX_STATE_DIR = state;
+    process.env["AGX_STATE_DIR"] = state;
     const reportPath = join(root, "historical-report.json");
     writeFileSync(
       reportPath,
@@ -495,8 +495,10 @@ describe("agx-worker run", () => {
     );
 
     expect((await foldedRuns())[0]?.failed_early_quit).toBe(false);
-    expect(await earlyQuitRows("th_purge", root)).toEqual(["luna-medium"]);
-    expect(await earlyQuitRows("other-ticket", root)).toEqual([]);
+    expect(await earlyQuitRows("th_purge", root)).toStrictEqual([
+      "luna-medium",
+    ]);
+    expect(await earlyQuitRows("other-ticket", root)).toStrictEqual([]);
   });
 
   test("dispatch contract: fake vendor adopts the reserved id without a second run id", async () => {
@@ -571,7 +573,7 @@ describe("agx-worker run", () => {
     );
     const workerEnv = {
       ...subprocessEnvironment(),
-      PATH: `${commandBin}:${process.env.PATH}`,
+      PATH: `${commandBin}:${process.env["PATH"]}`,
       AGX_STATE_DIR: state,
       XDG_STATE_HOME: join(root, "xdg-state"),
       JEV_URL: `http://127.0.0.1:${jevPort}/choice`,
@@ -677,7 +679,7 @@ describe("agx-worker run", () => {
       new Set(
         lines.flatMap((line) => (line.id === undefined ? [] : [line.id])),
       ),
-    ).toEqual(new Set([binding.id]));
+    ).toStrictEqual(new Set([binding.id]));
     const brief = readFileSync(
       join(state, "runs", started.id, "brief.md"),
       "utf8",
@@ -689,7 +691,7 @@ describe("agx-worker run", () => {
     // Session discovery may be recorded before the vendor exits.
     expect(
       lines.filter((line) => line.kind !== "session").map((line) => line.kind),
-    ).toEqual(["dispatching", "started", "progress", "ended"]);
+    ).toStrictEqual(["dispatching", "started", "progress", "ended"]);
     expect(started.row).toBe("luna-high");
     expect(started.id).toBe(binding.id);
     expect(started.unit).toBe(binding.unit);
@@ -888,7 +890,7 @@ describe("agx-worker run", () => {
         .toString()
         .split("\n")
         .filter((line) => line.startsWith("WARN dispatcher session")),
-    ).toEqual([
+    ).toStrictEqual([
       "WARN dispatcher session is unavailable; pass --session ID or preserve CLAUDE_CODE_SESSION_ID/CODEX_SESSION_ID (systemd-run: use -E NAME).",
     ]);
     const noDispatcherReceipt = jsonOf(
@@ -961,9 +963,9 @@ describe("agx-worker run", () => {
     expect(firstRow.dispatcher_session).toBe("flag-session");
     expect(firstRow.continues).toBeNull();
     expect(firstRow.judgment?.decision).toBe("accept");
-    expect(firstRow.verify).toEqual([]);
-    expect(firstRow.sandbox).toBe("read-only");
-    expect(firstRow.sandbox_source).toBe("flag");
+    expect(firstRow.verify).toStrictEqual([]);
+    expect(firstRow["sandbox"]).toBe("read-only");
+    expect(firstRow["sandbox_source"]).toBe("flag");
     expect(firstRow.started_at).toBe(started.at);
     expect(firstRow.ended_at).toBe(ended.at);
     expect(firstRow.run_dir_bytes).toBeGreaterThan(0);
@@ -984,7 +986,7 @@ describe("agx-worker run", () => {
       { cwd: process.cwd(), env: { ...workerEnv, AGX_STATE_DIR: state } },
     );
     expect(rejected.exitCode).toBe(0);
-    expect(Object.keys(firstRow).toSorted()).toEqual(
+    expect(Object.keys(firstRow).toSorted()).toStrictEqual(
       [
         "ended_at",
         "run_dir_bytes",
@@ -1134,8 +1136,8 @@ describe("agx-worker run", () => {
     if (row === undefined) return;
     expect(row.exit).toBe(0);
     expect(row.outcome).toBe("verify-failed");
-    expect(row.verify.map(({ exit }) => exit)).toEqual([0, 3, 1]);
-    expect(row.verify.map(({ cmd }) => cmd)).toEqual(commands);
+    expect(row.verify.map(({ exit }) => exit)).toStrictEqual([0, 3, 1]);
+    expect(row.verify.map(({ cmd }) => cmd)).toStrictEqual(commands);
     expect(row.verify.every(({ log_path }) => existsSync(log_path))).toBe(true);
     const failure = row.verify.at(-1);
     expect(failure?.cmd).toBe(failureCommand);
@@ -1232,7 +1234,7 @@ describe("agx-worker run", () => {
     const judgments = new Map(
       rows.data.map((row) => [row.id, row.judgment?.decision ?? null]),
     );
-    expect(judgments).toEqual(
+    expect(judgments).toStrictEqual(
       new Map([
         ["pass", null],
         ["waived", null],
@@ -1245,7 +1247,7 @@ describe("agx-worker run", () => {
         (decision) =>
           decision !== null && decision !== "accept" && decision !== "reject",
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   test("ls JSON exposes started and ended event timestamps", () => {
@@ -1390,7 +1392,7 @@ describe("agx-worker run", () => {
     );
     expect(rows.success).toBe(true);
     if (rows.success) {
-      expect(rows.data.map(({ id }) => id)).toEqual(runIds);
+      expect(rows.data.map(({ id }) => id)).toStrictEqual(runIds);
       expect(rows.data).toHaveLength(32);
     }
 

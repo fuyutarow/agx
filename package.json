@@ -43,6 +43,7 @@
     "@types/bun": "1.5.0",
     "knip": "6.57.0",
     "skills": "1.11.0",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "oxlint-plugin-eslint": "1.82.0"
   }
 }

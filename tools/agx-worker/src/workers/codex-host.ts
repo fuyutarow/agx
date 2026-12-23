@@ -30,9 +30,9 @@ export type CodexHostDeclarationResult =
 
 export function codexHostDeclarationPath(): string {
   return (
-    process.env.AGX_CODEX_HOST_FILE ??
+    process.env["AGX_CODEX_HOST_FILE"] ??
     join(
-      process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"),
+      process.env["XDG_CONFIG_HOME"] ?? join(homedir(), ".config"),
       "agx",
       "host.toml",
     )

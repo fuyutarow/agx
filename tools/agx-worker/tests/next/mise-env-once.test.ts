@@ -71,7 +71,7 @@ test.each([false, true])(
         {
           env: {
             ...subprocessEnvironment(),
-            PATH: `${bin}:${process.env.PATH}`,
+            PATH: `${bin}:${process.env["PATH"]}`,
             HOME: root,
             XDG_CONFIG_HOME: join(root, "config"),
             AGX_STATE_DIR: join(root, "state"),
@@ -96,8 +96,8 @@ test.each([false, true])(
         new Response(child.stdout).text(),
         new Response(child.stderr).text(),
       ]);
-      const calls = (await readFile(count, "utf8")).trim().split("\n").length;
-      expect(calls).toBe(1);
+      const calls = (await readFile(count, "utf8")).trim();
+      expect(calls.split("\n")).toHaveLength(1);
       if (fail) {
         expect(exit).toBe(2);
         expect(stderr).toContain(

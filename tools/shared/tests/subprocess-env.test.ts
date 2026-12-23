@@ -29,7 +29,7 @@ test("subprocessEnvironment removes inherited agent session variables", () => {
   const environment = subprocessEnvironment({ HERMETIC_TEST_VALUE: "kept" });
 
   for (const name of inherited) expect(environment[name]).toBeUndefined();
-  expect(environment.HERMETIC_TEST_VALUE).toBe("kept");
+  expect(environment["HERMETIC_TEST_VALUE"]).toBe("kept");
 });
 
 test("subprocessEnvironment keeps agent variables a test sets explicitly", () => {
@@ -40,10 +40,10 @@ test("subprocessEnvironment keeps agent variables a test sets explicitly", () =>
     INVOCATION_ID: "fixture-invocation",
   });
 
-  expect(environment.CLAUDE_CODE_SESSION_ID).toBe("fixture-claude-session");
-  expect(environment.CODEX_THREAD_ID).toBe("fixture-codex-thread");
-  expect(environment.AGX_RUN_ID).toBe("fixture-run");
-  expect(environment.INVOCATION_ID).toBe("fixture-invocation");
+  expect(environment["CLAUDE_CODE_SESSION_ID"]).toBe("fixture-claude-session");
+  expect(environment["CODEX_THREAD_ID"]).toBe("fixture-codex-thread");
+  expect(environment["AGX_RUN_ID"]).toBe("fixture-run");
+  expect(environment["INVOCATION_ID"]).toBe("fixture-invocation");
 });
 
 function filesIn(directory: string): string[] {
@@ -84,5 +84,5 @@ test("test contract: subprocesses get the hermetic environment", () => {
   expect(
     leaks,
     `subprocess environments must use subprocessEnvironment; found direct process.env use at:\n${leaks.join("\n")}`,
-  ).toEqual([]);
+  ).toStrictEqual([]);
 });

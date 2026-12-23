@@ -136,7 +136,7 @@ export async function probe(
     sandbox === "none" || host.kind === "valid"
       ? "danger-full-access"
       : sandbox;
-  const executable = Bun.which(process.env.AGX_CODEX_BIN ?? "codex");
+  const executable = Bun.which(process.env["AGX_CODEX_BIN"] ?? "codex");
   if (executable === null)
     return finish("unavailable", "Codex executable was not found", 2);
   report.executable = executable;

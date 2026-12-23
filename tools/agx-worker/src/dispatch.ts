@@ -66,8 +66,18 @@ const DispatchCommandTimeoutMs = z.coerce
   .positive()
   .max(2_147_483_647);
 
-type DispatchCommandTimeout =
-  { ok: true; milliseconds: number } | { ok: false; error: string };
+/** DISPATCH_COMMAND_TIMEOUT_MS is not a number of milliseconds a timer accepts. */
+class CommandTimeoutInvalid extends TaggedError("CommandTimeoutInvalid")<{
+  message: string;
+}> {}
+
+/** The recorded path is not a workspace of the repository. */
+class WorkspaceUnregistered extends TaggedError("WorkspaceUnregistered")<{
+  message: string;
+}> {}
+
+const unregistered = (message: string) =>
+  Result.err(new WorkspaceUnregistered({ message }));
 
 type InvokeResult =
   | { kind: "command"; code: number; out: string; err: string }
@@ -80,18 +90,18 @@ type InvokeResult =
 
 function dispatchCommandTimeoutMs(
   env: NodeJS.ProcessEnv,
-): DispatchCommandTimeout {
-  const configured = env.DISPATCH_COMMAND_TIMEOUT_MS;
-  if (configured === undefined)
-    return { ok: true, milliseconds: DISPATCH_COMMAND_TIMEOUT_MS };
+): Result<number, CommandTimeoutInvalid> {
+  const configured = env["DISPATCH_COMMAND_TIMEOUT_MS"];
+  if (configured === undefined) return Result.ok(DISPATCH_COMMAND_TIMEOUT_MS);
   const parsed = DispatchCommandTimeoutMs.safeParse(configured);
   if (!parsed.success)
-    return {
-      ok: false,
-      error:
-        "DISPATCH_COMMAND_TIMEOUT_MS must be a positive integer of at most 2147483647 milliseconds",
-    };
-  return { ok: true, milliseconds: parsed.data };
+    return Result.err(
+      new CommandTimeoutInvalid({
+        message:
+          "DISPATCH_COMMAND_TIMEOUT_MS must be a positive integer of at most 2147483647 milliseconds",
+      }),
+    );
+  return Result.ok(parsed.data);
 }
 
 function reportDispatchTimeoutError(message: string): number {
@@ -138,18 +148,18 @@ export async function invoke(
   timeoutMs?: number,
   bound = "DISPATCH_COMMAND_TIMEOUT_MS",
 ): Promise<InvokeResult> {
-  const timeoutResult: DispatchCommandTimeout =
+  const timeoutResult =
     timeoutMs === undefined
       ? dispatchCommandTimeoutMs(env)
-      : { ok: true, milliseconds: timeoutMs };
-  if (!timeoutResult.ok)
+      : Result.ok(timeoutMs);
+  if (timeoutResult.isErr())
     return {
       kind: "timeout-error",
       code: 127,
       out: "",
-      err: timeoutResult.error,
+      err: timeoutResult.error.message,
     };
-  const effectiveTimeoutMs = timeoutResult.milliseconds;
+  const effectiveTimeoutMs = timeoutResult.value;
   const started = performance.now();
   const child = Bun.spawn(args, {
     cwd,
@@ -194,8 +204,8 @@ export async function invokeReadonly(
   env: NodeJS.ProcessEnv,
 ): Promise<{ code: number; out: string; err: string }> {
   const bound = dispatchCommandTimeoutMs(env);
-  if (!bound.ok) return { code: 127, out: "", err: bound.error };
-  const timeoutMs = bound.milliseconds;
+  if (bound.isErr()) return { code: 127, out: "", err: bound.error.message };
+  const timeoutMs = bound.value;
   const command = readonlyCommand(args, cwd, env);
   const started = performance.now();
   const child = Bun.spawn(command.cmd, {
@@ -482,11 +492,11 @@ async function registeredWorkspace(
   workspace: string,
   repo: string,
   env: NodeJS.ProcessEnv,
-): Promise<{ ok: boolean; reason?: string; code?: number }> {
+): Promise<Result<void, InspectionUnavailable | WorkspaceUnregistered>> {
   const physical = await onPathAsync(workspace, async () =>
     realpath(workspace),
   );
-  if (physical.isErr()) return { ok: false, reason: physical.error.message };
+  if (physical.isErr()) return unregistered(physical.error.message);
   const jj = await lstat(join(repo, ".jj")).catch(() => null);
   const listed = await invokeReadonly(
     jj === null
@@ -502,15 +512,15 @@ async function registeredWorkspace(
     repo,
     env,
   );
-  if (listed.code !== 0)
-    return {
-      ok: false,
-      reason:
-        listed.err.trim() === ""
-          ? "cannot read workspace registry"
-          : listed.err.trim(),
-      code: listed.code,
-    };
+  if (listed.code !== 0) {
+    const message =
+      listed.err.trim() === ""
+        ? "cannot read workspace registry"
+        : listed.err.trim();
+    return listed.code === 75
+      ? Result.err(new InspectionUnavailable({ message }))
+      : unregistered(message);
+  }
   for (const line of listed.out.trim().split("\n")) {
     if (line === "" || (jj === null && !line.startsWith("worktree "))) continue;
     // Registry paths are lexical data: do not canonicalize unrelated workspaces.
@@ -519,16 +529,16 @@ async function registeredWorkspace(
         ? { success: true as const, data: line.slice("worktree ".length) }
         : jsonOf(z.string().nullable()).safeParse(line);
     if (!decoded.success)
-      return { ok: false, reason: "invalid workspace registry path" };
+      return unregistered("invalid workspace registry path");
     const recorded = decoded.data;
     if (recorded === null) continue;
     if (recorded === "") continue;
     const path = resolve(repo, recorded);
     if (path !== resolve(workspace) && path !== physical.value) continue;
     if ((await realpath(path).catch(() => null)) === physical.value)
-      return { ok: true };
+      return Result.ok();
   }
-  return { ok: false, reason: `not a registered workspace of ${repo}` };
+  return unregistered(`not a registered workspace of ${repo}`);
 }
 
 export async function dispatch(options: {
@@ -544,7 +554,7 @@ export async function dispatch(options: {
 }): Promise<number> {
   const cwd = resolve(options.cwd ?? process.cwd());
   const callerEnv = options.env ?? process.env;
-  if (callerEnv.PATH === undefined || callerEnv.PATH === "") {
+  if (callerEnv["PATH"] === undefined || callerEnv["PATH"] === "") {
     process.stderr.write(
       "agx worker dispatch: dispatcher PATH is missing; set PATH before dispatch\n",
     );
@@ -610,9 +620,9 @@ export async function dispatch(options: {
   const dispatcherSession =
     [
       options.session,
-      env.AGX_DISPATCHER_SESSION,
-      env.CLAUDE_CODE_SESSION_ID,
-      env.CODEX_SESSION_ID,
+      env["AGX_DISPATCHER_SESSION"],
+      env["CLAUDE_CODE_SESSION_ID"],
+      env["CODEX_SESSION_ID"],
     ].find((session) => session !== undefined && session !== "") ?? null;
   const wsSlug = options.ws ?? slug;
   const ticketRepo = await ticketRepositoryRoot(ticketPath, env);
@@ -642,7 +652,7 @@ export async function dispatch(options: {
     );
     return 2;
   }
-  const whichOptions = env.PATH === undefined ? {} : { PATH: env.PATH };
+  const whichOptions = env["PATH"] === undefined ? {} : { PATH: env["PATH"] };
   if (
     Bun.which("systemctl", whichOptions) === null ||
     Bun.which("systemd-run", whichOptions) === null
@@ -749,15 +759,11 @@ export async function dispatch(options: {
       ticketRepo.root,
       env,
     );
-    if (!registered.ok && registered.code === 75) {
-      process.stderr.write(`${registered.reason}\n`);
+    if (registered.isErr() && InspectionUnavailable.is(registered.error)) {
+      process.stderr.write(`${registered.error.message}\n`);
       return 75;
     }
-    if (!registered.ok) {
-      return refuse(
-        registered.reason ?? "cannot verify workspace registration",
-      );
-    }
+    if (registered.isErr()) return refuse(registered.error.message);
   } else {
     const ws = await invoke(
       [
@@ -797,7 +803,7 @@ export async function dispatch(options: {
   }
 
   if (previous?.state === "running") {
-    const waitSetting = Number(env.AGX_DISPATCH_CONTINUE_WAIT_MS ?? 120_000);
+    const waitSetting = Number(env["AGX_DISPATCH_CONTINUE_WAIT_MS"] ?? 120_000);
     const waitMs =
       Number.isFinite(waitSetting) && waitSetting >= 0 ? waitSetting : 120_000;
     const waitUnit = previous.unit ?? unit;
@@ -1050,7 +1056,7 @@ export async function dispatch(options: {
     "CODEX_SESSION_ID",
     "-E",
     "CODEX_THREAD_ID",
-    `--setenv=PATH=${callerEnv.PATH}`,
+    `--setenv=PATH=${callerEnv["PATH"]}`,
     "--setenv=AGX_WORKER_PATH_SOURCE=dispatcher",
     "--",
     ...unitCommand,

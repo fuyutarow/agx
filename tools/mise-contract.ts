@@ -183,7 +183,7 @@ function taskBodies(
   const config = recordSchema.safeParse(Bun.TOML.parse(source));
   if (!config.success) return [];
   const entries = recordSchema.safeParse(
-    split ? config.data : (config.data.tasks ?? {}),
+    split ? config.data : (config.data["tasks"] ?? {}),
   );
   if (!entries.success) return [];
   return Object.entries(entries.data).flatMap(([name, value]) => {

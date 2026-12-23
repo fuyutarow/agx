@@ -24,7 +24,7 @@ test.each([
     const cache = workerSharedCaches(environment).find(
       (entry) => entry.key === "UV_CACHE_DIR",
     );
-    expect(cache).toEqual({ key: "UV_CACHE_DIR", root });
+    expect(cache).toStrictEqual({ key: "UV_CACHE_DIR", root });
     expect(workerWritableRoots({ source: environment })).toContain(root);
   },
 );

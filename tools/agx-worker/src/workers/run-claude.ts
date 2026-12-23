@@ -154,8 +154,8 @@ export async function runClaude(config: RunConfig): Promise<RunResult> {
       ? claudeCredentialDetails(environment)
       : { credential: "subscription" as const, credential_source: undefined };
   if (config.route !== "claude-api") {
-    delete environment.ANTHROPIC_API_KEY;
-    delete environment.ANTHROPIC_AUTH_TOKEN;
+    delete environment["ANTHROPIC_API_KEY"];
+    delete environment["ANTHROPIC_AUTH_TOKEN"];
   }
   if (config.route === "claude-api" && details.credential !== "api_key")
     return {
@@ -305,7 +305,7 @@ async function runClaudeAttempt(
     }),
   });
   const recordInterim = interimReturnWriter(
-    process.env.AGX_INTERIM_REPORTS_FILE,
+    process.env["AGX_INTERIM_REPORTS_FILE"],
   );
   const feed = async (received: string): Promise<void> => {
     const line = redact(received);
@@ -323,16 +323,16 @@ async function runClaudeAttempt(
     );
   };
   const secrets = [
-    environment.ANTHROPIC_API_KEY,
-    environment.ANTHROPIC_AUTH_TOKEN,
+    environment["ANTHROPIC_API_KEY"],
+    environment["ANTHROPIC_AUTH_TOKEN"],
   ].flatMap((value) => (value === undefined || value === "" ? [] : [value]));
   const redact = (value: string): string =>
     secrets.reduce(
       (text, secret) => text.replaceAll(secret, "[REDACTED]"),
       value,
     );
-  const graced = (reading: Promise<string>): Promise<string> =>
-    child.exited.then(() =>
+  const graced = async (reading: Promise<string>): Promise<string> =>
+    child.exited.then(async () =>
       Promise.race([reading, Bun.sleep(1_000).then(() => "")]),
     );
   const [stdout, stderr, exitCode] = await Promise.all([
@@ -476,7 +476,7 @@ export function toRelay(run: RunResult): Relay {
     };
   }
 
-  const result = claude.result;
+  const result = claude["result"];
   return {
     ...capacity,
     credential: run.credential,
@@ -484,12 +484,12 @@ export function toRelay(run: RunResult): Relay {
     exit_code: run.exitCode,
     timed_out: run.timedOut,
     result: typeof result === "string" ? boundedText(result) : undefined,
-    session_id: primitive(claude.session_id),
-    total_cost_usd: primitive(claude.total_cost_usd),
-    usage: boundedJson(claude.usage),
-    structured_output: boundedJson(claude.structured_output),
-    subtype: primitive(claude.subtype),
-    num_turns: primitive(claude.num_turns),
+    session_id: primitive(claude["session_id"]),
+    total_cost_usd: primitive(claude["total_cost_usd"]),
+    usage: boundedJson(claude["usage"]),
+    structured_output: boundedJson(claude["structured_output"]),
+    subtype: primitive(claude["subtype"]),
+    num_turns: primitive(claude["num_turns"]),
     stderr: boundedText(run.stderr),
   };
 }

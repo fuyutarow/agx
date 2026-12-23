@@ -180,11 +180,11 @@ test("ls writes no file, with or without a usable snapshot", async () => {
   addRun(root, "cccc", 10);
   const before = tree(root);
   lsJson(root);
-  expect(tree(root)).toEqual(before);
+  expect(tree(root)).toStrictEqual(before);
 
   const bare = fresh();
   addRun(bare, "aaaa", 0);
   const bareBefore = tree(bare);
   lsJson(bare);
-  expect(tree(bare)).toEqual(bareBefore);
+  expect(tree(bare)).toStrictEqual(bareBefore);
 });

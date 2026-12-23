@@ -61,7 +61,7 @@ export async function lossEvidence(
   )
     return undefined;
   let unitResult: string | null = null;
-  const systemctl = Bun.which("systemctl", { PATH: process.env.PATH ?? "" });
+  const systemctl = Bun.which("systemctl", { PATH: process.env["PATH"] ?? "" });
   if (lease.unit !== null && systemctl !== null) {
     const activity = Bun.spawn(
       [

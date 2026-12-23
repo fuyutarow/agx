@@ -13,7 +13,9 @@ afterEach(async () => {
     await child.exited;
   }
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots
+      .splice(0)
+      .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -87,7 +89,7 @@ test.if(process.platform === "linux")(
       AGX_DISPATCHER_SESSION: "stop-reap-fixture",
       MISE_TRUSTED_CONFIG_PATHS: process.cwd(),
     };
-    const cli = resolve("tools/agx-worker/src/next/cli.ts");
+    const cli = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
     const runStop = async () => {
       const child = Bun.spawn([process.execPath, cli, "stop", "fixture-run"], {
         env,
@@ -119,7 +121,7 @@ test.if(process.platform === "linux")(
     ).safeParse(await Bun.file(join(runDir, "report.json")).text());
     expect(report.success).toBe(true);
     if (!report.success) return;
-    expect(report.data.reaped.processes).toEqual([
+    expect(report.data.reaped.processes).toStrictEqual([
       { pid: 424242, argv0: "prior-worker" },
       { pid: marked.pid, argv0: "sleep" },
     ]);

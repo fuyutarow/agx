@@ -28,7 +28,7 @@ const env = {
   AGX_STATE_DIR: join(root, "state"),
   XDG_CONFIG_HOME: join(root, "config"),
   XDG_STATE_HOME: join(root, "state"),
-  PATH: `${bin}:${process.env.PATH}`,
+  PATH: `${bin}:${process.env["PATH"]}`,
   JJ_USER: "test",
   JJ_EMAIL: "test@example.test",
 };
@@ -174,7 +174,7 @@ test("missing and corrupt state use path order", async () => {
     orderGcCandidates(candidates, await readGcOrder(repo, isolated)).map(
       (x) => x.dir,
     ),
-  ).toEqual(["/a", "/z"]);
+  ).toStrictEqual(["/a", "/z"]);
   const path = gcOrderPath(repo, isolated);
   mkdirSync(join(root, "isolated", "ws-gc-classified"), { recursive: true });
   writeFileSync(path, "{bad");
@@ -182,7 +182,7 @@ test("missing and corrupt state use path order", async () => {
     orderGcCandidates(candidates, await readGcOrder(repo, isolated)).map(
       (x) => x.dir,
     ),
-  ).toEqual(["/a", "/z"]);
+  ).toStrictEqual(["/a", "/z"]);
 });
 
 test("op store threshold counts sparse file logical size", async () => {

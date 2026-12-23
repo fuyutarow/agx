@@ -25,7 +25,7 @@ const roots: string[] = [];
 const cli = resolve(import.meta.dir, "../../src/next/cli.ts");
 afterAll(async () => {
   await Promise.all(
-    roots.map((root) => rm(root, { recursive: true, force: true })),
+    roots.map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
 
@@ -92,13 +92,17 @@ test("batch applies all judgments and rerun appends nothing", async () => {
   }));
   const first = await f.run(lines);
   expect(first.exit).toBe(0);
-  expect(statuses(first.stdout)).toEqual(["applied", "applied", "applied"]);
+  expect(statuses(first.stdout)).toStrictEqual([
+    "applied",
+    "applied",
+    "applied",
+  ]);
   const records = await readFile(f.records, "utf8");
   expect(records.match(/"kind":"judged"/gu)).toHaveLength(3);
   expect(await Bun.file(join(f.root, "current-runs.json")).exists()).toBe(true);
   const second = await f.run(lines);
   expect(second.exit).toBe(0);
-  expect(statuses(second.stdout)).toEqual([
+  expect(statuses(second.stdout)).toStrictEqual([
     "unchanged",
     "unchanged",
     "unchanged",
@@ -133,7 +137,7 @@ test("one load, lock acquisition and publication for three judgments", async () 
     writeStdout: () => {},
   });
   expect(result).toBe(0);
-  expect(counts).toEqual({ load: 1, lock: 1, publish: 1 });
+  expect(counts).toStrictEqual({ load: 1, lock: 1, publish: 1 });
 });
 
 test("invalid lines and incomplete accepts leave records untouched", async () => {

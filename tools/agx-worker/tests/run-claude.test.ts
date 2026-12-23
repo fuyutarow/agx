@@ -52,7 +52,7 @@ function runCli(
 
 async function withTarget<T>(fn: (target: string) => Promise<T>): Promise<T> {
   const target = await scratch("run-claude-target-");
-  return Promise.try(() => fn(target)).then(
+  return Promise.try(async () => fn(target)).then(
     async (value) => {
       await rm(target, { recursive: true, force: true });
       return value;
@@ -73,7 +73,7 @@ function restoreEnvironment(
   }
 }
 
-function withEnvironment<T>(
+async function withEnvironment<T>(
   values: Record<string, string>,
   fn: () => Promise<T>,
 ): Promise<T> {
@@ -110,7 +110,7 @@ describe("tools/agx dispatchner", () => {
         z.array(z.string()),
         readFileSync(join(target, "fake-claude-argv.log"), "utf8").trim(),
       );
-      expect(argv.slice(0, 2)).toEqual(["-p", prompt]);
+      expect(argv.slice(0, 2)).toStrictEqual(["-p", prompt]);
     });
   });
 
@@ -160,7 +160,7 @@ describe("tools/agx dispatchner", () => {
           }),
           setting,
         ),
-      ).toEqual({
+      ).toStrictEqual({
         sandbox: {
           enabled: true,
           autoAllowBashIfSandboxed: true,
@@ -174,7 +174,7 @@ describe("tools/agx dispatchner", () => {
   });
 
   test("returns a bounded parsed Claude envelope", async () => {
-    const run = await withTarget((target) =>
+    const run = await withTarget(async (target) =>
       runClaude({
         target,
         prompt: "Reply exactly OK",
@@ -191,11 +191,11 @@ describe("tools/agx dispatchner", () => {
 
     expect(run.exitCode).toBe(0);
     expect(asRecord(run.claude) !== undefined).toBe(true);
-    expect(asRecord(run.claude)?.result).toBe("OK");
+    expect(asRecord(run.claude)?.["result"]).toBe("OK");
   });
 
   test("kills a child that exceeds its explicit timeout", async () => {
-    const run = await withTarget((target) =>
+    const run = await withTarget(async (target) =>
       runClaude({
         target,
         prompt: "Reply exactly OK",
@@ -264,7 +264,7 @@ describe("tools/agx dispatchner: --progress-file", () => {
   test("streams what claude is doing into the progress file; the result event is the answer", async () => {
     const dir = await scratch("run-claude-progress-");
     const progressFile = join(dir, "p.progress.json");
-    const run = await withTarget((target) =>
+    const run = await withTarget(async (target) =>
       runClaude({
         target,
         prompt: "Reply exactly OK",
@@ -280,7 +280,7 @@ describe("tools/agx dispatchner: --progress-file", () => {
       }),
     );
     expect(run.exitCode).toBe(0);
-    expect(asRecord(run.claude)?.result).toBe("OK");
+    expect(asRecord(run.claude)?.["result"]).toBe("OK");
     expect(toRelay(run).session_id).toBe("fixture-session");
     const progress = decodedJson(
       z.object({
@@ -291,7 +291,7 @@ describe("tools/agx dispatchner: --progress-file", () => {
       }),
       await Bun.file(progressFile).text(),
     );
-    expect(progress).toEqual({
+    expect(progress).toStrictEqual({
       last: "“done”",
       commands: 1,
       files: 1,
@@ -347,7 +347,7 @@ describe("tools/agx dispatchner: session persistence and --resume", () => {
       CODEX_SESSION_ID: "coordinator-codex-session",
       AGX_TEST_SETTING: "agx-namespace-fixture",
     };
-    const run = await withEnvironment(supplied, () =>
+    const run = await withEnvironment(supplied, async () =>
       runClaude({
         target: dir,
         prompt: "Reply exactly OK",
@@ -366,24 +366,27 @@ describe("tools/agx dispatchner: session persistence and --resume", () => {
       z.record(z.string(), z.string()),
       readFileSync(join(dir, "fake-claude-env.log"), "utf8").trim(),
     );
-    expect(childEnv.PATH).toBe(process.env.PATH);
-    expect(childEnv.HOME).toBe(process.env.HOME);
-    if (process.env.LANG !== undefined)
-      expect(childEnv.LANG).toBe(process.env.LANG);
-    if (process.env.TZ !== undefined) expect(childEnv.TZ).toBe(process.env.TZ);
-    expect(childEnv.AGX_DISPATCHER_SESSION).toBe("dispatcher-session-fixture");
+    expect(childEnv["PATH"]).toBe(process.env["PATH"]);
+    expect(childEnv["HOME"]).toBe(process.env["HOME"]);
+    if (process.env["LANG"] !== undefined)
+      expect(childEnv["LANG"]).toBe(process.env["LANG"]);
+    if (process.env.TZ !== undefined)
+      expect(childEnv["TZ"]).toBe(process.env.TZ);
+    expect(childEnv["AGX_DISPATCHER_SESSION"]).toBe(
+      "dispatcher-session-fixture",
+    );
     // claude-session: no Anthropic key or token reaches the child.
-    expect(childEnv.ANTHROPIC_API_KEY).toBeUndefined();
-    expect(childEnv.ANTHROPIC_AUTH_TOKEN).toBeUndefined();
-    expect(childEnv.CLAUDE_CODE_OAUTH_TOKEN).toBe("claude-oauth-fixture");
-    expect(childEnv.OPENAI_API_KEY).toBe("openai-auth-fixture");
-    expect(childEnv.CODEX_API_KEY).toBe("codex-auth-fixture");
+    expect(childEnv["ANTHROPIC_API_KEY"]).toBeUndefined();
+    expect(childEnv["ANTHROPIC_AUTH_TOKEN"]).toBeUndefined();
+    expect(childEnv["CLAUDE_CODE_OAUTH_TOKEN"]).toBe("claude-oauth-fixture");
+    expect(childEnv["OPENAI_API_KEY"]).toBe("openai-auth-fixture");
+    expect(childEnv["CODEX_API_KEY"]).toBe("codex-auth-fixture");
     expect(childEnv[AGX_WORKER_ENV]).toBe("1");
-    expect(childEnv.AGX_TEST_SETTING).toBe("agx-namespace-fixture");
-    expect(childEnv.TASK_CONTINUATION_SLOT).toBeUndefined();
-    expect(childEnv.CLAUDE_CODE_SESSION_ID).toBeUndefined();
-    expect(childEnv.CODEX_SESSION_ID).toBeUndefined();
-    expect(childEnv.AGX_TEST_UNLISTED).toBeUndefined();
+    expect(childEnv["AGX_TEST_SETTING"]).toBe("agx-namespace-fixture");
+    expect(childEnv["TASK_CONTINUATION_SLOT"]).toBeUndefined();
+    expect(childEnv["CLAUDE_CODE_SESSION_ID"]).toBeUndefined();
+    expect(childEnv["CODEX_SESSION_ID"]).toBeUndefined();
+    expect(childEnv["AGX_TEST_UNLISTED"]).toBeUndefined();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -396,7 +399,7 @@ describe("tools/agx dispatchner: session persistence and --resume", () => {
     const argv = await argvOf({ resume: "sess-abc" });
     expect(
       argv.slice(argv.indexOf("--resume"), argv.indexOf("--resume") + 2),
-    ).toEqual(["--resume", "sess-abc"]);
+    ).toStrictEqual(["--resume", "sess-abc"]);
     expect(argv).not.toContain("--no-session-persistence");
   });
 

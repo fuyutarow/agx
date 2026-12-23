@@ -9,5 +9,5 @@ test("unknown notice results survive schema validation", () => {
     receipt: "receipt unavailable",
   };
   const parsed = jsonOf(EndNoticeResult).safeParse(JSON.stringify(result));
-  expect(parsed.success && parsed.data).toEqual(result);
+  expect(parsed.success && parsed.data).toStrictEqual(result);
 });
