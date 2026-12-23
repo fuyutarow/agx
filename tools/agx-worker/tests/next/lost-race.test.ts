@@ -1,18 +1,18 @@
-import { jsonOf } from "../../../shared/src/zod.ts";
-import { DoctorRecord } from "../../../shared/src/doctor-record.ts";
+import { jsonOf } from "@agx/shared/zod.ts";
+import { DoctorRecord } from "@agx/shared/doctor-record.ts";
 import { afterEach, expect, test } from "bun:test";
 import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { leaseFor } from "../../src/next/lease.ts";
+import { leaseFor } from "#src/next/lease.ts";
 import {
   append,
   flushRunPublications,
   events,
   foldedRuns,
   fullFoldedRuns,
-} from "../../src/next/store.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+} from "#src/next/store.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const previousState = process.env.AGX_STATE_DIR;
 const previousPath = process.env.PATH;

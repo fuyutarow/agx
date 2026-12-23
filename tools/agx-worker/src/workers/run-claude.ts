@@ -2,20 +2,23 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { cli as cleyeCli } from "cleye";
-import { standardCli } from "../../../shared/src/cli.ts";
-import cliPackage from "../../package.json" with { type: "json" };
+import { standardCli } from "@agx/shared/cli.ts";
+import cliPackage from "#package.json" with { type: "json" };
 import { err, ok, type Result } from "neverthrow";
-import { jsonOf, jsonText, z } from "../../../shared/src/zod.ts";
-import { interimReturnWriter } from "../report.ts";
-import { claudeSandboxTempProblem, workerEnvironment } from "./environment.ts";
+import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
+import { interimReturnWriter } from "#src/report.ts";
+import {
+  claudeSandboxTempProblem,
+  workerEnvironment,
+} from "#src/workers/environment.ts";
 import {
   claudeCredentialDetails,
   recordAttemptCredential,
   type CredentialSource,
-} from "./claude-credential.ts";
-import { progressWriter } from "./codex-progress.ts";
-import { foldClaudeEvent, resultEvent } from "./claude-progress.ts";
-import { stateDir } from "../state.ts";
+} from "#src/workers/claude-credential.ts";
+import { progressWriter } from "#src/workers/codex-progress.ts";
+import { foldClaudeEvent, resultEvent } from "#src/workers/claude-progress.ts";
+import { stateDir } from "#src/state.ts";
 import {
   CAPACITY_EXIT,
   CAPACITY_STOP_GRACE_MS,
@@ -23,7 +26,7 @@ import {
   creditsUnavailable,
   modelAnswered,
   modelWaitMs,
-} from "./capacity.ts";
+} from "#src/workers/capacity.ts";
 
 const cliArgv = () => process.argv.slice(2);
 const cli = standardCli(cleyeCli, cliPackage, cliArgv);

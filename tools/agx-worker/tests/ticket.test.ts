@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { globsOverlap, verifyLine } from "../src/ticket.ts";
-import { parseNextTicket } from "../src/next/ticket.ts";
+import { globsOverlap, verifyLine } from "#src/ticket.ts";
+import { parseNextTicket } from "#src/next/ticket.ts";
 
 test("current parsing preserves schema-2 compatibility warnings and capability tags", () => {
   const parsed = parseNextTicket(`+++

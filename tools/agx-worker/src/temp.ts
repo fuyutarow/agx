@@ -1,7 +1,7 @@
 import { mkdirSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { err, fromThrowable, Result } from "neverthrow";
-import { xdgStateHome } from "../../shared/src/state-dir.ts";
+import { xdgStateHome } from "@agx/shared/state-dir.ts";
 
 export function agxTempRoot(env: NodeJS.ProcessEnv = process.env): string {
   return resolve(xdgStateHome(env), "agx", "tmp");

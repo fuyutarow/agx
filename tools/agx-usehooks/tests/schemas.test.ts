@@ -15,8 +15,8 @@ import {
   type Run,
   type Runs,
   type LaneCount,
-} from "../src/index.ts";
-import { validated } from "../src/schemas.ts";
+} from "#src/index.ts";
+import { validated } from "#src/schemas.ts";
 
 test("public schemas reject the retired GPU contract and invalid counts/readings", async () => {
   const reading: GpuReading = {

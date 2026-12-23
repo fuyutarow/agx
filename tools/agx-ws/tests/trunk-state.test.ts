@@ -2,7 +2,7 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 setDefaultTimeout(60_000);
 const WS = join(import.meta.dir, "../src/ws.ts");

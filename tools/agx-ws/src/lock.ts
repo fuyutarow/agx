@@ -4,14 +4,10 @@ import { readdir, rm, stat } from "node:fs/promises";
 import { mkdirSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { acquire, pidAlive } from "../../shared/src/dir-lock.ts";
-import {
-  attempt,
-  errorMessage,
-  type Attempt,
-} from "../../shared/src/attempt.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { timing } from "./timing.ts";
+import { acquire, pidAlive } from "@agx/shared/dir-lock.ts";
+import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { timing } from "#src/timing.ts";
 
 const Owner = z.object({
   pid: z.number().int().positive(),

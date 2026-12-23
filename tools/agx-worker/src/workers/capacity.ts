@@ -1,4 +1,4 @@
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 // Allow ordinary startup/network latency, but never spend a long ticket waiting for a model.
 export const MODEL_WAIT_MS = 120_000;

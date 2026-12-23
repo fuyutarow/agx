@@ -10,10 +10,10 @@ import {
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { statsWindow } from "../../src/next/stats-window.ts";
-import { writeUsageSnapshot } from "./usage-snapshot.fixture.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { statsWindow } from "#src/next/stats-window.ts";
+import { writeUsageSnapshot } from "#tests/next/usage-snapshot.fixture.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const roots: string[] = [];
 const repoRoot = resolve(import.meta.dirname, "../../../..");

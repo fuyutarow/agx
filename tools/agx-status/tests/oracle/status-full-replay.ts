@@ -5,9 +5,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { stat } from "node:fs/promises";
 import { cli as cleyeCli } from "cleye";
-import { standardCli } from "../../../shared/src/cli.ts";
-import { fromThrowable, jsonOf, z } from "../../../shared/src/zod.ts";
-import pkg from "../../package.json" with { type: "json" };
+import { standardCli } from "@agx/shared/cli.ts";
+import { fromThrowable } from "neverthrow";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import pkg from "#package.json" with { type: "json" };
 
 const cliArgv = () => process.argv.slice(2);
 const cli = standardCli(cleyeCli, pkg, cliArgv);

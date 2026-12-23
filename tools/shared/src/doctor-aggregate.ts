@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { DoctorRecord, WorkspaceDoctorSummary } from "./doctor-record.ts";
-import { stateDir } from "./state-dir.ts";
-import { z } from "./zod.ts";
+import { DoctorRecord, WorkspaceDoctorSummary } from "#src/doctor-record.ts";
+import { stateDir } from "#src/state-dir.ts";
+import { z } from "#src/zod.ts";
 
 export const doctorTools = ["agx-worker", "agx-ws", "agx-ticket"] as const;
 const count = z.number().int().nonnegative();

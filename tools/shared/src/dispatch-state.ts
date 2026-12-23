@@ -1,5 +1,5 @@
-import { jsonOf, z } from "./zod.ts";
-import { stateDir as dispatchStateDir } from "./state-dir.ts";
+import { jsonOf, z } from "#src/zod.ts";
+import { stateDir as dispatchStateDir } from "#src/state-dir.ts";
 export { dispatchStateDir };
 
 /** The dispatch state basename has one owner, including consumers outside agx. */

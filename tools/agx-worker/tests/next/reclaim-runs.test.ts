@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 const removeRoot = (root: string) => {
   rmSync(root, { recursive: true, force: true });
 };

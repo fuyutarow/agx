@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { z } from "../../../shared/src/zod.ts";
-import { attempt, errorMessage } from "../../../shared/src/attempt.ts";
-import { resolveAgxConfigWithProvenance } from "../../../shared/src/agx-config.ts";
+import { z } from "@agx/shared/zod.ts";
+import { attempt, errorMessage } from "@agx/shared/attempt.ts";
+import { resolveAgxConfigWithProvenance } from "@agx/shared/agx-config.ts";
 
-import { generationExclusivityError } from "./generation.ts";
-import shippedCatalog from "./catalog.toml" with { type: "toml" };
+import { generationExclusivityError } from "#src/roster/generation.ts";
+import shippedCatalog from "#src/roster/catalog.toml" with { type: "toml" };
 
 const RouteSchema = z.enum(["codex", "claude-api", "claude-session"], {
   error: 'route "claude" was split: write "claude-api" or "claude-session"',

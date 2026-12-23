@@ -1,10 +1,14 @@
+[install]
+# One node_modules for the workspace: the release stages a copy of a package, and it resolves its dependencies upward.
+linker = "hoisted"
+
 [test]
 timeout = 30000
 preload = ["./tools/test-tmp.ts"]
 
-# `bun fmt`. The style is Prettier's default; only what is not formatted is written here.
+# `bun fmt`. The style is Prettier's default.
 [fmt]
-ignorePatterns = ["agents/hooks/vendor/"]
+endOfLine = "lf"
 
 # `bun lint`: the rules, their levels and the type check, all in this section.
 # A rule is "error" or "off". There is no "warn": a finding that does not stop a commit is not read.
@@ -14,7 +18,6 @@ typeAware = true
 typeCheck = true
 denyWarnings = true
 reportUnusedDisableDirectives = "error"
-ignorePatterns = ["agents/hooks/vendor/"]
 
 # The base level: whole categories, so a rule that Bun adds to one is on without an edit here.
 # "restriction", "style" and "nursery" are off; a rule of theirs is named below when it prevents a failure.
@@ -77,6 +80,13 @@ perf = "error"
 "import/no-mutable-exports" = "error"
 "import/unambiguous" = "error"
 
+# A package reaches its own files as #src/… or #tests/… and another package by its name, so a file can move and no
+# package reaches past another's exports. JSON and schemas have one entry.
+"no-restricted-imports" = [
+  "error",
+  { paths = [{ name = "zod", message = "Import z and jsonOf from @agx/shared/zod.ts." }], patterns = [{ regex = "^\\.{1,2}(/|$)", message = "A relative import is banned: use #src/…, #tests/… or #tools/… inside the package, and the package's name from outside." }] },
+]
+
 # One spelling for the comments that turn a rule off, so one search finds all of them.
 "bun/consistent-directive-prefix" = ["error", { prefix = "oxlint" }]
 
@@ -93,6 +103,8 @@ perf = "error"
 ]
 "no-restricted-syntax" = [
   "error",
+  { selector = "ImportExpression[source.value=/^\\.{1,2}\\u002F/]", message = "A relative import is banned: use #src/…, #tests/… or #tools/… inside the package, and the package's name from outside." },
+  { selector = "TSImportType[source.value=/^\\.{1,2}\\u002F/]", message = "A relative import is banned: use #src/…, #tests/… or #tools/… inside the package, and the package's name from outside." },
   { selector = "SwitchStatement", message = "switch is banned: ts-pattern's match(..).exhaustive() where the file may import it, else an if/else chain or a lookup table." },
   { selector = "ConditionalExpression ConditionalExpression", message = "nested ternaries are banned: one level max; beyond that ts-pattern's match(), an if/else chain, or early returns." },
   { selector = "TryStatement", message = "try is banned (catch AND finally): errors as values — neverthrow's fromThrowable/fromAsyncThrowable where the file may import it, else a local attempt adapter (Promise.try, zero-dep), or Promise.try(fn).then(ok, err) inline in a self-contained skill; cleanup via using / await using / DisposableStack, or promise.finally()." },
@@ -130,6 +142,11 @@ perf = "error"
 "unicorn/no-negated-condition" = "off"
 # Off: a then that returns nothing has the type void, and the type check refuses to read it.
 "promise/always-return" = "off"
+
+[[lint.overrides]]
+# The one entry of zod.
+files = ["tools/shared/src/zod.ts"]
+rules = { "no-restricted-imports" = "off" }
 
 [[lint.overrides]]
 files = ["**/tests/**", "**/*.test.ts"]

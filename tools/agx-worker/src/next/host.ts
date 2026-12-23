@@ -1,11 +1,11 @@
 import { cli as cleyeCli } from "cleye";
-import { standardCli } from "../../../shared/src/cli.ts";
-import packageJson from "../../package.json" with { type: "json" };
+import { standardCli } from "@agx/shared/cli.ts";
+import packageJson from "#package.json" with { type: "json" };
 import {
   codexHostDeclarationPath,
   declareCodexHost,
   readCodexHostDeclaration,
-} from "../workers/codex-host.ts";
+} from "#src/workers/codex-host.ts";
 
 /** Public projection of the same declaration reader used by Codex launch. */
 export function host(args: string[]): number {

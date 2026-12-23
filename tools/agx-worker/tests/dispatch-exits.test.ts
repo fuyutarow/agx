@@ -10,9 +10,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { acquireWorkspaceLock } from "../src/next/store.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { startFakeJev } from "./fake-jev.ts";
+import { acquireWorkspaceLock } from "#src/next/store.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { startFakeJev } from "#tests/fake-jev.ts";
 
 // Real entry point: `agx-worker dispatch` runs through next/cli.ts, which flushes run
 // publications after dispatchMain returns. The worker is a fake that runs until the test

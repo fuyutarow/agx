@@ -1,4 +1,4 @@
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 const Envelope = z.object({
   rows: z.array(z.array(z.string())),
   counts: z.record(z.string(), z.number()),
@@ -16,7 +16,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 setDefaultTimeout(60_000);
 const scratch = await mkdtemp(join(tmpdir(), "tkt-lifecycle-"));

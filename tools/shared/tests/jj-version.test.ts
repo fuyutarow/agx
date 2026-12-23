@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { subprocessEnvironment } from "../src/subprocess-env.ts";
+import { subprocessEnvironment } from "#src/subprocess-env.ts";
 
 test.each([
   ["jj 0.45.1", 2],

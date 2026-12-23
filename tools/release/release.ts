@@ -12,7 +12,7 @@ import {
 } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { err, ok, fromPromise } from "neverthrow";
-import { jsonOf, z } from "../zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 export const repository = resolve(import.meta.dir, "../..");
 export const packages = new Set([
@@ -296,20 +296,19 @@ async function buildSuite(
   await rm(stage, { recursive: true, force: true });
   const bin = join(stage, "bin");
   await mkdir(bin, { recursive: true });
-  const stagedTools = join(stage, "tools");
-  const stagedRelease = join(stagedTools, "release");
-  await mkdir(stagedRelease, { recursive: true });
-  await copyFile(
-    join(root, "tools/release/launcher.ts"),
-    join(stagedRelease, "launcher.ts"),
-  );
+  // The launcher resolves the packages from the stage's own node_modules before the repository's.
+  const stagedPackages = join(stage, "node_modules/@agx");
+  await mkdir(stagedPackages, { recursive: true });
+  const stagedLauncher = join(stage, "tools/release/launcher.ts");
+  await mkdir(dirname(stagedLauncher), { recursive: true });
+  await copyFile(join(root, "tools/release/launcher.ts"), stagedLauncher);
   for (const [library, entry] of [
     ["shared", "src/cli.ts"],
     ["reason-transport", "src/index.ts"],
   ] as const) {
     const source = join(root, "tools", library);
     if (await Bun.file(join(source, entry)).exists())
-      await symlink(source, join(stagedTools, library));
+      await symlink(source, join(stagedPackages, library));
   }
   const guardedEntrypoints = new Map<string, { path: string; command: string }>(
     [
@@ -325,7 +324,7 @@ async function buildSuite(
     for (const command of Object.keys(info.value.commands))
       commands.add(command);
     const source = join(root, "tools", member);
-    const destination = join(stagedTools, member);
+    const destination = join(stagedPackages, member);
     const entrypoint = guardedEntrypoints.get(member);
     if (entrypoint === undefined) {
       await symlink(source, destination);
@@ -338,7 +337,7 @@ async function buildSuite(
     process.execPath,
     "build",
     "--compile",
-    join(stagedRelease, "launcher.ts"),
+    stagedLauncher,
     "--outfile",
     executable,
   ];
@@ -355,7 +354,8 @@ async function buildSuite(
     );
     if (outfile !== executable) await link(executable, outfile);
   }
-  await rm(stagedTools, { recursive: true, force: true });
+  for (const staged of ["node_modules", "tools"])
+    await rm(join(stage, staged), { recursive: true, force: true });
   const name = suiteArchiveName(
     suite.value.version,
     target ??
@@ -426,6 +426,47 @@ export async function suiteNotes(
   return ok(text.slice(start, end).trim() + "\n");
 }
 
+/** `#src/…` and `@agx/…` resolve only in this repository: name the emitted file by its path instead. */
+async function relativeDeclarations(types: string) {
+  for await (const file of new Bun.Glob("tools/*/src/**/*.d.ts").scan(types)) {
+    const path = join(types, file);
+    const own = file.split("/")[1] ?? "";
+    const text = await Bun.file(path).text();
+    await Bun.write(
+      path,
+      text.replaceAll(
+        /(["'])(?:#src|@agx\/([a-z-]+))\/([^"']+)\.ts\1/gu,
+        (_match, quote: string, pkg: string | undefined, module: string) => {
+          const target = join("tools", pkg ?? own, "src", `${module}.js`);
+          const from = relative(dirname(file), target);
+          return `${quote}${from.startsWith(".") ? from : `./${from}`}${quote}`;
+        },
+      ),
+    );
+  }
+}
+
+/** What a consumer installs: the built files, no path of this repository, no package that the build bundled. */
+function publishedManifest(
+  manifest: Record<string, unknown>,
+  version: string,
+  types: string,
+) {
+  const {
+    devDependencies: _dev,
+    imports: _imports,
+    source: _source,
+    ...published
+  } = manifest;
+  return {
+    ...published,
+    version,
+    types,
+    exports: { ".": { types, import: "./index.js" } },
+    files: ["index.js", "types/", "README.md", "CHANGELOG.md"],
+  };
+}
+
 /** Build a standalone ESM package; source and declaration paths stay independent. */
 async function buildLibrary(
   info: {
@@ -490,6 +531,7 @@ async function buildLibrary(
     await mkdir(dirname(destination), { recursive: true });
     await copyFile(file.trim(), destination);
   }
+  await relativeDeclarations(join(stage, "types"));
   // Public shared declarations use NodeJS globals; resolve the consumer's optional type peer
   // even when the consumer does not otherwise load Node types.
   const declarationEntry = join(
@@ -509,7 +551,15 @@ async function buildLibrary(
   if (!manifest.success) return err("Invalid library manifest");
   await Bun.write(
     join(stage, "package.json"),
-    JSON.stringify({ ...manifest.data, version }, null, 2) + "\n",
+    JSON.stringify(
+      publishedManifest(
+        manifest.data,
+        version,
+        `./${relative(stage, declarationEntry)}`,
+      ),
+      null,
+      2,
+    ) + "\n",
   );
   const archive = join(root, "dist", `${pkg}-${version}.tgz`);
   const packed = await runner(

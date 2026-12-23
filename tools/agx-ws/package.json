@@ -5,5 +5,20 @@
   "type": "module",
   "bin": {
     "agx-ws": "src/ws.ts"
+  },
+  "imports": {
+    "#package.json": "./package.json",
+    "#src/*": "./src/*",
+    "#tests/*": "./tests/*"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./tests/*": "./tests/*",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@agx/shared": "workspace:*",
+    "cleye": "catalog:",
+    "neverthrow": "catalog:"
   }
 }

@@ -1,5 +1,5 @@
-import type { Attempt } from "./attempt.ts";
-import { projectSlug } from "./agent-name.ts";
+import type { Attempt } from "#src/attempt.ts";
+import { projectSlug } from "#src/agent-name.ts";
 
 /** Validate a new workspace, ticket or dispatch name; never silently rename it. */
 export function validateSlug(slug: string, creator: string): Attempt<string> {

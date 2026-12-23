@@ -10,8 +10,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readonlyCommand } from "../../shared/src/readonly-command.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { readonlyCommand } from "@agx/shared/readonly-command.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const root = await mkdtemp(join(tmpdir(), "agx-readonly-"));
 afterAll(() => rm(root, { recursive: true, force: true }));

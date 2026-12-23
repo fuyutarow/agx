@@ -10,8 +10,8 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fromThrowable } from "neverthrow";
-import { errorMessage } from "../../../shared/src/attempt.ts";
-import { z } from "../../../shared/src/zod.ts";
+import { errorMessage } from "@agx/shared/attempt.ts";
+import { z } from "@agx/shared/zod.ts";
 
 const HostDeclaration = z
   .object({

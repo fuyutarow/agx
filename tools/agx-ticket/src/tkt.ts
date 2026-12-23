@@ -1,17 +1,18 @@
 #!/usr/bin/env bun
-import { doctorOutput } from "../../shared/src/doctor-record.ts";
+import { doctorOutput } from "@agx/shared/doctor-record.ts";
 import { cli as cleyeCli, command } from "cleye";
-import { standardCli } from "../../shared/src/cli.ts";
+import { standardCli } from "@agx/shared/cli.ts";
+import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
 import {
-  attempt,
-  errorMessage,
-  type Attempt,
-} from "../../shared/src/attempt.ts";
-import { collect, create, doctor as doctorTickets, list } from "./tickets.ts";
-import pkg from "../package.json" with { type: "json" };
+  collect,
+  create,
+  doctor as doctorTickets,
+  list,
+} from "#src/tickets.ts";
+import pkg from "#package.json" with { type: "json" };
 
-import { AgxConfigError } from "../../shared/src/agx-config.ts";
-import { checkState } from "./state-dir.ts";
+import { AgxConfigError } from "@agx/shared/agx-config.ts";
+import { checkState } from "#src/state-dir.ts";
 
 await checkState();
 const cliArgv = () => process.argv.slice(2);

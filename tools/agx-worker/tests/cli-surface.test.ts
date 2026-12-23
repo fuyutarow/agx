@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { COMMAND_NAMES } from "../src/next/commands.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { COMMAND_NAMES } from "#src/next/commands.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const cli = join(import.meta.dir, "../src/next/cli.ts");
 const states: string[] = [];

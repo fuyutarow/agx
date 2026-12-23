@@ -11,10 +11,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sizeNotice } from "../../src/next/end-notice.ts";
-import { measureRunDir } from "../../src/next/reclaim-runs.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { sizeNotice } from "#src/next/end-notice.ts";
+import { measureRunDir } from "#src/next/reclaim-runs.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const RecordSchema = z.looseObject({
   kind: z.string().optional(),
@@ -59,7 +59,7 @@ test("brief directs large output to reclaimable artifacts", () => {
 });
 
 test("ended records expose measured bytes and delivered notices distinguish large and small runs", async () => {
-  const { append, foldedRuns } = await import("../../src/next/store.ts");
+  const { append, foldedRuns } = await import("#src/next/store.ts");
   const { chmodSync, writeFileSync } = await import("node:fs");
   const { resolve } = await import("node:path");
   const root = mkdtempSync(join(tmpdir(), "agx-end-size-"));
@@ -177,8 +177,8 @@ test("ended records expose measured bytes and delivered notices distinguish larg
 });
 
 test("stop's fallback end records the directory size and its fold retains it", async () => {
-  const { leaseFor } = await import("../../src/next/lease.ts");
-  const { foldedRuns } = await import("../../src/next/store.ts");
+  const { leaseFor } = await import("#src/next/lease.ts");
+  const { foldedRuns } = await import("#src/next/store.ts");
   const { writeFileSync } = await import("node:fs");
   const { resolve } = await import("node:path");
   const root = mkdtempSync(join(tmpdir(), "agx-stopped-size-"));
@@ -245,9 +245,9 @@ test("stop's fallback end records the directory size and its fold retains it", a
 });
 
 test("worker run measures its 300 MiB output and delivers the size notice", async () => {
-  const { prepareTicketRepo } = await import("../ticket-repo.ts");
+  const { prepareTicketRepo } = await import("#tests/ticket-repo.ts");
   const { subprocessEnvironment: localSubprocessEnvironment } =
-    await import("../../../shared/src/subprocess-env.ts");
+    await import("@agx/shared/subprocess-env.ts");
   const { chmodSync, writeFileSync, existsSync } = await import("node:fs");
   const { resolve } = await import("node:path");
   const root = mkdtempSync(join(tmpdir(), "agx-real-size-"));

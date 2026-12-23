@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseNextTicket, type NextTicket } from "./ticket.ts";
-import { resolveRunId } from "./run-id.ts";
+import { parseNextTicket, type NextTicket } from "#src/next/ticket.ts";
+import { resolveRunId } from "#src/next/run-id.ts";
 
 type LineageRun = Readonly<{
   id: string;

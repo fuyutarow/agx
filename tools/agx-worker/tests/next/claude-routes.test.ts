@@ -10,9 +10,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { route } from "../../src/next/route.ts";
-import { loadRoster } from "../../src/roster/index.ts";
-import { runClaude } from "../../src/workers/run-claude.ts";
+import { route } from "#src/next/route.ts";
+import { loadRoster } from "#src/roster/index.ts";
+import { runClaude } from "#src/workers/run-claude.ts";
 
 const example = readFileSync(
   new URL("../../src/roster/policy.example.toml", import.meta.url),

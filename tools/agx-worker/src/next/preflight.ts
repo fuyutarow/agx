@@ -1,51 +1,54 @@
-import { fatalMessages } from "./exit.ts";
+import { fatalMessages } from "#src/next/exit.ts";
 import { fromPromise, fromThrowable } from "neverthrow";
 import { createHash, randomUUID } from "node:crypto";
-import { inspectSandboxNeeds } from "./sandbox-needs.ts";
+import { inspectSandboxNeeds } from "#src/next/sandbox-needs.ts";
 import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, resolve } from "node:path";
-import { validateSlug } from "../../../shared/src/slug.ts";
-import { ownerlessRefLocks } from "../../../shared/src/ref-locks.ts";
-import { checkPremises } from "../premises.ts";
+import { validateSlug } from "@agx/shared/slug.ts";
+import { ownerlessRefLocks } from "@agx/shared/ref-locks.ts";
+import { checkPremises } from "#src/premises.ts";
 import {
   exhaustionPolicy,
   loadRoster,
   routeFilterLabel,
-} from "../roster/index.ts";
-import { parseNextTicket, writeGlob } from "./ticket.ts";
+} from "#src/roster/index.ts";
+import { parseNextTicket, writeGlob } from "#src/next/ticket.ts";
 import {
   ticketContext,
   ticketPlacement,
   treeRead,
   type TicketReferenceResolution,
-} from "./ticket-home.ts";
-import { JJ_READ_ARGS } from "../../../shared/src/jj-read.ts";
+} from "#src/next/ticket-home.ts";
+import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
 import {
   append,
   now,
   stateDir,
   foldedRuns,
   runningWorkspaceRun,
-} from "./store.ts";
-import { verificationEnvironment } from "./verify.ts";
-import { pinContinuation, timeBoxUnchangedRefusal } from "./continue.ts";
-import { timeboxLineageRefusal } from "./timebox-lineage.ts";
-import { readRouteUsage } from "./usage.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { DispatchBindingSchema } from "../../../shared/src/agx-dispatch-binding.ts";
+} from "#src/next/store.ts";
+import { verificationEnvironment } from "#src/next/verify.ts";
+import {
+  pinContinuation,
+  timeBoxUnchangedRefusal,
+} from "#src/next/continue.ts";
+import { timeboxLineageRefusal } from "#src/next/timebox-lineage.ts";
+import { readRouteUsage } from "#src/next/usage.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { DispatchBindingSchema } from "@agx/shared/agx-dispatch-binding.ts";
 import {
   recordedSandbox,
   resolveSandbox,
   Sandbox,
   SandboxSource,
-} from "./sandbox.ts";
+} from "#src/next/sandbox.ts";
 import {
   AgxConfigError,
   InspectionTimeout,
   InspectionUnavailable,
   resolveAgxConfig,
-} from "../../../shared/src/agx-config.ts";
+} from "@agx/shared/agx-config.ts";
 
 export const PREFLIGHT_PREMISE_BUDGET_MS = 60_000;
 

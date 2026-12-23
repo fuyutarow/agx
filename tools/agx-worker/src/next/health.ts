@@ -1,4 +1,4 @@
-import type { FoldedRun } from "./run-state.ts";
+import type { FoldedRun } from "#src/next/run-state.ts";
 
 export function runHealth(
   run: Pick<

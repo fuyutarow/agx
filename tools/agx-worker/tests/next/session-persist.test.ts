@@ -12,11 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fromThrowable } from "neverthrow";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { foldedRuns } from "../../src/next/store.ts";
-import { createTempTracker } from "../temp.ts";
-import { prepareTicketRepo } from "../ticket-repo.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { foldedRuns } from "#src/next/store.ts";
+import { createTempTracker } from "#tests/temp.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const tempDirs = createTempTracker();
 

@@ -10,9 +10,9 @@
 import { renameSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { fromThrowable } from "neverthrow";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { STATE_SCHEMA, type Progress } from "../state.ts";
-import { costUsd } from "../../../shared/src/dispatch-pricing.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { STATE_SCHEMA, type Progress } from "#src/state.ts";
+import { costUsd } from "#src/token-cost.ts";
 
 const Item = z.looseObject({
   type: z.string(),

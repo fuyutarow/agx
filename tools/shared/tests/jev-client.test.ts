@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { jsonOf, z } from "../src/zod.ts";
-import { postJev } from "../src/jev-client.ts";
+import { jsonOf, z } from "#src/zod.ts";
+import { postJev } from "#src/jev-client.ts";
 
 test("postJev returns the model reported by the endpoint", async () => {
   const previousKey = process.env.TYPESAFE_API_KEY;

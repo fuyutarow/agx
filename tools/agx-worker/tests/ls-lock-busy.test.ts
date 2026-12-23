@@ -2,9 +2,9 @@ import { afterAll, afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { createTempTracker } from "./temp.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { createTempTracker } from "#tests/temp.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 setDefaultTimeout(60_000);
 const temps = createTempTracker();

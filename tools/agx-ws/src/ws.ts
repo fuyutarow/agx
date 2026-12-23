@@ -1,18 +1,18 @@
 #!/usr/bin/env bun
 import { writeSync } from "node:fs";
-import { doctorOutput } from "../../shared/src/doctor-record.ts";
+import { doctorOutput } from "@agx/shared/doctor-record.ts";
 import { cli as cleyeCli, command } from "cleye";
-import { standardCli } from "../../shared/src/cli.ts";
-import { StepFailure } from "./subprocess.ts";
-import { enterStep, runAddCommand } from "./deadline.ts";
-import { errorMessage } from "../../shared/src/attempt.ts";
-import packageJson from "../package.json" with { type: "json" };
-import { gc, gcAll, remove, recordLanded } from "./workspace.ts";
-import { add, refresh } from "./create.ts";
-import { LegacyWorkspaceConfigError } from "./config.ts";
-import { doctor as doctorWorkspaces, doctorSummaries } from "./doctor.ts";
+import { standardCli } from "@agx/shared/cli.ts";
+import { StepFailure } from "#src/subprocess.ts";
+import { enterStep, runAddCommand } from "#src/deadline.ts";
+import { errorMessage } from "@agx/shared/attempt.ts";
+import packageJson from "#package.json" with { type: "json" };
+import { gc, gcAll, remove, recordLanded } from "#src/workspace.ts";
+import { add, refresh } from "#src/create.ts";
+import { LegacyWorkspaceConfigError } from "#src/config.ts";
+import { doctor as doctorWorkspaces, doctorSummaries } from "#src/doctor.ts";
 
-import { checkState } from "./state-dir.ts";
+import { checkState } from "#src/state-dir.ts";
 
 if (process.argv[2] === "harvest" || process.argv[2] === "adopt") {
   process.stderr.write(

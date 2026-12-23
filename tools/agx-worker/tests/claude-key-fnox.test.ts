@@ -9,8 +9,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runClaude, toRelay } from "../src/workers/run-claude.ts";
-import { claudeCredentialDetails } from "../src/workers/claude-credential.ts";
+import { runClaude, toRelay } from "#src/workers/run-claude.ts";
+import { claudeCredentialDetails } from "#src/workers/claude-credential.ts";
 
 test("fnox precedence, fallback and actual credential receipt", async () => {
   const root = mkdtempSync(join(tmpdir(), "agx-fnox-"));
@@ -116,7 +116,7 @@ test("credential fields survive record folding", async () => {
     join(root, "records.jsonl"),
     [started, ended].map((event) => JSON.stringify(event)).join("\n") + "\n",
   );
-  const { foldedRuns } = await import("../src/next/store.ts");
+  const { foldedRuns } = await import("#src/next/store.ts");
   expect((await foldedRuns(root))[0]).toMatchObject({
     credential: "api_key",
     credential_source: "fnox",

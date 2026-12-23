@@ -1,20 +1,20 @@
 import { readdir, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { attempt, attemptOr } from "../../shared/src/attempt.ts";
+import { attempt, attemptOr } from "@agx/shared/attempt.ts";
 import {
   DEFAULT_JSONL_TAIL_BYTES,
   jsonlLines,
   readJsonlTail,
-} from "../../shared/src/jsonl.ts";
+} from "@agx/shared/jsonl.ts";
 import {
   dispatchStateDir,
   parseActiveMarker,
   type ActiveMarkerReader,
-} from "../../shared/src/dispatch-state.ts";
-import { sampleGpu } from "../../shared/src/gpu-samples.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import type { HookContext } from "./runtime.ts";
-import { projectCwd } from "./attribution.ts";
+} from "@agx/shared/dispatch-state.ts";
+import { sampleGpu } from "@agx/shared/gpu-samples.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import type { HookContext } from "#src/runtime.ts";
+import { projectCwd } from "#src/attribution.ts";
 
 import {
   GpuSchema,
@@ -25,8 +25,8 @@ import {
   type Runs,
   type LaneCount,
   type Gpu,
-} from "./schemas.ts";
-export type { Run, GpuUnavailable } from "./schemas.ts";
+} from "#src/schemas.ts";
+export type { Run, GpuUnavailable } from "#src/schemas.ts";
 export type RunStateOptions = { stateDirs?: string[] };
 export type RunFilter = RunStateOptions & { session?: string };
 export type RunScan = { runs: Run[]; unreadable: number };

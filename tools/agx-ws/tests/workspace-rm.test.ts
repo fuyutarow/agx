@@ -15,7 +15,7 @@ import {
   repo,
   wsDir,
   symlinkTargets,
-} from "./workspace-fixture.ts";
+} from "#tests/workspace-fixture.ts";
 
 setDefaultTimeout(60_000);
 

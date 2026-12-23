@@ -1,11 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fromThrowable } from "neverthrow";
-import { jsonOf } from "../../../shared/src/zod.ts";
-import { DispatchBindingSchema } from "../../../shared/src/agx-dispatch-binding.ts";
-import { stateDir } from "../state.ts";
-import { fatalMessages } from "./exit.ts";
-import { append, events, now } from "./store.ts";
+import { jsonOf } from "@agx/shared/zod.ts";
+import { DispatchBindingSchema } from "@agx/shared/agx-dispatch-binding.ts";
+import { stateDir } from "#src/state.ts";
+import { fatalMessages } from "#src/next/exit.ts";
+import { append, events, now } from "#src/next/store.ts";
 
 const CAUSE_LIMIT = 8192;
 

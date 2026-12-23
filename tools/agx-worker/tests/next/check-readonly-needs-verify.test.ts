@@ -2,9 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { prepareTicketRepo } from "../ticket-repo.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const roots: string[] = [];
 afterEach(async () => {

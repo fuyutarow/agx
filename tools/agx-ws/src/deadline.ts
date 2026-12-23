@@ -1,7 +1,7 @@
 // CLI lifetime, including lock waits, filesystem awaits and final output delivery.
 import { AsyncLocalStorage } from "node:async_hooks";
-import { attempt, errorMessage } from "../../shared/src/attempt.ts";
-import { z } from "../../shared/src/zod.ts";
+import { attempt, errorMessage } from "@agx/shared/attempt.ts";
+import { z } from "@agx/shared/zod.ts";
 
 const context = new AsyncLocalStorage<{
   step: string;

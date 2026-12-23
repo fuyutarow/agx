@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, unlink } from "node:fs/promises";
 import { existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const realJj = Bun.which("jj");
 const ws = join(import.meta.dir, "../src/ws.ts");

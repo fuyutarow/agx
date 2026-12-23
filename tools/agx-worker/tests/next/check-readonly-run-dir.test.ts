@@ -9,7 +9,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const CLI = resolve("tools/agx-worker/src/next/cli.ts");
 const roots: string[] = [];
@@ -190,8 +190,8 @@ test("workspace-write with run directory and read-only with other verify pass ch
 });
 
 test("read-only briefs send results to the final response on both routes", async () => {
-  const { renderPromise } = await import("../../src/next/run.ts");
-  const { parseNextTicket } = await import("../../src/next/ticket.ts");
+  const { renderPromise } = await import("#src/next/run.ts");
+  const { parseNextTicket } = await import("#src/next/ticket.ts");
   const parsed = parseNextTicket(
     `+++
 schema = 2

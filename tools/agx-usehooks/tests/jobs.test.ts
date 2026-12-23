@@ -8,8 +8,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runningJobs, unattributedJobs } from "../src/index.ts";
-import { commandFixture } from "./command-fixture.ts";
+import { runningJobs, unattributedJobs } from "#src/index.ts";
+import { commandFixture } from "#tests/command-fixture.ts";
 
 const originalPath = process.env.PATH;
 const dirs: string[] = [];

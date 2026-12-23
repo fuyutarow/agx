@@ -1,8 +1,8 @@
 import { readlink } from "node:fs/promises";
 import { join } from "node:path";
-import { attempt, attemptOr } from "../../shared/src/attempt.ts";
-import { projectCwd } from "./attribution.ts";
-import type { HookContext } from "./runtime.ts";
+import { attempt, attemptOr } from "@agx/shared/attempt.ts";
+import { projectCwd } from "#src/attribution.ts";
+import type { HookContext } from "#src/runtime.ts";
 
 export type Job = {
   id: string;

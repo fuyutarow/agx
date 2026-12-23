@@ -1,10 +1,6 @@
 import { expect, test } from "bun:test";
-import { deriveOutcome, type Outcome } from "../../src/next/outcome.ts";
-import {
-  VerifyResult,
-  verifyKind,
-  type VerifyKind,
-} from "../../src/next/verify.ts";
+import { deriveOutcome, type Outcome } from "#src/next/outcome.ts";
+import { VerifyResult, verifyKind, type VerifyKind } from "#src/next/verify.ts";
 
 const cases: [number, VerifyKind, Outcome][] = [
   [0, "passed", "ok"],

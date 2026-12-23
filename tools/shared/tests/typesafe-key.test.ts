@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fnoxRecovery, resolveSecret } from "../src/typesafe-key.ts";
+import { fnoxRecovery, resolveSecret } from "#src/typesafe-key.ts";
 
 // stderr copied from fnox 1.50.0 for each failure; the fakes replay it so no real store is read.
 const NO_CONFIG = `Error:   × No configuration file found in /somewhere/deep/home or

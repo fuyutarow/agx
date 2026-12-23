@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseReport, receiptReportInput } from "../src/report.ts";
+import { parseReport, receiptReportInput } from "#src/report.ts";
 
 const report = {
   summary: "done",

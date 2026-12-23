@@ -7,7 +7,7 @@ import {
   isValidRole,
   parseAgentName,
   projectSlug,
-} from "../src/agent-name.ts";
+} from "#src/agent-name.ts";
 
 const rows = readFileSync(
   join(import.meta.dir, "fixtures", "agent-name-vectors.tsv"),

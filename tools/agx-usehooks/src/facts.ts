@@ -1,24 +1,24 @@
 import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { attemptOr } from "../../shared/src/attempt.ts";
+import { attemptOr } from "@agx/shared/attempt.ts";
 import { fromThrowable } from "neverthrow";
 import {
   DEFAULT_JSONL_TAIL_BYTES,
   jsonlLines,
   readJsonlTail,
-} from "../../shared/src/jsonl.ts";
-import { dispatchStateDir } from "../../shared/src/dispatch-state.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import type { HookContext } from "./runtime.ts";
-import { projectCwd } from "./attribution.ts";
-import { gpu } from "./conditions.ts";
+} from "@agx/shared/jsonl.ts";
+import { dispatchStateDir } from "@agx/shared/dispatch-state.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import type { HookContext } from "#src/runtime.ts";
+import { projectCwd } from "#src/attribution.ts";
+import { gpu } from "#src/conditions.ts";
 import {
   GpuReadingSchema,
   GpuUtilSchema,
   LauncherRunsTodaySchema,
   MinutesSinceLastResultSchema,
   validated,
-} from "./schemas.ts";
+} from "#src/schemas.ts";
 
 const LedgerRun = z.looseObject({
   kind: z.literal("run"),

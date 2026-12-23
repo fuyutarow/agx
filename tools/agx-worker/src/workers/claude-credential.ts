@@ -8,12 +8,9 @@ import {
 import { homedir } from "node:os";
 import { fromThrowable } from "neverthrow";
 import { join } from "node:path";
-import {
-  resolveSecret,
-  type KeyLookup,
-} from "../../../shared/src/typesafe-key.ts";
-import { stateDir } from "../state.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { resolveSecret, type KeyLookup } from "@agx/shared/typesafe-key.ts";
+import { stateDir } from "#src/state.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 function fileCredential(): string | undefined {
   const keyPath = join(

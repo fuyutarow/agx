@@ -2,8 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
-import { loadRoster } from "../../src/roster/load.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { loadRoster } from "#src/roster/load.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const catalogPath = join(import.meta.dir, "../../src/roster/catalog.toml");
 const examplePath = join(

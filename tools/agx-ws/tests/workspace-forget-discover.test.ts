@@ -2,7 +2,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   scratch,
   records,
@@ -13,7 +13,7 @@ import {
   repo,
   wsDir,
   stateTestEnv,
-} from "./workspace-fixture.ts";
+} from "#tests/workspace-fixture.ts";
 
 setDefaultTimeout(60_000);
 
@@ -163,10 +163,7 @@ describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
 
 import * as stateFs from "node:fs/promises";
 import { tmpdir as stateTmpdir } from "node:os";
-import {
-  stateDir as resolvedStateDir,
-  stateRefusal,
-} from "../src/state-dir.ts";
+import { stateDir as resolvedStateDir, stateRefusal } from "#src/state-dir.ts";
 
 test("single state directory precedence and retired startup checks preserve data", async () => {
   const root = await stateFs.mkdtemp(

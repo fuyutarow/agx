@@ -2,10 +2,10 @@ import { afterEach, expect, mock, test } from "bun:test";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { append, flushRunPublications } from "../../src/next/store.ts";
-import { leaseFor } from "../../src/next/lease.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { append, flushRunPublications } from "#src/next/store.ts";
+import { leaseFor } from "#src/next/lease.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 const previous = process.env.AGX_STATE_DIR;
 const roots: string[] = [];
 function inheritedEnv() {
@@ -95,7 +95,7 @@ test("record append publishes core facts atomically; ended bf3bb781 cannot remai
 test("workspace publication reads no log bytes with a large unrelated history", async () => {
   const { appendFileSync, readFileSync } = await import("node:fs");
   const { publishCurrentRuns, workspaceRuns } =
-    await import("../../src/next/store.ts");
+    await import("#src/next/store.ts");
   const { spyOn } = await import("bun:test");
   const fs = await import("node:fs");
   const root = await mkdtemp(join(tmpdir(), "agx-workspace-bound-"));
@@ -139,8 +139,8 @@ test("workspace publication reads no log bytes with a large unrelated history", 
 
 test("owner publication seals loss once across observers and fixes JSON elapsed", async () => {
   const { acquireWorkspaceLock, events, foldedRuns, publishCurrentRuns } =
-    await import("../../src/next/store.ts");
-  const { listingRows } = await import("../../src/next/listing.ts");
+    await import("#src/next/store.ts");
+  const { listingRows } = await import("#src/next/listing.ts");
   const root = await mkdtemp(join(tmpdir(), "agx-seal-loss-"));
   roots.push(root);
   // Deliberately keep the ambient state elsewhere: publication must use its root.
@@ -260,7 +260,7 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
 test("publication never ends a run whose unit remains active after its pid disappears", async () => {
   const { chmod } = await import("node:fs/promises");
   const { events, foldedRuns, publishCurrentRuns } =
-    await import("../../src/next/store.ts");
+    await import("#src/next/store.ts");
   const root = await mkdtemp(join(tmpdir(), "agx-active-unit-"));
   roots.push(root);
   const binary = join(root, "systemctl");

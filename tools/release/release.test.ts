@@ -13,10 +13,10 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
-import { writeChangeset } from "../changeset/changeset.ts";
-import { applyChangesets } from "../changeset/apply.ts";
-import { jsonOf, z } from "../zod.ts";
-import { attempt } from "../shared/src/attempt.ts";
+import { writeChangeset } from "#tools/changeset/changeset.ts";
+import { applyChangesets } from "#tools/changeset/apply.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { attempt } from "@agx/shared/attempt.ts";
 import {
   build as productionBuild,
   changelogSection,
@@ -31,10 +31,13 @@ import {
   publishCI,
   publish,
   machineSwap,
-} from "./release.ts";
-import { subprocessEnvironment } from "../shared/src/subprocess-env.ts";
+} from "#tools/release/release.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-import { fixtureRun, fixtureRun as run } from "./fixture-runner.ts";
+import {
+  fixtureRun,
+  fixtureRun as run,
+} from "#tools/release/fixture-runner.ts";
 
 setDefaultTimeout(120_000);
 
@@ -77,7 +80,10 @@ async function fixture(pkg = "agx-status") {
     join(root, "CHANGELOG.md"),
     await Bun.file(join(dir, "CHANGELOG.md")).text(),
   );
-  await Bun.write(join(root, "package.json"), '{"version":"99.99.99"}');
+  await Bun.write(
+    join(root, "package.json"),
+    '{"version":"99.99.99","imports":{"#tools/*":"./tools/*"}}',
+  );
   await mkdir(join(root, "tools/release"), { recursive: true });
   for (const file of [
     "build.ts",
@@ -107,7 +113,6 @@ export const publish = (pkg, yes, target, _root, _runner, machine) => release.pu
 export const publishCI = (tag) => release.publishCI(tag === "suite" ? undefined : tag, ${JSON.stringify(root)}, fixtureRun);
 `,
   );
-  await symlink(join(repository, "tools/zod.ts"), join(root, "tools/zod.ts"));
   await symlink(join(repository, "node_modules"), join(root, "node_modules"));
   await Bun.write(join(root, ".gitignore"), "dist/\ncalls\n");
   return { root, dir, pkg };
@@ -1030,8 +1035,9 @@ test("target parsing and changelog boundaries", () => {
 
 async function libraryFixture() {
   const f = await fixture("agx-usehooks");
-  for (const path of ["tools/shared", "agents/hooks/vendor"])
-    await cp(join(repository, path), join(f.root, path), { recursive: true });
+  await cp(join(repository, "tools/shared"), join(f.root, "tools/shared"), {
+    recursive: true,
+  });
   await cp(join(repository, "tools/agx-usehooks/src"), join(f.dir, "src"), {
     recursive: true,
   });
@@ -1085,7 +1091,7 @@ test(
       "README.md",
       "CHANGELOG.md",
       "types/tools/agx-usehooks/src/index.d.ts",
-      "types/agents/hooks/vendor/deps.d.ts",
+      "types/tools/shared/src/zod.d.ts",
     ])
       expect(files).toContain(`package/${file}`);
     expect(
@@ -1399,7 +1405,10 @@ test("release contract: size", async () => {
       cmd.some((arg) => arg.endsWith("/launcher.ts"))
     )
       reasonTransportStaged = await Bun.file(
-        join(root, "dist/suite/tools/reason-transport/src/index.ts"),
+        join(
+          root,
+          "dist/suite/node_modules/@agx/reason-transport/src/index.ts",
+        ),
       ).exists();
     return productionRun(cmd, cwd, options);
   };

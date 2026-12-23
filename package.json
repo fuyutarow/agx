@@ -1,15 +1,7 @@
 {
-  "dependencies": {
-    "cleye": "2.6.0",
-    "neverthrow": "8.2.0",
-    "zod": "4.6.5",
-    "type-flag": "4.5.0"
-  },
-  "devDependencies": {
-    "@types/bun": "1.5.0",
-    "knip": "6.42.1",
-    "typescript": "6.0.3"
-  },
+  "name": "agx",
+  "private": true,
+  "type": "module",
   "bin": {
     "agx": "tools/agx/src/agx.ts",
     "agx-worker": "tools/agx-worker/src/next/cli.ts",
@@ -18,13 +10,39 @@
     "agx-status": "tools/agx-status/src/status.ts",
     "jex": "tools/jex/src/jex.ts"
   },
-  "name": "agx",
-  "private": true,
-  "type": "module",
   "engines": {
     "bun": ">=1.5.0"
   },
-  "workspaces": [
-    "packages/*"
-  ]
+  "imports": {
+    "#package.json": "./package.json",
+    "#tools/*": "./tools/*"
+  },
+  "workspaces": {
+    "packages": [
+      "tools/*"
+    ],
+    "catalog": {
+      "cleye": "2.6.0",
+      "neverthrow": "8.2.0",
+      "zod": "4.6.5",
+      "type-flag": "4.5.0"
+    }
+  },
+  "dependencies": {
+    "@agx/agx": "workspace:*",
+    "@agx/agx-status": "workspace:*",
+    "@agx/agx-ticket": "workspace:*",
+    "@agx/agx-worker": "workspace:*",
+    "@agx/agx-ws": "workspace:*",
+    "@agx/jex": "workspace:*",
+    "@agx/shared": "workspace:*",
+    "cleye": "catalog:",
+    "neverthrow": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "knip": "6.57.0",
+    "skills": "1.11.0",
+    "typescript": "6.0.3"
+  }
 }

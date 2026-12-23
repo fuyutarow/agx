@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 test("public ls hides malformed imports, counts them and normalizes moved reports within one second", () => {
   const root = mkdtempSync(join(tmpdir(), "agx-ls-scale-"));

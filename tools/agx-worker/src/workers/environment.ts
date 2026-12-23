@@ -2,10 +2,7 @@ import { lstatSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fromThrowable } from "neverthrow";
-import {
-  AGX_WORKER_ENV,
-  AGX_WORKER_VALUE,
-} from "../../../shared/src/worker-env.ts";
+import { AGX_WORKER_ENV, AGX_WORKER_VALUE } from "@agx/shared/worker-env.ts";
 
 const WORKER_ENV_KEYS = [
   // Process location and locale keep command lookup and text behavior consistent.

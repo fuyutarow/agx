@@ -4,7 +4,7 @@ import {
   claudeWorkspaceWriteAllowedTools,
   claudeWorkspaceWriteSettings,
   WORKSPACE_WRITE_NETWORK_ACCESS,
-} from "../src/workers/environment.ts";
+} from "#src/workers/environment.ts";
 
 const settings = claudeWorkspaceWriteSettings({
   runDir: "/tmp/agx-egress-run",

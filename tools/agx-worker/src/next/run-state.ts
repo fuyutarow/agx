@@ -1,10 +1,10 @@
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { z } from "../../../shared/src/zod.ts";
-import { Outcome } from "./outcome.ts";
-import { Lease, Evidence, StopSignal } from "./lease.ts";
-import { VerifyResult, VerifyRound } from "./verify.ts";
-import { Sandbox, SandboxSource } from "./sandbox.ts";
+import { z } from "@agx/shared/zod.ts";
+import { Outcome } from "#src/next/outcome.ts";
+import { Lease, Evidence, StopSignal } from "#src/next/lease.ts";
+import { VerifyResult, VerifyRound } from "#src/next/verify.ts";
+import { Sandbox, SandboxSource } from "#src/next/sandbox.ts";
 
 export const LegacyIdentity = z.object({
   run_id: z.string(),

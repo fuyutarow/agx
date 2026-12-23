@@ -1,5 +1,5 @@
-import { z } from "../../shared/src/zod.ts";
-import { GpuReadingSchema } from "../../shared/src/gpu-samples.ts";
+import { z } from "@agx/shared/zod.ts";
+import { GpuReadingSchema } from "@agx/shared/gpu-samples.ts";
 
 export { GpuReadingSchema };
 export const GpuUnavailableSchema = z.object({ unavailable: z.string() });

@@ -17,8 +17,8 @@ import {
   checkConsumers,
   diagnostics,
   type Consumer,
-} from "../src/check-consumers.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+} from "#src/check-consumers.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const temporary: string[] = [];
 afterEach(() => {
@@ -344,8 +344,7 @@ test("CLI --all checks every L2 consumer with no library diff; default still ski
 }, 120_000);
 
 test("consumer resolution selects exactly L2 usehooks tables and propagates strict errors", async () => {
-  const { resolveUsehooksConsumers } =
-    await import("../src/check-consumers.ts");
+  const { resolveUsehooksConsumers } = await import("#src/check-consumers.ts");
   const root = mkdtempSync(join(tmpdir(), "usehooks-l2-"));
   temporary.push(root);
   const directory = join(root, "agx/repos");

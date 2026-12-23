@@ -1,6 +1,6 @@
 import { err } from "neverthrow";
 import { cli } from "cleye";
-import { machineSwap, packageInfo } from "./release.ts";
+import { machineSwap, packageInfo } from "#tools/release/release.ts";
 
 const args = cli({
   name: "release:machine",

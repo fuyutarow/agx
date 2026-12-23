@@ -9,8 +9,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "agx-gc-timeout-"));
 const jj = Bun.which("jj") ?? "jj";

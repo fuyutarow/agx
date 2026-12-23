@@ -1,5 +1,5 @@
 // Shared capability parsing, verification text, and write-scope matching for current tickets.
-import { z } from "../../shared/src/zod.ts";
+import { z } from "@agx/shared/zod.ts";
 
 export const EffortSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
 

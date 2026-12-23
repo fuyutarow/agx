@@ -2,12 +2,12 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import * as conditions from "../src/conditions.ts";
+import * as conditions from "#src/conditions.ts";
 import {
   gpuUtil,
   launcherRunsToday,
   minutesSinceLastResult,
-} from "../src/index.ts";
+} from "#src/index.ts";
 
 const originalState = process.env.AGX_STATE_DIR;
 const dirs: string[] = [];

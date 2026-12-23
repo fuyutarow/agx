@@ -16,17 +16,13 @@ import {
   resolve,
   sep,
 } from "node:path";
-import {
-  attempt,
-  errorMessage,
-  type Attempt,
-} from "../../shared/src/attempt.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { JJ_READ_ARGS } from "../../shared/src/jj-read.ts";
-import { requireJjTemplateVersion } from "../../shared/src/jj-version.ts";
-import { listAgxRepos, resolveAgxConfig } from "../../shared/src/agx-config.ts";
-import { resolveAgxBinary } from "../../shared/src/path-dispatch.ts";
-import { validateSlug } from "../../shared/src/slug.ts";
+import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
+import { requireJjTemplateVersion } from "@agx/shared/jj-version.ts";
+import { listAgxRepos, resolveAgxConfig } from "@agx/shared/agx-config.ts";
+import { resolveAgxBinary } from "@agx/shared/path-dispatch.ts";
+import { validateSlug } from "@agx/shared/slug.ts";
 
 for (const retired of ["AGX_DOCTOR_HOME", "AGX_DOCTOR_WORKSPACE"]) {
   if (process.env[retired] !== undefined) {

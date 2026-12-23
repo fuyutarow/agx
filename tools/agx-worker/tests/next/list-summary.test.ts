@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { runningSummary } from "../../src/next/run.ts";
+import { runningSummary } from "#src/next/run.ts";
 
 test("core running summary excludes ended rows and counts empty identities as unattributed", () => {
   const rows = ["here", "here", "elsewhere", null, "", " "].map(

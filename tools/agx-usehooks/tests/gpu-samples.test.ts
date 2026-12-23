@@ -4,7 +4,7 @@ import {
   gpuEstimate,
   gpuSampleInterval,
   type GpuSample,
-} from "../../shared/src/gpu-samples.ts";
+} from "@agx/shared/gpu-samples.ts";
 function row(ts: number, utilPct = 0): GpuSample {
   return {
     ts,

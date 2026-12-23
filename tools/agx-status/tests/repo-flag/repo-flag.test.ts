@@ -2,8 +2,8 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const StatusSchema = z.object({ workspaces: z.object({ here: z.number() }) });
 

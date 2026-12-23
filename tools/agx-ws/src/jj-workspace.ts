@@ -6,8 +6,8 @@ import {
   readdirSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { type Attempt } from "../../shared/src/attempt.ts";
-import { fromThrowable } from "../../shared/src/zod.ts";
+import { type Attempt } from "@agx/shared/attempt.ts";
+import { fromThrowable } from "neverthrow";
 
 export type JjWorkspace = { root: string; repo: string; backingRoot: string };
 

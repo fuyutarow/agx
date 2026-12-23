@@ -5,7 +5,7 @@ import {
   parseChangeset,
   readPackage,
   repository,
-} from "./changeset.ts";
+} from "#tools/changeset/changeset.ts";
 
 export async function lintChangesets(root: string): Promise<string[]> {
   const problems: string[] = [];

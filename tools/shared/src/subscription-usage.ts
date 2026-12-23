@@ -7,7 +7,8 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { fromThrowable, jsonOf, z } from "./zod.ts";
+import { fromThrowable } from "neverthrow";
+import { jsonOf, z } from "#src/zod.ts";
 
 const UsageWindowSchema = z.object({
   used_percent: z.number().nullable(),

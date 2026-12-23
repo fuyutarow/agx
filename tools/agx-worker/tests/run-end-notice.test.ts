@@ -2,9 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { EndNoticeRequest } from "../src/next/end-notice.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { EndNoticeRequest } from "#src/next/end-notice.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -280,7 +280,7 @@ test("run end notice: a sender that never answers records deadline after the bud
 test("a bare Claude dispatcher is qualified for a real run end notice", async () => {
   const root = await mkdtemp(join(tmpdir(), "agx-notice-run-"));
   roots.push(root);
-  const { prepareTicketRepo } = await import("./ticket-repo.ts");
+  const { prepareTicketRepo } = await import("#tests/ticket-repo.ts");
   await prepareTicketRepo(root);
   const bin = join(root, "bin");
   const state = join(root, "state");

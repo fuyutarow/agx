@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { stateDir } from "../state.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { exitWithError } from "./exit.ts";
+import { stateDir } from "#src/state.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { exitWithError } from "#src/next/exit.ts";
 import { fromThrowable } from "neverthrow";
 
 export const PickAuditSchema = z.object({

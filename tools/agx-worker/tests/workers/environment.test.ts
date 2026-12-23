@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { workerEnvironment } from "../../src/workers/environment.ts";
+import { workerEnvironment } from "#src/workers/environment.ts";
 
 test("inherited Claude credentials remain available to the wrapper", () => {
   const env = workerEnvironment({

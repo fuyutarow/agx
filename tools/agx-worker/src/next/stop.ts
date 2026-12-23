@@ -1,15 +1,15 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { VerifyResult } from "./verify.ts";
-import { listingProgress } from "./listing-progress.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { VerifyResult } from "#src/next/verify.ts";
+import { listingProgress } from "#src/next/listing-progress.ts";
 import { userInfo } from "node:os";
 import { fromThrowable } from "neverthrow";
-import { leaseFor } from "./lease.ts";
-import { measureRunDir, type ListedRun } from "./run-state.ts";
-import { ReapResult, reapRun } from "./reap.ts";
-import { scheduleEndNotice } from "./end-notice.ts";
-import { resolveRunId } from "./run-id.ts";
+import { leaseFor } from "#src/next/lease.ts";
+import { measureRunDir, type ListedRun } from "#src/next/run-state.ts";
+import { ReapResult, reapRun } from "#src/next/reap.ts";
+import { scheduleEndNotice } from "#src/next/end-notice.ts";
+import { resolveRunId } from "#src/next/run-id.ts";
 import {
   acquireWorkspaceLock,
   append,
@@ -17,7 +17,7 @@ import {
   foldedRuns,
   now,
   stateDir,
-} from "./store.ts";
+} from "#src/next/store.ts";
 
 const refuse = (message: string, exit = 2) => {
   process.stderr.write(`agx worker stop: ${message}\n`);

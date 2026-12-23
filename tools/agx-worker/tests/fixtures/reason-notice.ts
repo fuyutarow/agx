@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 // A fake `reason-network` with the two commands the run-end notice uses: `who --json` and `send <address> <message>`.
 // `mcp` is recorded and refused: the notice must never start an MCP process.

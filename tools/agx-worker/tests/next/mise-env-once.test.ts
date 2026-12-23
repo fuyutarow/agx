@@ -9,10 +9,10 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { decodedJson } from "../decode.ts";
-import { z } from "../../../shared/src/zod.ts";
-import { prepareTicketRepo } from "../ticket-repo.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { decodedJson } from "#tests/decode.ts";
+import { z } from "@agx/shared/zod.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 test.each([false, true])(
   "dispatch counts mise and preserves refusal (failure=%s)",

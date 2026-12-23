@@ -1,5 +1,5 @@
 import { cli } from "cleye";
-import { build } from "./release.ts";
+import { build } from "#tools/release/release.ts";
 
 const args = cli({
   name: "release:build",

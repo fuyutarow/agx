@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
-import { stateDir, xdgStateHome } from "../src/state-dir.ts";
-import { dispatchStateDir } from "../src/dispatch-state.ts";
-import { agxTempRoot } from "../../agx-worker/src/temp.ts";
-import { gpuStatePath } from "../src/gpu-samples.ts";
+import { stateDir, xdgStateHome } from "#src/state-dir.ts";
+import { dispatchStateDir } from "#src/dispatch-state.ts";
+import { agxTempRoot } from "@agx/agx-worker/temp.ts";
+import { gpuStatePath } from "#src/gpu-samples.ts";
 
 const home = "/tmp/agx-state-dir-test-home";
 const xdg = "/tmp/agx-state-dir-test-xdg";

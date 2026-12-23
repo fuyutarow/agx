@@ -8,8 +8,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { decodedJson } from "../../shared/src/decode.ts";
-import { z } from "../../shared/src/zod.ts";
+import { decodedJson } from "@agx/shared/decode.ts";
+import { z } from "@agx/shared/zod.ts";
 
 const entry = resolve(import.meta.dir, "../src/index.ts");
 test.each([

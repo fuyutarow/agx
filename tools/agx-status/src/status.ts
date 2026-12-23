@@ -1,12 +1,13 @@
 #!/usr/bin/env bun
 import { join } from "node:path";
 import { stat } from "node:fs/promises";
-import { fromThrowable, jsonOf, z } from "../../shared/src/zod.ts";
-import pkg from "../package.json" with { type: "json" };
+import { fromThrowable } from "neverthrow";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import pkg from "#package.json" with { type: "json" };
 
-import { stateDir, checkState } from "./state-dir.ts";
+import { stateDir, checkState } from "#src/state-dir.ts";
 
-import { readDoctorResponse, pollAfterMs } from "../../agx/src/refresh.ts";
+import { readDoctorResponse, pollAfterMs } from "@agx/agx/refresh.ts";
 
 // Reject conflicting location flags before even checking the state directory.
 const rawArgs = process.argv.slice(2);
@@ -353,7 +354,7 @@ const plain = plainInvocation(process.argv.slice(2));
 if (plain !== null) await emit(plain.cwd ?? process.cwd());
 else {
   const { cli: cleyeCli } = await import("cleye");
-  const { standardCli } = await import("../../shared/src/cli.ts");
+  const { standardCli } = await import("@agx/shared/cli.ts");
   const cli = standardCli(cleyeCli, pkg, () => process.argv.slice(2));
   await cli(
     {

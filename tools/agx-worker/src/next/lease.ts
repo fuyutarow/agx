@@ -1,5 +1,5 @@
 import { fromThrowable } from "neverthrow";
-import { z } from "../../../shared/src/zod.ts";
+import { z } from "@agx/shared/zod.ts";
 
 export const StopSignal = z.enum(["SIGTERM", "SIGINT", "SIGHUP"]);
 export type StopSignal = z.output<typeof StopSignal>;

@@ -1,9 +1,9 @@
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
-import { foldedRuns, listingHistory } from "./store.ts";
-import { resolveRunId } from "./run-id.ts";
-import type { Flags } from "./run.ts";
-import { verifyRoundFields } from "./verify.ts";
+import { foldedRuns, listingHistory } from "#src/next/store.ts";
+import { resolveRunId } from "#src/next/run-id.ts";
+import type { Flags } from "#src/next/run.ts";
+import { verifyRoundFields } from "#src/next/verify.ts";
 const value = (flags: Flags, key: string): string | undefined =>
   typeof flags[key] === "string" ? flags[key] : undefined;
 const selectedRuns = (
@@ -42,8 +42,8 @@ const selectedRuns = (
   };
 };
 
-import { runningSummary, listingRows } from "./listing.ts";
-import { listingProgress } from "./listing-progress.ts";
+import { runningSummary, listingRows } from "#src/next/listing.ts";
+import { listingProgress } from "#src/next/listing-progress.ts";
 
 async function visibleHistory(workspace?: string) {
   const history = await listingHistory(workspace);

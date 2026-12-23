@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { timeboxLineageRefusal } from "../../src/next/timebox-lineage.ts";
+import { timeboxLineageRefusal } from "#src/next/timebox-lineage.ts";
 
 test.each([
   { name: "independent timeouts", parent: null, middle: false, refused: false },

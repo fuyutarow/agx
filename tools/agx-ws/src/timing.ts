@@ -1,4 +1,4 @@
-import { z } from "../../shared/src/zod.ts";
+import { z } from "@agx/shared/zod.ts";
 
 const TestDurationMs = z.coerce.number().int().positive().max(5_000);
 

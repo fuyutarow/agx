@@ -2,7 +2,7 @@
 // test right here with zod's reason — through bun:test's own `expect.unreachable`, never a
 // throwing `.parse` (oxlint-policy.toml no-throwing-parse).
 import { expect } from "bun:test";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 /** `value` as `schema`'s output, or the test fails with zod's message. */
 export function decoded<S extends z.ZodType>(

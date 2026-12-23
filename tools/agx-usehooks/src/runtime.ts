@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { attempt, errorMessage } from "../../shared/src/attempt.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { attempt, errorMessage } from "@agx/shared/attempt.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const Payload = z.looseObject({
   session_id: z.string().optional(),

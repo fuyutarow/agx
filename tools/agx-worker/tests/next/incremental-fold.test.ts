@@ -14,11 +14,11 @@ import {
   type NextEvent,
   freeRunTemp,
   recordedLifetime,
-} from "../../src/next/store.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+} from "#src/next/store.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-import { list } from "../../src/next/run.ts";
-import { createRunTemp } from "../../src/temp.ts";
+import { list } from "#src/next/run.ts";
+import { createRunTemp } from "#src/temp.ts";
 
 const previous = process.env.AGX_STATE_DIR;
 const roots: string[] = [];

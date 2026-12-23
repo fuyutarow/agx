@@ -7,7 +7,7 @@ import {
   workerGraveyard,
   workerSharedCaches,
   workerWritableRoots,
-} from "../src/workers/environment.ts";
+} from "#src/workers/environment.ts";
 
 // Every path here is inside a temporary directory the test creates and removes.
 const roots: string[] = [];

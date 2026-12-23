@@ -6,8 +6,8 @@ import {
   dispatcherIdentityFor,
   lookupDispatcher,
   renderPromise,
-} from "../src/next/run.ts";
-import { parseNextTicket } from "../src/next/ticket.ts";
+} from "#src/next/run.ts";
+import { parseNextTicket } from "#src/next/ticket.ts";
 
 const source = `+++
 schema = 2

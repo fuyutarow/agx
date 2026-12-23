@@ -1,10 +1,10 @@
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
-import { attempt, errorMessage, type Attempt } from "./attempt.ts";
-import { JJ_READ_ARGS } from "./jj-read.ts";
-import { readonlyCommand } from "./readonly-command.ts";
-import { z } from "./zod.ts";
+import { attempt, errorMessage, type Attempt } from "#src/attempt.ts";
+import { JJ_READ_ARGS } from "#src/jj-read.ts";
+import { readonlyCommand } from "#src/readonly-command.ts";
+import { z } from "#src/zod.ts";
 
 /** Only this error class changes the ticket CLI's existing failure exit code. */
 export class AgxConfigError extends Error {}

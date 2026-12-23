@@ -1,12 +1,9 @@
 #!/usr/bin/env bun
-import { printVersion } from "../../shared/src/cli.ts";
-import cliPackage from "../package.json" with { type: "json" };
-import {
-  forwardPath,
-  resolveSuiteTool,
-} from "../../shared/src/path-dispatch.ts";
+import { printVersion } from "@agx/shared/cli.ts";
+import cliPackage from "#package.json" with { type: "json" };
+import { forwardPath, resolveSuiteTool } from "@agx/shared/path-dispatch.ts";
 
-import { doctor } from "./doctor.ts";
+import { doctor } from "#src/doctor.ts";
 
 const argv = process.argv.slice(2);
 const retiredMsg =

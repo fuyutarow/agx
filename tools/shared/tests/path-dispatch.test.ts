@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { resolveSuiteTool } from "../src/path-dispatch.ts";
-import { subprocessEnvironment } from "../src/subprocess-env.ts";
+import { resolveSuiteTool } from "#src/path-dispatch.ts";
+import { subprocessEnvironment } from "#src/subprocess-env.ts";
 
 test("Bun source mode ignores executable siblings beside the runtime", async () => {
   const dir = await mkdtemp(join(tmpdir(), "agx-source-path-"));

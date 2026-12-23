@@ -9,8 +9,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { stateDir } from "./state-dir.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { stateDir } from "#src/state-dir.ts";
 
 export function gcOrderPath(
   repo: string,

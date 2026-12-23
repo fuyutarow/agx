@@ -17,7 +17,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { cpus } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { jsonOf, z } from "./shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const root = join(import.meta.dir, "..");
 const recordDir = join(root, ".agent-state/test-run");

@@ -3,7 +3,7 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { mkdir, chmod } from "node:fs/promises";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   WS,
   scratch,
@@ -22,7 +22,7 @@ import {
   listing,
   pathExists,
   gcRows,
-} from "./workspace-fixture.ts";
+} from "#tests/workspace-fixture.ts";
 
 setDefaultTimeout(60_000);
 

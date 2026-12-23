@@ -11,14 +11,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runClaude, toRelay } from "../../src/workers/run-claude.ts";
+import { runClaude, toRelay } from "#src/workers/run-claude.ts";
 import {
   claudeCredential,
   claudeCredentialDetails,
   creditsMarkerStatus,
-} from "../../src/workers/claude-credential.ts";
-import { workerEnvironment } from "../../src/workers/environment.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+} from "#src/workers/claude-credential.ts";
+import { workerEnvironment } from "#src/workers/environment.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const Call = z.object({
   key: z.boolean(),

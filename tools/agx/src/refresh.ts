@@ -2,14 +2,14 @@ import { Database } from "bun:sqlite";
 import { dlopen, FFIType, ptr, read as ffiRead } from "bun:ffi";
 import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { attempt } from "../../shared/src/attempt.ts";
+import { attempt } from "@agx/shared/attempt.ts";
 import {
   DoctorAggregate as BaseDoctorAggregate,
   doctorAggregatePath,
   doctorTools,
-} from "../../shared/src/doctor-aggregate.ts";
-import { stateDir } from "../../shared/src/state-dir.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+} from "@agx/shared/doctor-aggregate.ts";
+import { stateDir } from "@agx/shared/state-dir.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 export const pollAfterMs = 60_000;
 // Preserve additive collection diagnostics through snapshot and queue parsing.

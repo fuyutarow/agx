@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGX_WORKER_ENV } from "../../shared/src/worker-env.ts";
+import { AGX_WORKER_ENV } from "@agx/shared/worker-env.ts";
 import {
   workerEnvironment,
   workerSharedCaches,
-} from "../src/workers/environment.ts";
+} from "#src/workers/environment.ts";
 
 const WORKER_ENV_KEYS = [
   "PATH",

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sandboxNeeds } from "../../src/next/sandbox-needs.ts";
+import { sandboxNeeds } from "#src/next/sandbox-needs.ts";
 
 const roots: string[] = [];
 afterEach(async () => {

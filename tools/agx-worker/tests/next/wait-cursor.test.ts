@@ -2,8 +2,8 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { recordCursor } from "../../src/next/store.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { recordCursor } from "#src/next/store.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const roots: string[] = [];
 afterEach(async () => {

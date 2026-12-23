@@ -7,12 +7,12 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fromThrowable } from "neverthrow";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { exitWithError } from "./exit.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { exitWithError } from "#src/next/exit.ts";
 import {
   InspectionTimeout,
   InspectionUnavailable,
-} from "../../../shared/src/agx-config.ts";
+} from "@agx/shared/agx-config.ts";
 
 export const MISE_ENV_TIMEOUT_MS = 60_000;
 

@@ -46,7 +46,7 @@ const tempRootIsInHome =
 if (process.platform !== "win32" && tempRootIsInHome)
   process.env.TMPDIR = "/tmp";
 
-await import("./shared/src/test-tmp.ts");
+await import("@agx/shared/test-tmp.ts");
 
 const tempRoot = process.env.TMPDIR ?? tmpdir();
 

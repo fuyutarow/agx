@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import {
   recordRoutingRefusal,
   routingEvents,
-} from "../../src/next/routing-events.ts";
+} from "#src/next/routing-events.ts";
 import {
   afterEach,
   describe,
@@ -15,24 +15,19 @@ import { mkdirSync, rmSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { writeUsageSnapshot } from "./usage-snapshot.fixture.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { writeUsageSnapshot } from "#tests/next/usage-snapshot.fixture.ts";
 import {
   loadRoster,
   criterionFor,
   ROUTING_OBJECTIVE,
-} from "../../src/roster/index.ts";
-import { readRouteUsage } from "../../src/next/usage.ts";
-import { blindCriterion, route, routingBrief } from "../../src/next/route.ts";
-import {
-  append,
-  events,
-  now,
-  flushRunPublications,
-} from "../../src/next/store.ts";
-import { parseNextTicket } from "../../src/next/ticket.ts";
-import { prepareTicketRepo } from "../ticket-repo.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+} from "#src/roster/index.ts";
+import { readRouteUsage } from "#src/next/usage.ts";
+import { blindCriterion, route, routingBrief } from "#src/next/route.ts";
+import { append, events, now, flushRunPublications } from "#src/next/store.ts";
+import { parseNextTicket } from "#src/next/ticket.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 // Each route() reads the roster and usage state from disk; on a loaded host a
 // test with several picks exceeds the 5 s default.

@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtemp, mkdir, rm, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { VerifyResult } from "../../src/next/verify.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { VerifyResult } from "#src/next/verify.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 for (const duringVerify of [false, true]) {
   test(`stopped run reports verify ${duringVerify ? "interrupted" : "not run"}`, async () => {

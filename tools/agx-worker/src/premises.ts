@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { JJ_READ_ARGS } from "../../shared/src/jj-read.ts";
-import { readonlyCommand } from "../../shared/src/readonly-command.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { trackedPaths } from "../../shared/src/tracked-paths.ts";
+import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
+import { readonlyCommand } from "@agx/shared/readonly-command.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { trackedPaths } from "@agx/shared/tracked-paths.ts";
 
 export type PremiseCheck =
   | { status: "ok" }

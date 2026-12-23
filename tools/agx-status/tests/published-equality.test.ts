@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   flushRunPublications,
   publishCurrentRuns,
-} from "../../agx-worker/src/next/store.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+} from "@agx/agx-worker/next/store.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 // agx-status reads only what agx-worker publishes; the independent full-replay status
 // (tests/oracle/status-full-replay.ts) must answer the same JSON for the same state.

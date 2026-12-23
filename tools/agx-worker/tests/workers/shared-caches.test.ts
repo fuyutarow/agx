@@ -4,7 +4,7 @@ import {
   workerEnvironment,
   workerSharedCaches,
   workerWritableRoots,
-} from "../../src/workers/environment.ts";
+} from "#src/workers/environment.ts";
 
 test.each([
   [{ HOME: "/worker-home" }, "/worker-home/.cache/uv"],

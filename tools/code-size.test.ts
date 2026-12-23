@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { placement, rawSchema } from "./code-size";
-import { jsonOf, z } from "../zod";
+import { placement, rawSchema } from "#tools/code-size.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 test("places representative paths in each group", () => {
   expect(placement({ path: "tools/agx/src/main.ts", isTest: false })).toEqual({

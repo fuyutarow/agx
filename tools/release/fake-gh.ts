@@ -1,7 +1,7 @@
 // Test-only gh protocol fixture. Never invokes gh or any network process.
 import { appendFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { jsonOf, z } from "../zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const stateSchema = z.object({
   draft: z.boolean(),

@@ -14,14 +14,10 @@ import {
   type Classification,
   type RunRecord,
   type Workspace,
-} from "./workspace.ts";
-import { readConfig } from "./config.ts";
-import { fromThrowable } from "../../shared/src/zod.ts";
-import {
-  attempt,
-  errorMessage,
-  type Attempt,
-} from "../../shared/src/attempt.ts";
+} from "#src/workspace.ts";
+import { readConfig } from "#src/config.ts";
+import { fromThrowable } from "neverthrow";
+import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
 
 const bad = (message: string): Attempt<never> => ({
   ok: false,

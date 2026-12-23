@@ -15,9 +15,9 @@ import {
   opStoreSize,
   orderGcCandidates,
   readGcOrder,
-} from "../src/gc-order.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+} from "#src/gc-order.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const root = mkdtempSync(join(tmpdir(), "agx-gc-progress-"));
 const repo = join(root, "project");

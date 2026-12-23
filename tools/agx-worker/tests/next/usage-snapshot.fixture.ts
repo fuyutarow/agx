@@ -1,7 +1,7 @@
 import {
   writeSubscriptionUsageSnapshot,
   type SubscriptionUsageWindow,
-} from "../../../shared/src/subscription-usage.ts";
+} from "@agx/shared/subscription-usage.ts";
 
 type RateFacts = {
   rl5?: number | undefined;

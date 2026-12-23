@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 test("canonical imported runs and judgments retain identity and tie-breaks", () => {
   const root = mkdtempSync(join(tmpdir(), "agx-imported-events-"));

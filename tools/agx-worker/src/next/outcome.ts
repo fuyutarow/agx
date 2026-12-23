@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fromThrowable } from "neverthrow";
-import { z } from "../../../shared/src/zod.ts";
-import { stateDir } from "../state.ts";
-import { verifyKind, type VerifyKind } from "./verify.ts";
+import { z } from "@agx/shared/zod.ts";
+import { stateDir } from "#src/state.ts";
+import { verifyKind, type VerifyKind } from "#src/next/verify.ts";
 
 export const Outcome = z.enum([
   "stopped",

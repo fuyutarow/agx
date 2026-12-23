@@ -3,10 +3,10 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { INPUT_CAP } from "../src/classify.ts";
-import packageJson from "../package.json" with { type: "json" };
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { INPUT_CAP } from "#src/classify.ts";
+import packageJson from "#package.json" with { type: "json" };
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const Verdict = z.object({
   model: z.union([

@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkTools, commandFindings } from "./mise-contract.ts";
+import { checkTools, commandFindings } from "#tools/mise-contract.ts";
 
 const scratch = await mkdtemp(join(tmpdir(), "command-contract-"));
 afterAll(async () => {

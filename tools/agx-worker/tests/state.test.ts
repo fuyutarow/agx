@@ -2,17 +2,17 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTempTracker } from "./temp.ts";
+import { createTempTracker } from "#tests/temp.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;
-import { parseActiveMarker } from "../../shared/src/dispatch-state.ts";
+import { parseActiveMarker } from "@agx/shared/dispatch-state.ts";
 import {
   briefLabel,
   STATE_SCHEMA,
   type Active,
   writeActiveMarker,
-} from "../src/state.ts";
+} from "#src/state.ts";
 
 const roots: string[] = [];
 afterAll(() => {

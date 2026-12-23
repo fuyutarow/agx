@@ -2,9 +2,9 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { z } from "../../shared/src/zod.ts";
-import { decodedJson } from "./decode.ts";
-import { createTempTracker } from "./temp.ts";
+import { z } from "@agx/shared/zod.ts";
+import { decodedJson } from "#tests/decode.ts";
+import { createTempTracker } from "#tests/temp.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;
@@ -20,7 +20,7 @@ import {
   reportJsonSchema,
   withReportInstruction,
   WorkerReport,
-} from "../src/report.ts";
+} from "#src/report.ts";
 
 const roots: string[] = [];
 afterEach(() => {

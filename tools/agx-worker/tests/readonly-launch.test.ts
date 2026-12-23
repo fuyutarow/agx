@@ -10,10 +10,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { prepareTicketRepo } from "./ticket-repo.ts";
-import { createTempTracker } from "./temp.ts";
-import { append, foldedRuns, now } from "../src/next/store.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { createTempTracker } from "#tests/temp.ts";
+import { append, foldedRuns, now } from "#src/next/store.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 // AGX-READONLY-LAUNCH-LOST-1103: a read-only claude-route dispatch either starts with a run dir or
 // is refused with a reason; a failure before launch is a launch failure with its cause, never lost.

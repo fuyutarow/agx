@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { stableCommand, stableSelfCommand } from "../src/self-command.ts";
+import { stableCommand, stableSelfCommand } from "#src/self-command.ts";
 
 test("a Cellar agx-worker path maps to the opt link", () => {
   expect(

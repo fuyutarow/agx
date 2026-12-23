@@ -11,14 +11,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   append,
   flushRunPublications,
   publishCurrentRuns,
   recordPath,
-} from "../src/next/store.ts";
+} from "#src/next/store.ts";
 
 const cli = join(import.meta.dir, "../src/next/cli.ts");
 const roots: string[] = [];

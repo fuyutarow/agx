@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { attempt, errorMessage } from "../../../shared/src/attempt.ts";
+import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 import { readFile } from "node:fs/promises";
-import { parseNextTicket } from "./ticket.ts";
-import { route, routingBrief } from "./route.ts";
-import { loadRoster, ROUTING_OBJECTIVE } from "../roster/index.ts";
-import { printPreflightFailures, recordRefusal } from "./preflight.ts";
-import { resolveTicketReference } from "./ticket-home.ts";
+import { parseNextTicket } from "#src/next/ticket.ts";
+import { route, routingBrief } from "#src/next/route.ts";
+import { loadRoster, ROUTING_OBJECTIVE } from "#src/roster/index.ts";
+import { printPreflightFailures, recordRefusal } from "#src/next/preflight.ts";
+import { resolveTicketReference } from "#src/next/ticket-home.ts";
 
 const oneLine = (reason: string): string => reason.replaceAll(/[\r\n]+/gu, " ");
 

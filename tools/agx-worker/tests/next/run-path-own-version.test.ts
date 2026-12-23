@@ -9,9 +9,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { ownSuiteDirectory, withSuitePath } from "../../src/next/verify.ts";
-import { decodedJson } from "../decode.ts";
-import { z } from "../../../shared/src/zod.ts";
+import { ownSuiteDirectory, withSuitePath } from "#src/next/verify.ts";
+import { decodedJson } from "#tests/decode.ts";
+import { z } from "@agx/shared/zod.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -61,9 +61,9 @@ test("source runs and incomplete suites leave PATH unchanged", () => {
 });
 
 test("actual run passes its suite PATH to the worker and verify and records it", async () => {
-  const { prepareTicketRepo } = await import("../ticket-repo.ts");
+  const { prepareTicketRepo } = await import("#tests/ticket-repo.ts");
   const { subprocessEnvironment } =
-    await import("../../../shared/src/subprocess-env.ts");
+    await import("@agx/shared/subprocess-env.ts");
   const root = mkdtempSync(join(tmpdir(), "agx-own-version-run-"));
   roots.push(root);
   await prepareTicketRepo(root);

@@ -4,7 +4,7 @@ import {
   parseGcCommitRows,
   unlandedWorkspaceChange,
   type Workspace,
-} from "../src/workspace.ts";
+} from "#src/workspace.ts";
 
 const ERROR_ROW =
   "<Error: Error when reading object f1a976a6701e9bd1791f1620eefc187e6a54941a of type file: Entry too large to fit in memory>";

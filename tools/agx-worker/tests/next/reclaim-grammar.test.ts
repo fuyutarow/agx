@@ -1,4 +1,4 @@
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 const Envelope = z.object({
   rows: z.array(z.array(z.string())),
   counts: z.record(z.string(), z.number()),
@@ -16,7 +16,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 test("reclaim modes preserve effects and JSON envelope", async () => {
   for (const [flags, removes] of [

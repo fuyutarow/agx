@@ -5,12 +5,13 @@ import { renameSync, writeFileSync } from "node:fs";
 import { lstat, readdir } from "node:fs/promises";
 import { fromPromise } from "neverthrow";
 
-import { fromThrowable, z } from "../../shared/src/zod.ts";
+import { fromThrowable } from "neverthrow";
+import { z } from "@agx/shared/zod.ts";
 import {
   ACTIVE_MARKER_SCHEMA,
   ActiveMarkerSchema,
-} from "../../shared/src/dispatch-state.ts";
-import { stateDir as resolveStateDir } from "../../shared/src/state-dir.ts";
+} from "@agx/shared/dispatch-state.ts";
+import { stateDir as resolveStateDir } from "@agx/shared/state-dir.ts";
 export { ActiveMarkerSchema };
 
 export const STATE_SCHEMA = ACTIVE_MARKER_SCHEMA;
@@ -106,4 +107,4 @@ export function briefLabel(brief: string): string {
   );
 }
 
-export { type Progress } from "../../shared/src/dispatch-state.ts";
+export { type Progress } from "@agx/shared/dispatch-state.ts";

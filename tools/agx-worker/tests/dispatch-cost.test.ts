@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { costUsd } from "../../shared/src/dispatch-pricing.ts";
+import { costUsd } from "#src/token-cost.ts";
 
 describe("dispatch receipt cost", () => {
   test("prices uncached input, cached input, output and reasoning output", () => {

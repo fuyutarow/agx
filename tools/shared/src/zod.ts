@@ -1,16 +1,9 @@
-// The repo's one way into zod (zod first): import `z` and `jsonOf` from here, never from "zod".
-// Hooks included — they run before `bun install` and fail closed, so zod comes from the generated
-// bundle beside this file (scripts/vendor-deps.ts), not from node_modules. The types are the
-// pinned packages' own (vendor/deps.d.ts), so nothing here is asserted by hand.
-//
-// .oxlintrc.json enforces it: `from "zod"` is a restricted import, and JSON.parse is banned
-// outside a zod codec — the one below is the codec everything else uses.
-import { fromThrowable, z } from "../../../agents/hooks/vendor/deps.js";
+// The repository's one way into zod: import `z` and `jsonOf` from here, never from "zod" (bunfig.toml refuses it), so
+// JSON text is decoded in one step and JSON.parse stays in the codec below.
+import { fromThrowable } from "neverthrow";
+import { z } from "zod";
 
 export { z };
-// Throw → Result, synchronously (neverthrow's, from the same bundle): for the zero-dep files that
-// cannot import neverthrow from node_modules. The async floor is ./attempt.ts.
-export { fromThrowable };
 
 /**
  * JSON text as zod input: a JSON syntax error becomes a zod issue (code `invalid_format`, format

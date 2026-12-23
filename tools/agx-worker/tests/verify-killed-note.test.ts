@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appendVerifyKilledNote } from "../src/next/run.ts";
-import { verifyKind } from "../src/next/verify.ts";
+import { appendVerifyKilledNote } from "#src/next/run.ts";
+import { verifyKind } from "#src/next/verify.ts";
 
 test("SIGKILLed verify records its kind and a diagnostic in its log", async () => {
   const dir = mkdtempSync(join(tmpdir(), "agx-verify-killed-"));

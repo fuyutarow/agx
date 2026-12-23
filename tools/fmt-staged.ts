@@ -16,17 +16,12 @@ import { join } from "node:path";
 import {
   jjCandidate,
   jjChanged,
-  jjContent,
+  jjContents,
   jjContext,
   jjExport,
   jjRead,
   type JjPrecommit,
-} from "./jj-precommit.ts";
-
-// jjExport returns void until jj-precommit goes async; widening the result keeps the await valid
-// (and waiting) in both states.
-const exportCandidate: (...args: Parameters<typeof jjExport>) => unknown =
-  jjExport;
+} from "#tools/jj-precommit.ts";
 
 type Tool = { exts: string[]; command: string; files: string[] };
 
@@ -81,29 +76,27 @@ async function checkSnapshot(
   tools: Tool[],
   excludes: Bun.Glob[],
 ): Promise<number> {
-  const candidate = await Promise.try(() => jjCandidate(context));
-  const changed = await Promise.try(() => jjChanged(context));
+  const candidate = jjCandidate(context);
+  const changed = jjChanged(context);
+  const regular = new Set(
+    nul(
+      jjRead(
+        [
+          "file",
+          "list",
+          "-r",
+          context.rev,
+          "-T",
+          'if(file_type == "file", path ++ "\\0")',
+        ],
+        context.root,
+      ).toString(),
+    ),
+  );
   for (const path of changed) {
     if (!candidate.has(path) || excludes.some((glob) => glob.match(path)))
       continue;
-    const kind = (
-      await Promise.try(() =>
-        jjRead(
-          [
-            "file",
-            "list",
-            "-r",
-            context.rev,
-            "-T",
-            "file_type",
-            "--",
-            `root-file:${JSON.stringify(path)}`,
-          ],
-          context.root,
-        ),
-      )
-    ).toString();
-    if (kind !== "file") continue;
+    if (!regular.has(path)) continue;
     const ext = path.split(".").at(-1)?.toLowerCase() ?? "";
     tools.find((tool) => tool.exts.includes(ext))?.files.push(path);
   }
@@ -120,7 +113,7 @@ async function checkSnapshot(
   };
   // Format a complete candidate copy, so formatters following module children are confined
   // to the temporary tree. The checked revision and the user's working copy stay immutable.
-  await exportCandidate(context, tmp, candidate);
+  jjExport(context, tmp, candidate);
   if (
     await access(join(context.root, "node_modules")).then(
       () => true,
@@ -157,15 +150,16 @@ async function checkSnapshot(
     );
     if ((await child.exited) !== 0) failed = true;
   }
+  const checked = jjContents(context, context.rev, targets);
   for (const path of targets) {
+    const content = checked.get(path);
     const same =
+      content !== undefined &&
       (await access(join(tmp, path)).then(
         () => true,
         () => false,
       )) &&
-      (await readFile(join(tmp, path))).equals(
-        await Promise.try(() => jjContent(context, path)),
-      );
+      (await readFile(join(tmp, path))).equals(content);
     if (same) continue;
     failed = true;
     process.stdout.write(

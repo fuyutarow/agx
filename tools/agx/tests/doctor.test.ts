@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DoctorResponse, refreshDoctor } from "../src/refresh.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { stateRootNames } from "../../shared/src/state-dir.ts";
+import { DoctorResponse, refreshDoctor } from "#src/refresh.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { stateRootNames } from "@agx/shared/state-dir.ts";
 
 const entry = join(import.meta.dir, "../src/agx.ts");
 async function fixture() {

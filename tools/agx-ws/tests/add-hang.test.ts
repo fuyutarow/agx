@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { attempt } from "../../shared/src/attempt.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { attempt } from "@agx/shared/attempt.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const ws = join(import.meta.dir, "../src/ws.ts");
 

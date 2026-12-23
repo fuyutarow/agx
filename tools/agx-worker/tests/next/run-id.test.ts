@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { resolveRunId } from "../../src/next/run-id.ts";
+import { resolveRunId } from "#src/next/run-id.ts";
 
 test("unknown selector reports the recorded count without ids", () => {
   const rows = Array.from({ length: 50 }, (_, i) => ({ id: `run-${i}` }));

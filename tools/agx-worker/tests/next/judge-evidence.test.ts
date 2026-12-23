@@ -3,9 +3,9 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 const Receipt = jsonOf(
   z.object({
     id: z.string(),

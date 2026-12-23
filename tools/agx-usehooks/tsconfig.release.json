@@ -4,7 +4,9 @@
     "noEmit": false,
     "declaration": true,
     "emitDeclarationOnly": true,
-    "rootDir": "../.."
+    "rootDir": "../..",
+    // Read the shared package as source, so its declarations are emitted beside the library's.
+    "paths": { "@agx/shared/*": ["../shared/src/*"] }
   },
   "include": ["src/index.ts"],
   "exclude": ["tests", ".changes"]

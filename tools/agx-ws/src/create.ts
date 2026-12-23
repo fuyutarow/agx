@@ -1,18 +1,18 @@
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { attempt, type Attempt } from "../../shared/src/attempt.ts";
-import { validateSlug } from "../../shared/src/slug.ts";
+import { attempt, type Attempt } from "@agx/shared/attempt.ts";
+import { validateSlug } from "@agx/shared/slug.ts";
 import {
   readConfig,
   reportReadyPlan,
   type Config,
   type Repo,
-} from "./config.ts";
-import { enterStep } from "./deadline.ts";
-import { recordWorkspace } from "./workspace-index.ts";
-import { jjWorkspace } from "./jj-workspace.ts";
-import { runStep, StepFailure } from "./subprocess.ts";
+} from "#src/config.ts";
+import { enterStep } from "#src/deadline.ts";
+import { recordWorkspace } from "#src/workspace-index.ts";
+import { jjWorkspace } from "#src/jj-workspace.ts";
+import { runStep, StepFailure } from "#src/subprocess.ts";
 import {
   bad,
   checkGraveyard,
@@ -29,7 +29,7 @@ import {
   workspaceNames,
   untrackMiseWorkspace,
   type Graveyard,
-} from "./workspace.ts";
+} from "#src/workspace.ts";
 
 export type AddOptions = {
   slug: string;

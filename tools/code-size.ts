@@ -2,7 +2,7 @@
 // Exit 0 reconciled / 2 invalid input, missing runtime or unreconciled accounting.
 import { cli } from "cleye";
 import { resolve } from "node:path";
-import { jsonOf, z } from "../zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const counts = z.object({
   blanks: z.number().int().nonnegative(),
@@ -62,7 +62,7 @@ export function placement(file: { path: string; isTest: boolean }): {
   if (/^tools\/[^/]+\.ts$/u.test(path)) return { group: 2, row: "tools" };
   if (/^tools\/(?:changeset|release)\//u.test(path))
     return { group: 2, row: path.split("/")[1] ?? "tools" };
-  if (/^lint-[^/]+\.ts/u.test(path)) return { group: 2, row: "root" };
+
   return { group: 3, row: directory };
 }
 

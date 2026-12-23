@@ -19,8 +19,8 @@ import {
   ownerPidOf,
   removeTree,
   sweepStaleRuns,
-} from "../src/test-tmp.ts";
-import { subprocessEnvironment } from "../src/subprocess-env.ts";
+} from "#src/test-tmp.ts";
+import { subprocessEnvironment } from "#src/subprocess-env.ts";
 
 const MODULE = join(import.meta.dir, "../src/test-tmp.ts");
 const BUN = process.execPath;

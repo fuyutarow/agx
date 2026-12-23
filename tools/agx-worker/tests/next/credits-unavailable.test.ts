@@ -10,14 +10,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { z } from "../../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { loadRoster } from "../../src/roster/index.ts";
-import { runClaude, toRelay } from "../../src/workers/run-claude.ts";
-import { route } from "../../src/next/route.ts";
-import { routingEvents } from "../../src/next/routing-events.ts";
-import { prepareTicketRepo } from "../ticket-repo.ts";
-import { decoded, decodedJson } from "../decode.ts";
+import { z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { loadRoster } from "#src/roster/index.ts";
+import { runClaude, toRelay } from "#src/workers/run-claude.ts";
+import { route } from "#src/next/route.ts";
+import { routingEvents } from "#src/next/routing-events.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { decoded, decodedJson } from "#tests/decode.ts";
 
 setDefaultTimeout(60_000);
 

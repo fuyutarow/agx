@@ -7,12 +7,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fromPromise, fromThrowable } from "neverthrow";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import type { JevPost } from "../../../shared/src/jev-client.ts";
-import { loadRoster, type Roster } from "../roster/index.ts";
-import { stateDir } from "../state.ts";
-import { exitWithError } from "./exit.ts";
-import { statsWindow } from "./stats-window.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import type { JevPost } from "@agx/shared/jev-client.ts";
+import { loadRoster, type Roster } from "#src/roster/index.ts";
+import { stateDir } from "#src/state.ts";
+import { exitWithError } from "#src/next/exit.ts";
+import { statsWindow } from "#src/next/stats-window.ts";
 
 const Tokens = z.object({
   input_tokens: z.number().int().nonnegative(),

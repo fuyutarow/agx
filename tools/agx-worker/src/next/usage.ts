@@ -1,11 +1,11 @@
 import {
   readSubscriptionUsageSnapshot,
   type SubscriptionUsageWindow,
-} from "../../../shared/src/subscription-usage.ts";
+} from "@agx/shared/subscription-usage.ts";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { readCodexSubscriptionUsage } from "../../../shared/src/codex-subscription-usage.ts";
-import type { RouteName, WindowExhaustion } from "../roster/index.ts";
+import { readCodexSubscriptionUsage } from "@agx/shared/codex-subscription-usage.ts";
+import type { RouteName, WindowExhaustion } from "#src/roster/index.ts";
 
 const MAX_AGE_MS = 15 * 60 * 1000;
 

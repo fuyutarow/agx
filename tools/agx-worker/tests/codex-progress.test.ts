@@ -2,8 +2,8 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { createTempTracker } from "./temp.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { createTempTracker } from "#tests/temp.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;
@@ -13,7 +13,7 @@ import {
   foldEvent,
   progressWriter,
   toProgress,
-} from "../src/workers/codex-progress.ts";
+} from "#src/workers/codex-progress.ts";
 
 // codex-progress: the fold from `codex exec --json` lines to the statusline's progress record.
 

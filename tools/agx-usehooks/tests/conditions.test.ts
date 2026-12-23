@@ -8,8 +8,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commandFixture } from "./command-fixture.ts";
-import { serializeActiveMarker } from "../../shared/src/dispatch-state.ts";
+import { commandFixture } from "#tests/command-fixture.ts";
+import { serializeActiveMarker } from "@agx/shared/dispatch-state.ts";
 import {
   agx290Marker,
   deadOwnMarker,
@@ -17,7 +17,7 @@ import {
   ownFreshMarker,
   ownResumedMarker,
   unreadableMarker,
-} from "../../shared/tests/fixtures/active-markers.ts";
+} from "@agx/shared/tests/fixtures/active-markers.ts";
 import {
   dirtyFor,
   englishSegments,
@@ -27,7 +27,7 @@ import {
   scanRuns,
   unattributedRuns,
   unackedReturns,
-} from "../src/index.ts";
+} from "#src/index.ts";
 
 const originalPath = process.env.PATH;
 const originalState = process.env.AGX_STATE_DIR;

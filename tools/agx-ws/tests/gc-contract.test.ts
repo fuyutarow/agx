@@ -18,14 +18,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   gc as collectWorkspaces,
   gcCounts,
   parseWorkspaceList,
   untrackedContent,
-} from "../src/workspace.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+} from "#src/workspace.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 setDefaultTimeout(120_000);
 const scratch = mkdtempSync(join(tmpdir(), "agx-ws-gc-contract-"));
 const wsCli = process.env.GC_WS_CLI ?? join(import.meta.dir, "../src/ws.ts");

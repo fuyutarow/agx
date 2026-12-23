@@ -3,10 +3,10 @@ import { fromThrowable } from "neverthrow";
 import { mkdtemp, rm, mkdir, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { leaseFor } from "../../src/next/lease.ts";
-import { prepareTicketRepo } from "../ticket-repo.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { leaseFor } from "#src/next/lease.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 async function cleanupRoot(root: string) {
   const records = await Bun.file(join(root, "state", "records.jsonl"))

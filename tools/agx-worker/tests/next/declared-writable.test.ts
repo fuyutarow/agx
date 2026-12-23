@@ -5,11 +5,11 @@ import { join } from "node:path";
 import {
   externalVcsStores,
   inspectSandboxNeeds,
-} from "../../src/next/sandbox-needs.ts";
+} from "#src/next/sandbox-needs.ts";
 import {
   claudeWorkspaceWriteSettings,
   workerWritableRoots,
-} from "../../src/workers/environment.ts";
+} from "#src/workers/environment.ts";
 
 const roots: string[] = [];
 afterEach(async () => {

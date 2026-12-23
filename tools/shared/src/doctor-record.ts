@@ -1,5 +1,5 @@
-import { z } from "./zod.ts";
-import type { Attempt } from "./attempt.ts";
+import { z } from "#src/zod.ts";
+import type { Attempt } from "#src/attempt.ts";
 
 export const DoctorRecord = z.object({
   tool: z.string().min(1),

@@ -2,11 +2,11 @@ import { afterAll, afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { ticketContext } from "../../src/next/ticket-home.ts";
-import { prepareTicketRepo } from "../ticket-repo.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { startFakeJev } from "../fake-jev.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { ticketContext } from "#src/next/ticket-home.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { startFakeJev } from "#tests/fake-jev.ts";
 
 // Acceptance routes through Jev; a loopback fake keeps the test off the real service.
 const jev = startFakeJev();

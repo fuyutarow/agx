@@ -8,9 +8,9 @@ import {
   parseChangeset,
   repository,
   writeChangeset,
-} from "./changeset.ts";
-import { applyChangesets } from "./apply.ts";
-import { lintChangesets } from "./lint.ts";
+} from "#tools/changeset/changeset.ts";
+import { applyChangesets } from "#tools/changeset/apply.ts";
+import { lintChangesets } from "#tools/changeset/lint.ts";
 
 const temporary: string[] = [];
 afterEach(async () => {
@@ -36,7 +36,7 @@ async function fixture() {
   );
   await Bun.write(
     join(root, "package.json"),
-    '{"private":true,"version":"99.99.99"}',
+    '{"private":true,"version":"99.99.99","imports":{"#tools/*":"./tools/*"}}',
   );
   await mkdir(join(root, "tools/changeset"));
   for (const file of ["changeset.ts", "apply.ts", "lint.ts"])
@@ -44,7 +44,6 @@ async function fixture() {
       join(root, "tools/changeset", file),
       Bun.file(join(import.meta.dir, file)),
     );
-  await symlink(join(repository, "tools/zod.ts"), join(root, "tools/zod.ts"));
   await symlink(join(repository, "node_modules"), join(root, "node_modules"));
   await Bun.write(join(root, "tools/agx/package.json"), '{"version":"1.2.1"}');
   await Bun.write(join(root, "tools/agx/CHANGELOG.md"), "# Changelog\n");

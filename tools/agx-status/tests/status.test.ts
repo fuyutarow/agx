@@ -8,8 +8,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const fixtureRoot = await mkdtemp(join(stateTmpdir(), "agx-status-"));
 afterAll(() => rm(fixtureRoot, { recursive: true, force: true }));
@@ -252,10 +252,7 @@ test("CLI leaves the state directory unchanged", async () => {
 
 import * as stateFs from "node:fs/promises";
 import { tmpdir as stateTmpdir } from "node:os";
-import {
-  stateDir as resolvedStateDir,
-  stateRefusal,
-} from "../src/state-dir.ts";
+import { stateDir as resolvedStateDir, stateRefusal } from "#src/state-dir.ts";
 
 test("single state directory precedence and startup refusals preserve data", async () => {
   const root = await stateFs.mkdtemp(

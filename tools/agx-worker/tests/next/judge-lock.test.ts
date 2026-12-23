@@ -3,13 +3,13 @@ import { appendFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   acquireWorkspaceLock,
   type WorkspaceLockWaitClock,
-} from "../../src/next/store.ts";
-import { judgeRun } from "../../src/next/run.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+} from "#src/next/store.ts";
+import { judgeRun } from "#src/next/run.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 setDefaultTimeout(40_000);
 
@@ -330,7 +330,7 @@ await child.exited;
         return record.success ? [record.data.kind] : [];
       }),
     ).toEqual(["started", "ended", "judged"]);
-    const { foldedRuns } = await import("../../src/next/store.ts");
+    const { foldedRuns } = await import("#src/next/store.ts");
     expect((await foldedRuns(root)).find((run) => run.id === id)).toMatchObject(
       {
         state: "ended",

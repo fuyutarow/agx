@@ -9,10 +9,10 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { JJ_READ_ARGS } from "../../shared/src/jj-read.ts";
-import { checkPremises } from "../src/premises.ts";
-import { readonlyCommand } from "../../shared/src/readonly-command.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
+import { checkPremises } from "#src/premises.ts";
+import { readonlyCommand } from "@agx/shared/readonly-command.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const root = await mkdtemp(join(tmpdir(), "agx-jj-read-fixture-"));
 const repo = join(root, "repo");

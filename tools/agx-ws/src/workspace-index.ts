@@ -1,9 +1,9 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import { join, isAbsolute } from "node:path";
-import { attempt, type Attempt } from "../../shared/src/attempt.ts";
-import { readJsonlLines } from "../../shared/src/jsonl.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { stateDir } from "./state-dir.ts";
+import { attempt, type Attempt } from "@agx/shared/attempt.ts";
+import { readJsonlLines } from "@agx/shared/jsonl.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { stateDir } from "#src/state-dir.ts";
 
 const Entry = z.object({
   root: z.string().refine(isAbsolute),

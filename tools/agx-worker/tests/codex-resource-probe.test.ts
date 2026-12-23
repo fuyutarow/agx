@@ -4,7 +4,7 @@ import {
   resourceBriefFallback,
   resetSandboxProbeCacheForTests,
   sandboxResourceFallback,
-} from "../src/workers/codex-resource-probe.ts";
+} from "#src/workers/codex-resource-probe.ts";
 
 afterEach(resetSandboxProbeCacheForTests);
 

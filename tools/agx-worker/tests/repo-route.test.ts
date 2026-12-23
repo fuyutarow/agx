@@ -2,8 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
-import { loadRoster } from "../src/roster/load.ts";
-import { routeFilterLabel } from "../src/roster/index.ts";
+import { loadRoster } from "#src/roster/load.ts";
+import { routeFilterLabel } from "#src/roster/index.ts";
 
 const catalogPath = join(import.meta.dir, "../src/roster/catalog.toml");
 const examplePath = join(import.meta.dir, "../src/roster/policy.example.toml");

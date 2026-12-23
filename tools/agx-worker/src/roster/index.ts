@@ -1,6 +1,11 @@
-import type { Choice, Roster } from "./load.ts";
-export { loadRoster } from "./load.ts";
-export type { Choice, Roster, RosterLoad, LoadRosterOptions } from "./load.ts";
+import type { Choice, Roster } from "#src/roster/load.ts";
+export { loadRoster } from "#src/roster/load.ts";
+export type {
+  Choice,
+  Roster,
+  RosterLoad,
+  LoadRosterOptions,
+} from "#src/roster/load.ts";
 export type AutoPolicy = Roster["auto"];
 export type JevEndpoint = AutoPolicy["jev"];
 export type RouteName = Choice["route"];

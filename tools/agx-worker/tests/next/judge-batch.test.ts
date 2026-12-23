@@ -2,14 +2,14 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { judgeBatch } from "../../src/next/run.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { judgeBatch } from "#src/next/run.ts";
 import {
   recordedRuns,
   acquireWorkspaceLockUntilAvailable,
   publishCurrentRuns,
-} from "../../src/next/store.ts";
+} from "#src/next/store.ts";
 
 const resultSchema = jsonOf(z.object({ status: z.string() }));
 const statuses = (output: string) =>

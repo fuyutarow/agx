@@ -14,7 +14,7 @@ import {
   statSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
-import packageJson from "../../package.json" with { type: "json" };
+import packageJson from "#package.json" with { type: "json" };
 import {
   mkdir,
   open,
@@ -26,11 +26,11 @@ import {
 import { dlopen, FFIType, read as ffiRead } from "bun:ffi";
 import { basename, dirname, join, resolve } from "node:path";
 import { err, fromPromise, fromThrowable, type Result } from "neverthrow";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { globsOverlap } from "../ticket.ts";
-import { exitWithError } from "./exit.ts";
-import { Outcome, deriveOutcome } from "./outcome.ts";
-import { lossEvidence, Lease, StopSignal, Evidence } from "./lease.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { globsOverlap } from "#src/ticket.ts";
+import { exitWithError } from "#src/next/exit.ts";
+import { Outcome, deriveOutcome } from "#src/next/outcome.ts";
+import { lossEvidence, Lease, StopSignal, Evidence } from "#src/next/lease.ts";
 import {
   EndNoticeResult,
   measureRunDir,
@@ -38,21 +38,21 @@ import {
   RunSchema,
   type FoldedRun,
   type ListedRun,
-} from "./run-state.ts";
-export type { ListedRun } from "./run-state.ts";
-import { VerifyResult, VerifyRound } from "./verify.ts";
-import { runningSummary, listingRows } from "./listing.ts";
-import { runHealth } from "./health.ts";
-import { ticketContext } from "./ticket-home.ts";
-import { Sandbox, SandboxSource } from "./sandbox.ts";
+} from "#src/next/run-state.ts";
+export type { ListedRun } from "#src/next/run-state.ts";
+import { VerifyResult, VerifyRound } from "#src/next/verify.ts";
+import { runningSummary, listingRows } from "#src/next/listing.ts";
+import { runHealth } from "#src/next/health.ts";
+import { ticketContext } from "#src/next/ticket-home.ts";
+import { Sandbox, SandboxSource } from "#src/next/sandbox.ts";
 
 import {
   PickAuditSchema,
   recordRoutingPick,
   type PickAudit,
-} from "./routing-events.ts";
-import { scheduleEndNotice } from "./end-notice.ts";
-import { agxTempRoot, runTempDir } from "../temp.ts";
+} from "#src/next/routing-events.ts";
+import { scheduleEndNotice } from "#src/next/end-notice.ts";
+import { agxTempRoot, runTempDir } from "#src/temp.ts";
 
 let pendingPickAudit: PickAudit | undefined;
 export function setPendingPickAudit(audit: PickAudit): void {
@@ -373,7 +373,7 @@ function parseCompleteRecordLines(
   return { events: parsedEvents, lineCount: lines.length };
 }
 
-import { stateDir } from "../state.ts";
+import { stateDir } from "#src/state.ts";
 export { stateDir };
 export const recordPath = (root = stateDir()): string =>
   join(root, "records.jsonl");

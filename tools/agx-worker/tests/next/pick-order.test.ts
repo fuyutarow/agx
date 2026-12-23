@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { fitsPublishedTimeBox, orderCandidates } from "../../src/next/route.ts";
-import { loadRoster, type RequirementClass } from "../../src/roster/index.ts";
+import { fitsPublishedTimeBox, orderCandidates } from "#src/next/route.ts";
+import { loadRoster, type RequirementClass } from "#src/roster/index.ts";
 
 test("real roster picks are deterministic, credit-aware and cheapest within a credit class", async () => {
   const loaded = await loadRoster({

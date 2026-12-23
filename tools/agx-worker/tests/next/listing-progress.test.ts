@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { leaseFor } from "../../src/next/lease.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { leaseFor } from "#src/next/lease.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const roots: string[] = [];
 afterEach(() => {

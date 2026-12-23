@@ -1,13 +1,13 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fromPromise, fromThrowable } from "neverthrow";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   ActiveMarkerReaderSchema,
   ProgressReaderSchema,
-} from "../../../shared/src/dispatch-state.ts";
-import { stateDir } from "../state.ts";
-import type { ListedRun } from "./run-state.ts";
+} from "@agx/shared/dispatch-state.ts";
+import { stateDir } from "#src/state.ts";
+import type { ListedRun } from "#src/next/run-state.ts";
 
 async function readProgress(path: string) {
   const read = await fromPromise(readFile(path, "utf8"), (error) => error);

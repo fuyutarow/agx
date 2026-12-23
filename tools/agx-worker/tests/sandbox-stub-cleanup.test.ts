@@ -10,11 +10,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { workspaceSnapshot } from "../src/next/outcome.ts";
+import { workspaceSnapshot } from "#src/next/outcome.ts";
 import {
   CLAUDE_SANDBOX_PROTECTED_PATHS,
   removeClaudeSandboxStubs,
-} from "../src/workers/environment.ts";
+} from "#src/workers/environment.ts";
 
 // Every path here is inside a temporary directory the test creates and removes.
 const roots: string[] = [];

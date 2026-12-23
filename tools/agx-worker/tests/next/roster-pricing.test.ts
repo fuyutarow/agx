@@ -2,9 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { loadRoster } from "../../src/roster/index.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { loadRoster } from "#src/roster/index.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const PricingProjection = z.looseObject({
   schema: z.literal(1),

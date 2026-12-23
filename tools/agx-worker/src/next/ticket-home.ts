@@ -1,15 +1,15 @@
 import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fromPromise } from "neverthrow";
-import { resolveAgxConfig } from "../../../shared/src/agx-config.ts";
+import { resolveAgxConfig } from "@agx/shared/agx-config.ts";
 import {
   AgxConfigError,
   InspectionTimeout,
   InspectionUnavailable,
-} from "../../../shared/src/agx-config.ts";
-import { JJ_READ_ARGS } from "../../../shared/src/jj-read.ts";
-import { readonlyCommand } from "../../../shared/src/readonly-command.ts";
-import { validateSlug } from "../../../shared/src/slug.ts";
+} from "@agx/shared/agx-config.ts";
+import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
+import { readonlyCommand } from "@agx/shared/readonly-command.ts";
+import { validateSlug } from "@agx/shared/slug.ts";
 
 const inside = (path: string, home: string) => {
   const part = relative(home, path);

@@ -5,8 +5,8 @@ import {
   waitForParentExit,
   type EndNotice,
   type EndNoticeRequest,
-} from "./end-notice.ts";
-import { append, flushRunPublications, now } from "./store.ts";
+} from "#src/next/end-notice.ts";
+import { append, flushRunPublications, now } from "#src/next/store.ts";
 
 /** Internal detached worker: deliver only after the run process has exited. */
 export async function completeEndNotice(

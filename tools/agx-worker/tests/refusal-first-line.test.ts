@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { composePreflightRefusal } from "../src/next/sandbox-needs.ts";
+import { composePreflightRefusal } from "#src/next/sandbox-needs.ts";
 
 const warn = (store: string) =>
   `WARN sandbox capability=external-vcs-store-write; requested=workspace-write; evidence=${JSON.stringify(`workspace VCS store=${store}; writes[0]: a`)}; allows=none (--sandbox none, unsandboxed); sandbox unchanged`;

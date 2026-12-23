@@ -1,10 +1,10 @@
-import suite from "../../agx/package.json" with { type: "json" };
+import suite from "@agx/agx/package.json" with { type: "json" };
 import { expect, test } from "bun:test";
 import { join, resolve } from "node:path";
 import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { jsonOf, z } from "../src/zod.ts";
-import { subprocessEnvironment } from "../src/subprocess-env.ts";
+import { jsonOf, z } from "#src/zod.ts";
+import { subprocessEnvironment } from "#src/subprocess-env.ts";
 const PackageSchema = jsonOf(
   z.object({
     version: z.string(),

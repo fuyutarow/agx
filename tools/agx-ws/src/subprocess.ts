@@ -1,8 +1,8 @@
 // Child completion and pipe EOF are different events: descendants can retain the pipes.
-import { attempt, type Attempt } from "../../shared/src/attempt.ts";
-import { enterStep, watchChild } from "./deadline.ts";
-import { timing } from "./timing.ts";
-import { requireJjTemplateVersion } from "../../shared/src/jj-version.ts";
+import { attempt, type Attempt } from "@agx/shared/attempt.ts";
+import { enterStep, watchChild } from "#src/deadline.ts";
+import { timing } from "#src/timing.ts";
+import { requireJjTemplateVersion } from "@agx/shared/jj-version.ts";
 
 export class StepFailure extends Error {
   constructor(

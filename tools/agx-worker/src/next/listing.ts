@@ -1,6 +1,6 @@
-import type { ListedRun } from "./run-state.ts";
+import type { ListedRun } from "#src/next/run-state.ts";
 import { fromThrowable } from "neverthrow";
-import { completionFor } from "./completion.ts";
+import { completionFor } from "#src/next/completion.ts";
 /** Observation-time elapsed values belong to the machine producer, not its reader. */
 export function listingRows(rows: ListedRun[], at = Temporal.Now.instant()) {
   return rows.map((row) => {

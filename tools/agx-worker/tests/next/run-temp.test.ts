@@ -1,4 +1,4 @@
-import { prepareTicketRepo } from "../ticket-repo.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -15,16 +15,16 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { createTempTracker } from "../temp.ts";
-import { agxTempRoot, runTempDir, createRunTemp } from "../../src/temp.ts";
-import { append, freeRunTemp, recordedLifetime } from "../../src/next/store.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { createTempTracker } from "#tests/temp.ts";
+import { agxTempRoot, runTempDir, createRunTemp } from "#src/temp.ts";
+import { append, freeRunTemp, recordedLifetime } from "#src/next/store.ts";
 import {
   workerWritableRoots,
   claudeSandboxTempProblem,
   claudeWorkspaceWriteSettings,
-} from "../../src/workers/environment.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+} from "#src/workers/environment.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const tempDirs = createTempTracker();
 afterAll(tempDirs.assertRemoved);

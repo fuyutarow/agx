@@ -4,8 +4,8 @@ import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isAgxWorkspaceOf } from "../src/workspace.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { isAgxWorkspaceOf } from "#src/workspace.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 setDefaultTimeout(60_000);
 const scratch = mkdtempSync(join(tmpdir(), "agx-ws-of-"));

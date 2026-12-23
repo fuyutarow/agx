@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import packageJson from "../../package.json" with { type: "json" };
+import packageJson from "#package.json" with { type: "json" };
 
 test("agx-worker resolves to the five-command CLI", () => {
   expect(packageJson.bin["agx-worker"]).toBe("src/next/cli.ts");

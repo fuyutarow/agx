@@ -1,6 +1,6 @@
-import { EffortSchema } from "../ticket.ts";
+import { EffortSchema } from "#src/ticket.ts";
 import { createHash } from "node:crypto";
-import { jevEndpoint, postJev } from "../../../shared/src/jev-client.ts";
+import { jevEndpoint, postJev } from "@agx/shared/jev-client.ts";
 import {
   exhaustionPolicy,
   loadRoster,
@@ -11,22 +11,22 @@ import {
   type RequirementClass,
   REQUIREMENT_BARS,
   REQUIREMENT_CLASSES,
-} from "../roster/index.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { exitWithError } from "./exit.ts";
+} from "#src/roster/index.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { exitWithError } from "#src/next/exit.ts";
 import {
   claudeCredentialDetails,
   creditsMarkerStatus,
-} from "../workers/claude-credential.ts";
-import { workerEnvironment } from "../workers/environment.ts";
-import { readRouteUsage } from "./usage.ts";
-import { setPendingPickAudit } from "./store.ts";
-import { recordJevUsage } from "./jev-usage.ts";
+} from "#src/workers/claude-credential.ts";
+import { workerEnvironment } from "#src/workers/environment.ts";
+import { readRouteUsage } from "#src/next/usage.ts";
+import { setPendingPickAudit } from "#src/next/store.ts";
+import { recordJevUsage } from "#src/next/jev-usage.ts";
 import {
   newRoutingAudit,
   recordRoutingPick,
   recordRoutingRefusal,
-} from "./routing-events.ts";
+} from "#src/next/routing-events.ts";
 
 // AA publishes mean decode times: luna-max averages 597s in a 600s box,
 // and the owner's incident had all 101 timeouts on luna-max. Reserve margin

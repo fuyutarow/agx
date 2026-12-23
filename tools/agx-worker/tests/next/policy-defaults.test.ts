@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadRoster } from "../../src/roster/index.ts";
+import { loadRoster } from "#src/roster/index.ts";
 
 const example = await readFile(
   new URL("../../src/roster/policy.example.toml", import.meta.url),

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { fromThrowable } from "neverthrow";
-import { z } from "../../../shared/src/zod.ts";
+import { z } from "@agx/shared/zod.ts";
 
 export const ReapProcess = z.object({ pid: z.number(), argv0: z.string() });
 export const ReapResult = z.object({

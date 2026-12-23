@@ -45,12 +45,12 @@ import { mkdirSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { cli as cleyeCli } from "cleye";
-import { standardCli } from "../../../shared/src/cli.ts";
-import cliPackage from "../../package.json" with { type: "json" };
+import { standardCli } from "@agx/shared/cli.ts";
+import cliPackage from "#package.json" with { type: "json" };
 import { fromThrowable } from "neverthrow";
-import { jsonOf, jsonText, z } from "../../../shared/src/zod.ts";
-import { attempt, errorMessage } from "../../../shared/src/attempt.ts";
-import { loadRoster } from "../roster/index.ts";
+import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
+import { attempt, errorMessage } from "@agx/shared/attempt.ts";
+import { loadRoster } from "#src/roster/index.ts";
 import {
   emptyTally,
   foldEvent,
@@ -59,28 +59,28 @@ import {
   sessionOf,
   tallyOf,
   toolErrorStreak,
-} from "./codex-progress.ts";
+} from "#src/workers/codex-progress.ts";
 import {
   codexHostDeclarationPath,
   readCodexHostDeclaration,
-} from "./codex-host.ts";
-import { resourceBriefFallback } from "./codex-resource-probe.ts";
-import { costUsd } from "../../../shared/src/dispatch-pricing.ts";
-import { interimReturnWriter, parseReturn } from "../report.ts";
-import { progressIntervalMs, progressThrottle } from "../progress.ts";
+} from "#src/workers/codex-host.ts";
+import { resourceBriefFallback } from "#src/workers/codex-resource-probe.ts";
+import { costUsd } from "#src/token-cost.ts";
+import { interimReturnWriter, parseReturn } from "#src/report.ts";
+import { progressIntervalMs, progressThrottle } from "#src/progress.ts";
 import {
   workerEnvironment,
   workerSharedCaches,
   WORKSPACE_WRITE_NETWORK_ACCESS,
   workerWritableRoots,
-} from "./environment.ts";
+} from "#src/workers/environment.ts";
 import {
   CAPACITY_EXIT,
   CAPACITY_STOP_GRACE_MS,
   capacityMessage,
   modelAnswered,
   modelWaitMs,
-} from "./capacity.ts";
+} from "#src/workers/capacity.ts";
 
 const cliArgv = () => process.argv.slice(2);
 const cli = standardCli(cleyeCli, cliPackage, cliArgv);

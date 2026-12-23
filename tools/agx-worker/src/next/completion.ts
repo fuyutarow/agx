@@ -1,4 +1,4 @@
-import type { ListedRun } from "./run-state.ts";
+import type { ListedRun } from "#src/next/run-state.ts";
 
 export const COMPLETION_CLASSES = [
   "done",

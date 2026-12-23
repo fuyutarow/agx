@@ -4,7 +4,7 @@
 // Owner 2026-10-06: coordinators dug final reports out of stream-json by hand, many workers ended with
 // none, and prose reports vary in shape so a coordinator could not check them mechanically. Nothing
 // here calls a model or fails a run: an invalid or missing report is recorded, never fatal.
-import { jsonText, z } from "../../shared/src/zod.ts";
+import { jsonText, z } from "@agx/shared/zod.ts";
 import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 

@@ -1,11 +1,11 @@
 import { realpathSync, statSync } from "node:fs";
 import { fromPromise, fromThrowable } from "neverthrow";
-import { errorMessage } from "../../../shared/src/attempt.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { errorMessage } from "@agx/shared/attempt.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   codexHostDeclarationPath,
   readCodexHostDeclaration,
-} from "../workers/codex-host.ts";
+} from "#src/workers/codex-host.ts";
 
 const Input = z.object({
   vendor: z.literal("codex"),

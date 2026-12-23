@@ -5,5 +5,23 @@
   "type": "module",
   "bin": {
     "agx-status": "src/status.ts"
+  },
+  "imports": {
+    "#package.json": "./package.json",
+    "#src/*": "./src/*"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./tests/*": "./tests/*",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@agx/agx": "workspace:*",
+    "@agx/shared": "workspace:*",
+    "cleye": "catalog:",
+    "neverthrow": "catalog:"
+  },
+  "devDependencies": {
+    "@agx/agx-worker": "workspace:*"
   }
 }

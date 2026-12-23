@@ -9,8 +9,8 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { mkdir, chmod, unlink, symlink } from "node:fs/promises";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { untrackedContent } from "../src/workspace.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { untrackedContent } from "#src/workspace.ts";
 import {
   scratch,
   localPolicyFiles,
@@ -24,7 +24,7 @@ import {
   repo,
   wsDir,
   brokenFixture,
-} from "./workspace-fixture.ts";
+} from "#tests/workspace-fixture.ts";
 
 setDefaultTimeout(60_000);
 

@@ -1,19 +1,23 @@
-import { EffortSchema } from "../ticket.ts";
+import { EffortSchema } from "#src/ticket.ts";
 import { createHash } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { exhaustionPolicy, loadRoster, type Choice } from "../roster/index.ts";
-import { exitWithError } from "./exit.ts";
-import { foldedRuns, stateDir } from "./store.ts";
-import { readRouteUsage } from "./usage.ts";
+import {
+  exhaustionPolicy,
+  loadRoster,
+  type Choice,
+} from "#src/roster/index.ts";
+import { exitWithError } from "#src/next/exit.ts";
+import { foldedRuns, stateDir } from "#src/next/store.ts";
+import { readRouteUsage } from "#src/next/usage.ts";
 import {
   claudeCredentialDetails,
   creditsMarkerStatus,
-} from "../workers/claude-credential.ts";
-import { workerEnvironment } from "../workers/environment.ts";
-import { fitsPublishedTimeBox, route, routingBrief } from "./route.ts";
-import { parseNextTicket } from "./ticket.ts";
-import { resolveRunId } from "./run-id.ts";
+} from "#src/workers/claude-credential.ts";
+import { workerEnvironment } from "#src/workers/environment.ts";
+import { fitsPublishedTimeBox, route, routingBrief } from "#src/next/route.ts";
+import { parseNextTicket } from "#src/next/ticket.ts";
+import { resolveRunId } from "#src/next/run-id.ts";
 
 export type PinnedContinuation = Readonly<{
   previousId: string;

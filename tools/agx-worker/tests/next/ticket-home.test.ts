@@ -12,12 +12,15 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { parseNextTicket } from "../../src/next/ticket.ts";
-import { ticketContext, treeRead } from "../../src/next/ticket-home.ts";
-import { prepareTicketRepo, writeLocalTicketConfig } from "../ticket-repo.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { startFakeJev } from "../fake-jev.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { parseNextTicket } from "#src/next/ticket.ts";
+import { ticketContext, treeRead } from "#src/next/ticket-home.ts";
+import {
+  prepareTicketRepo,
+  writeLocalTicketConfig,
+} from "#tests/ticket-repo.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { startFakeJev } from "#tests/fake-jev.ts";
 
 // `check` routes through Jev before it passes (run.ts check), so every acceptance path needs a
 // loopback endpoint; refusal paths return before routing and do not depend on it.

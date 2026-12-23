@@ -1,66 +1,46 @@
 {
-  "$schema": "https://unpkg.com/knip@6.42.1/schema-jsonc.json",
+  "$schema": "https://unpkg.com/knip@6.57.0/schema-jsonc.json",
   // Like coralbase, an export used by its own file is not dead code.
   "ignoreExportsUsedInFile": true,
+  // A hint means that a line of this file does nothing, or that a package is not covered.
+  "treatConfigHintsAsErrors": true,
+  // jj is a pinned host tool that repository scripts start.
+  "ignoreBinaries": ["jj"],
   "workspaces": {
     ".": {
       "entry": [
-        "**/*.{test,spec}.{ts,tsx,js,jsx}",
-        // Each package CLI and mise task CLI is an executable root.
-        "scripts/*.ts",
-        "tools/agx/src/agx.ts",
-        "tools/agx-worker/src/next/cli.ts",
-        "tools/agx-ws/src/ws.ts",
-        "tools/agx-ticket/src/tkt.ts",
-        "tools/agx-status/src/status.ts",
-        "tools/jex/src/jex.ts",
-        "tools/fmt-staged.ts",
-        "tools/lint-staged.ts",
-        "tools/test-run.ts",
-        "tools/mise-contract.ts",
-        "tools/jj-commit.ts",
-        "tools/jj-precommit.ts",
-        "tools/jj-push.ts",
-        "tools/release/build.ts",
+        "tools/*.test.ts",
+        "tools/{tests,changeset,release}/**/*.test.ts",
+        // The commands of mise/tasks/*.toml.
+        "tools/*.ts",
+        "tools/changeset/{changeset,apply,lint}.ts",
+        "tools/release/{build,ci,publish,machine}.ts",
         // release.ts stages this by path and passes it to `bun build --compile`.
         "tools/release/launcher.ts",
-        "tools/release/publish.ts",
-        "tools/release/machine.ts",
-        "tools/changeset/changeset.ts",
-        "tools/changeset/apply.ts",
-        "tools/changeset/lint.ts",
-        "lint-knip.ts",
-        // These files are spawned by tests rather than imported by their test modules.
-        "tools/release/fake-mise.ts",
-        "tools/release/fake-gh.ts",
-        "tools/agx-worker/tests/fake-claude.ts",
-        "tools/agx-worker/tests/fake-codex.ts",
-        // These fixtures are imported by generated executable scripts in tests.
-        "tools/agx-worker/tests/fake-live-worker.ts",
-        "tools/agx-worker/tests/fixtures/reason-notice.ts",
-        "tools/agx-worker/tests/next/fixtures/probe-codex.ts",
-        "tools/agx-worker/tests/next/fixtures/sender-vendor.ts",
-        "tools/agx-worker/tests/next/fixtures/outcome-worker.ts",
-        "tools/agx-status/tests/oracle/status-full-replay.ts",
-        // Ambient declaration for the Bun text import is a project input, not an executable.
-        "tools/shared/src/readonly-exec.d.txt.ts",
-        // Public library surface, shipped to consumers through package exports.
-        "tools/agx-usehooks/src/index.ts",
+        // Spawned by tests rather than imported by them.
+        "tools/release/fake-{mise,gh}.ts",
       ],
-      "project": ["**/*.{ts,tsx,js,jsx}"],
-      // This generated, vendored Zod bundle is intentionally outside project analysis.
-      "ignore": ["agents/hooks/vendor/deps.js"],
-      // These pinned tools are invoked by mise tasks and hooks, not package scripts.
-      "ignoreDependencies": [
-        "knip", // this wrapper invokes Knip directly, outside package scripts.
+      "project": ["tools/*.ts", "tools/{tests,changeset,release}/**/*.ts"],
+      // mise/tasks/setup.toml runs it to restore the agent skills.
+      "ignoreDependencies": ["skills"],
+    },
+    "tools/*": {
+      "entry": ["tests/**/*.test.ts"],
+      "project": ["{src,tests}/**/*.ts"],
+    },
+    "tools/agx-worker": {
+      "entry": [
+        "tests/**/*.test.ts",
+        // Spawned by tests rather than imported by them.
+        "tests/fake-{claude,codex}.ts",
       ],
-      // mise and jj are pinned host tools invoked by mise tasks and repository scripts.
-      "ignoreBinaries": [
-        "mise",
-        "jj", // tools/jj-commit.ts invokes the host jj binary.
-      ],
+      "project": ["{src,tests}/**/*.ts"],
+    },
+    "tools/agx-usehooks": {
+      "entry": ["tests/**/*.test.ts"],
+      "project": ["{src,tests}/**/*.ts"],
+      // The published declarations name zod; the source reaches it through @agx/shared, which the build bundles.
+      "ignoreDependencies": ["zod"],
     },
   },
-  // For a monorepo, add coralbase-style workspace blocks, e.g.:
-  // "packages/*": { "entry": ["**/*.{test,spec}.ts"], "project": ["**/*.ts"] }
 }

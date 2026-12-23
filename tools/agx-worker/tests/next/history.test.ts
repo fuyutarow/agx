@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { gradedHistory } from "../../src/next/history.ts";
-import { fullFoldedRuns, type NextEvent } from "../../src/next/store.ts";
+import { gradedHistory } from "#src/next/history.ts";
+import { fullFoldedRuns, type NextEvent } from "#src/next/store.ts";
 
 const priorState = process.env.AGX_STATE_DIR;
 let root: string | undefined;

@@ -2,12 +2,12 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   recordRoutingPick,
   routingDecision,
   routingEvents,
-} from "../../src/next/routing-events.ts";
+} from "#src/next/routing-events.ts";
 
 const roots: string[] = [];
 const event = (id: string, source: string) =>

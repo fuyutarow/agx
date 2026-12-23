@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { stateDir } from "../state.ts";
-import { attempt, type Attempt } from "../../../shared/src/attempt.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { stateDir } from "#src/state.ts";
+import { attempt, type Attempt } from "@agx/shared/attempt.ts";
 
 export const Sandbox = z.enum(["none", "read-only", "workspace-write"]);
 export const SandboxSource = z.enum([

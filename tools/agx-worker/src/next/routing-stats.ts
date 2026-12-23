@@ -1,10 +1,10 @@
 import { hostname } from "node:os";
 import { fromPromise } from "neverthrow";
-import { loadRoster, exhaustionPolicy } from "../roster/index.ts";
-import { readRouteUsage, type RouteUsageState } from "./usage.ts";
-import { routingEvents } from "./routing-events.ts";
-import { exitWithError } from "./exit.ts";
-import { statsWindow } from "./stats-window.ts";
+import { loadRoster, exhaustionPolicy } from "#src/roster/index.ts";
+import { readRouteUsage, type RouteUsageState } from "#src/next/usage.ts";
+import { routingEvents } from "#src/next/routing-events.ts";
+import { exitWithError } from "#src/next/exit.ts";
+import { statsWindow } from "#src/next/stats-window.ts";
 
 function capability(
   local: boolean,

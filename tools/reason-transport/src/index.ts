@@ -1,6 +1,6 @@
 import { fromThrowable } from "neverthrow";
 import { spawn } from "node:child_process";
-import { jsonOf, z } from "../../zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 export type Failure =
   | { kind: "refused"; text: string }

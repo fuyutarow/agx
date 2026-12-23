@@ -1,8 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  capacityMessage,
-  creditsUnavailable,
-} from "../../src/workers/capacity.ts";
+import { capacityMessage, creditsUnavailable } from "#src/workers/capacity.ts";
 
 test("credit failures are distinct from capacity and assistant text", () => {
   for (const message of [

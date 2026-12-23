@@ -1,5 +1,5 @@
-import { doctorOutput } from "../../../shared/src/doctor-record.ts";
-import { foldedRuns, publishCurrentRuns } from "./store.ts";
+import { doctorOutput } from "@agx/shared/doctor-record.ts";
+import { foldedRuns, publishCurrentRuns } from "#src/next/store.ts";
 
 const clean = (value: string): string => value.replaceAll(/[\t\r\n]/gu, " ");
 

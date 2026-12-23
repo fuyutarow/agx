@@ -11,7 +11,7 @@ import { join } from "node:path";
 import {
   resolveAgxBinary,
   resolveSuiteTool,
-} from "../../../shared/src/path-dispatch.ts";
+} from "@agx/shared/path-dispatch.ts";
 
 test("agx child resolution prefers the running installation over an old PATH agx", async () => {
   const root = mkdtempSync(join(tmpdir(), "agx-sibling-binary-"));

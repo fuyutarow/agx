@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { routeState } from "../../src/next/usage.ts";
+import { routeState } from "#src/next/usage.ts";
 
 const WEEK_SECONDS = 7 * 24 * 60 * 60;
 const NOW_MS = Temporal.Instant.from("2026-10-23T00:00:00Z").epochMilliseconds;

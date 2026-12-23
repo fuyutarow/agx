@@ -1,4 +1,4 @@
-import { prepareTicketRepo } from "../ticket-repo.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -12,13 +12,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { createTempTracker } from "../temp.ts";
-import { earlyQuitRows, systemdUnitName } from "../../src/next/run.ts";
-import { append, foldedRuns, now } from "../../src/next/store.ts";
-import { VerifyResult } from "../../src/next/verify.ts";
-import { loadRoster } from "../../src/roster/index.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { createTempTracker } from "#tests/temp.ts";
+import { earlyQuitRows, systemdUnitName } from "#src/next/run.ts";
+import { append, foldedRuns, now } from "#src/next/store.ts";
+import { VerifyResult } from "#src/next/verify.ts";
+import { loadRoster } from "#src/roster/index.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;

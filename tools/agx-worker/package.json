@@ -6,5 +6,23 @@
   "bin": {
     "agx-worker": "src/next/cli.ts"
   },
-  "description": "Dispatch, inspect and judge worker runs."
+  "description": "Dispatch, inspect and judge worker runs.",
+  "imports": {
+    "#package.json": "./package.json",
+    "#src/*": "./src/*",
+    "#tests/*": "./tests/*"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./tests/*": "./tests/*",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@agx/agx-ws": "workspace:*",
+    "@agx/reason-transport": "workspace:*",
+    "@agx/shared": "workspace:*",
+    "cleye": "catalog:",
+    "neverthrow": "catalog:",
+    "type-flag": "catalog:"
+  }
 }

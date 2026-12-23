@@ -11,7 +11,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { fromThrowable, jsonOf, z } from "./zod.ts";
+import { fromThrowable } from "neverthrow";
+import { jsonOf, z } from "#src/zod.ts";
 
 const HolderSchema = z.looseObject({
   pid: z.number().int(),

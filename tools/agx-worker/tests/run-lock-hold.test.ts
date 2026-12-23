@@ -2,12 +2,12 @@ import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   acquireWorkspaceLockUntilAvailable,
   append,
   flushRunPublications,
-} from "../src/next/store.ts";
+} from "#src/next/store.ts";
 
 setDefaultTimeout(60_000);
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { EndNoticeResult } from "../../src/next/run-state.ts";
-import { jsonOf } from "../../../shared/src/zod.ts";
+import { EndNoticeResult } from "#src/next/run-state.ts";
+import { jsonOf } from "@agx/shared/zod.ts";
 
 test("unknown notice results survive schema validation", () => {
   const result = {

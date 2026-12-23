@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { lookupAddress } from "../src/index.ts";
+import { lookupAddress } from "#src/index.ts";
 
 const binary = new URL("./fake-who.ts", import.meta.url).pathname;
 const input = {

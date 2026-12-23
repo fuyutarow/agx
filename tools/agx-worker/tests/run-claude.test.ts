@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { z } from "../../shared/src/zod.ts";
-import { asRecord, runClaude, toRelay } from "../src/workers/run-claude.ts";
-import { decodedJson } from "./decode.ts";
-import { AGX_WORKER_ENV } from "../../shared/src/worker-env.ts";
-import { createTempTracker } from "./temp.ts";
+import { z } from "@agx/shared/zod.ts";
+import { asRecord, runClaude, toRelay } from "#src/workers/run-claude.ts";
+import { decodedJson } from "#tests/decode.ts";
+import { AGX_WORKER_ENV } from "@agx/shared/worker-env.ts";
+import { createTempTracker } from "#tests/temp.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;

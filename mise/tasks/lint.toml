@@ -25,7 +25,7 @@ run = "bun tools/lint-staged.ts"
 ["lint:unused"]
 hide = true
 description = "Refuse unused exports, files, dependencies and binaries"
-run = "bun lint-knip.ts"
+run = "bun x --bun --no-install knip"
 
 ["lint:md"]
 hide = true
@@ -45,4 +45,4 @@ run = "tombi lint mise.toml mise/tasks/*.toml"
 ["lint:tasks"]
 hide = true
 description = "Check the contract of the mise tasks"
-run = "bun tools/mise-contract.ts --tools --require-pinned --require-npm-lock"
+run = "bun tools/mise-contract.ts --task-directory mise/tasks --require-pinned --require-min-version"

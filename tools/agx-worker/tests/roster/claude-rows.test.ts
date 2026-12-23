@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { loadRoster } from "../../src/roster/load.ts";
+import { loadRoster } from "#src/roster/load.ts";
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 

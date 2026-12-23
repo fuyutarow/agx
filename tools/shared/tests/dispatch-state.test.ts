@@ -11,12 +11,12 @@ import {
   parseActiveMarker,
   serializeActiveMarker,
   type Progress,
-} from "../src/dispatch-state.ts";
+} from "#src/dispatch-state.ts";
 import {
   malformedMarker,
   ownFreshMarker,
   unreadableMarker,
-} from "./fixtures/active-markers.ts";
+} from "#tests/fixtures/active-markers.ts";
 
 const progress = {
   schema: 1,

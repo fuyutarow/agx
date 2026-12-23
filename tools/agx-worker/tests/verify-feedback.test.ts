@@ -2,11 +2,11 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { z } from "../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { decodedJson } from "./decode.ts";
-import { REPORT_INSTRUCTION } from "../src/report.ts";
-import { prepareTicketRepo } from "./ticket-repo.ts";
+import { z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { decodedJson } from "#tests/decode.ts";
+import { REPORT_INSTRUCTION } from "#src/report.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 
 setDefaultTimeout(60000);
 

@@ -1,5 +1,5 @@
 import { cli } from "cleye";
-import { publish } from "./release.ts";
+import { publish } from "#tools/release/release.ts";
 
 function rejectPrototypeFlag(type: unknown, flag: unknown) {
   if (type === "unknown-flag" && flag === "__proto__") process.exit(2);

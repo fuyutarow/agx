@@ -9,10 +9,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonText } from "../../shared/src/zod.ts";
-import { recordAttemptCredential } from "../src/workers/claude-credential.ts";
-import { runClaude } from "../src/workers/run-claude.ts";
-import { append, foldedRuns } from "../src/next/store.ts";
+import { jsonText } from "@agx/shared/zod.ts";
+import { recordAttemptCredential } from "#src/workers/claude-credential.ts";
+import { runClaude } from "#src/workers/run-claude.ts";
+import { append, foldedRuns } from "#src/next/store.ts";
 
 const at = "2026-11-10T00:00:00Z";
 

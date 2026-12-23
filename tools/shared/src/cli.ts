@@ -1,4 +1,4 @@
-import suite from "../../agx/package.json" with { type: "json" };
+import suite from "#package.json" with { type: "json" };
 import { getFlag } from "type-flag";
 import { stripVTControlCharacters } from "node:util";
 

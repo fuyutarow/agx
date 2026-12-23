@@ -1,4 +1,4 @@
-import type { Roster } from "./load.ts";
+import type { Roster } from "#src/roster/load.ts";
 
 type ModelGeneration = Readonly<{ family: string; generation: string }>;
 type ModelGenerationParse =

@@ -12,11 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { prepareTicketRepo } from "../ticket-repo.ts";
-import { parseNextTicket } from "../../src/next/ticket.ts";
-import { checkPremises } from "../../src/premises.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { parseNextTicket } from "#src/next/ticket.ts";
+import { checkPremises } from "#src/premises.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const roots: string[] = [];
 const routeServers: ReturnType<typeof Bun.serve>[] = [];
@@ -311,10 +311,9 @@ test("check warns only about overlapping runs whose ticket or workspace shares t
 });
 
 test("inspection deadlines stay operational across VCS, mise and premise reads", async () => {
-  const { treeRead } = await import("../../src/next/ticket-home.ts");
-  const { verificationEnvironment } = await import("../../src/next/verify.ts");
-  const { InspectionTimeout } =
-    await import("../../../shared/src/agx-config.ts");
+  const { treeRead } = await import("#src/next/ticket-home.ts");
+  const { verificationEnvironment } = await import("#src/next/verify.ts");
+  const { InspectionTimeout } = await import("@agx/shared/agx-config.ts");
   const root = await mkdtemp(join(tmpdir(), "agx-inspection-timeout-"));
   roots.push(root);
   const argv = [process.execPath, "-e", "await Bun.sleep(5000)"];

@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTempTracker } from "./temp.ts";
+import { createTempTracker } from "#tests/temp.ts";
 
 const temps = createTempTracker();
 const root = temps.register(

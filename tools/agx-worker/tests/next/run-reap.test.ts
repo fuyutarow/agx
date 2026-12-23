@@ -1,11 +1,11 @@
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { ReapResult } from "../../src/next/reap.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { ReapResult } from "#src/next/reap.ts";
 import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { reapRun } from "../../src/next/reap.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { reapRun } from "#src/next/reap.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const roots: string[] = [];
 const children: ReturnType<typeof Bun.spawn>[] = [];
@@ -59,7 +59,7 @@ test.if(process.platform === "linux")(
   async () => {
     const { mkdir, chmod, readFile } = await import("node:fs/promises");
     const { resolve } = await import("node:path");
-    const { prepareTicketRepo } = await import("../ticket-repo.ts");
+    const { prepareTicketRepo } = await import("#tests/ticket-repo.ts");
     const root = await mkdtemp(join(tmpdir(), "agx-reap-run-"));
     roots.push(root);
     const workspace = join(root, "workspace");

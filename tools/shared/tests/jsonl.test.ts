@@ -7,8 +7,8 @@ import {
   JsonlLineReader,
   readJsonlTail,
   readJsonlTailSync,
-} from "../src/jsonl.ts";
-import { jsonOf, z } from "../src/zod.ts";
+} from "#src/jsonl.ts";
+import { jsonOf, z } from "#src/zod.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "shared-jsonl-"));
 afterAll(() => {

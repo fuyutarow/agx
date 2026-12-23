@@ -1,5 +1,11 @@
 [setup]
 alias = "i"
+description = "Install the dependencies as bun.lock holds them and the agent skills as skills-lock.json does"
+depends = ["setup:deps"]
+run = "bun x --bun --no-install skills install --frozen-lockfile --agent claude-code --agent codex --no-telemetry"
+
+["setup:deps"]
+hide = true
 description = "Install the dependencies exactly as bun.lock holds them"
 run = "bun install --frozen-lockfile"
 

@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -266,8 +266,8 @@ const started = (id: string, workspace: string) => ({
 
 test("workspace listing includes ended and live runs, resolves aliases, and preserves JSON rows", async () => {
   const { appendFileSync, symlinkSync } = await import("node:fs");
-  const { publishCurrentRuns } = await import("../../src/next/store.ts");
-  const { leaseFor } = await import("../../src/next/lease.ts");
+  const { publishCurrentRuns } = await import("#src/next/store.ts");
+  const { leaseFor } = await import("#src/next/lease.ts");
   const root = fixture();
   const other = join(root, "other");
   mkdirSync(other);

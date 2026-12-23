@@ -1,9 +1,9 @@
 /* oxlint-disable max-depth, no-restricted-syntax -- Parsing test source must fail closed on unsupported syntax. */
 import { expect, test } from "bun:test";
 import { join, relative } from "node:path";
-import { z } from "../../shared/src/zod.ts";
-import { HANG_DETECTION_MS } from "../../shared/src/test-tmp.ts";
-import ratchet from "./timing-contract.json" with { type: "json" };
+import { z } from "@agx/shared/zod.ts";
+import { HANG_DETECTION_MS } from "@agx/shared/test-tmp.ts";
+import ratchet from "#tests/timing-contract.json" with { type: "json" };
 
 const root = join(import.meta.dir, "../../..");
 type Entry = { file: string; name: string; timeout: number };

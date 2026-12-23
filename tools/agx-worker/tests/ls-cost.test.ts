@@ -2,19 +2,19 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import {
   newRoutingAudit,
   recordRoutingPick,
-} from "../src/next/routing-events.ts";
+} from "#src/next/routing-events.ts";
 import {
   append,
   events,
   flushRunPublications,
   recordPath,
   setPendingPickAudit,
-} from "../src/next/store.ts";
+} from "#src/next/store.ts";
 
 const cli = join(import.meta.dir, "../src/next/cli.ts");
 const makeAudit = (id: string) => ({

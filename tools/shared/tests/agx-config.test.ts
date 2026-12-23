@@ -17,8 +17,8 @@ import {
   normalizeTomlIntegers,
   resolveAgxConfig,
   resolveAgxConfigWithProvenance,
-} from "../src/agx-config.ts";
-import { subprocessEnvironment } from "../src/subprocess-env.ts";
+} from "#src/agx-config.ts";
+import { subprocessEnvironment } from "#src/subprocess-env.ts";
 
 const roots: string[] = [];
 const originalXdg = process.env.XDG_CONFIG_HOME;
@@ -706,8 +706,7 @@ test("silent config command failure includes command, cwd and child exit", async
 });
 
 test("config read expiry carries its named operational timeout", async () => {
-  const { readCommand, InspectionTimeout } =
-    await import("../src/agx-config.ts");
+  const { readCommand, InspectionTimeout } = await import("#src/agx-config.ts");
   const f = await fixture();
   const argv = [process.execPath, "-e", "await Bun.sleep(5000)"];
   const result = await readCommand(argv, f.root, 20);

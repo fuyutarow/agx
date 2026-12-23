@@ -2,8 +2,8 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { doctorFindings, type DoctorWorkspaceRow } from "../src/doctor.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { doctorFindings, type DoctorWorkspaceRow } from "#src/doctor.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const scratch = await mkdtemp(join(tmpdir(), "ws-doctor-root-"));
 afterAll(() => rm(scratch, { recursive: true, force: true }));

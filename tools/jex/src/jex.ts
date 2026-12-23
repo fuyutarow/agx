@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 import { cli as cleyeCli } from "cleye";
-import packageJson from "../package.json" with { type: "json" };
-import { standardCli } from "../../shared/src/cli.ts";
-import { classify } from "./classify.ts";
-import { attempt, errorMessage } from "../../shared/src/attempt.ts";
+import packageJson from "#package.json" with { type: "json" };
+import { standardCli } from "@agx/shared/cli.ts";
+import { classify } from "#src/classify.ts";
+import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 
 const cliArgv = () => process.argv.slice(2);
 const cli = standardCli(cleyeCli, packageJson, cliArgv);

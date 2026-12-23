@@ -6,14 +6,14 @@ import {
   type ConfigLayer,
   type RepositoryValueKey,
   type ResolvedAgxConfigWithProvenance,
-} from "../../../shared/src/agx-config.ts";
-import { attempt, errorMessage } from "../../../shared/src/attempt.ts";
-import { loadRoster, type RosterLoad } from "../roster/index.ts";
-import { workerEnvironment } from "../workers/environment.ts";
+} from "@agx/shared/agx-config.ts";
+import { attempt, errorMessage } from "@agx/shared/attempt.ts";
+import { loadRoster, type RosterLoad } from "#src/roster/index.ts";
+import { workerEnvironment } from "#src/workers/environment.ts";
 import {
   claudeCredentialDetails,
   creditsMarkerStatus,
-} from "../workers/claude-credential.ts";
+} from "#src/workers/claude-credential.ts";
 
 type Entry = { value: unknown; source: string };
 type KeepEntry = { value: string; source: string; layers: ConfigLayer[] };

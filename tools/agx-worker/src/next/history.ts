@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { GradeCounts, Graded } from "../roster/index.ts";
-import { stateDir, type foldedRuns } from "./store.ts";
+import type { GradeCounts, Graded } from "#src/roster/index.ts";
+import { stateDir, type foldedRuns } from "#src/next/store.ts";
 
 type HistoryItem = {
   run: Awaited<ReturnType<typeof foldedRuns>>[number];

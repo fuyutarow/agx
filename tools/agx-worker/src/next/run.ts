@@ -1,4 +1,7 @@
-import { newRoutingAudit, recordRoutingPick } from "./routing-events.ts";
+import {
+  newRoutingAudit,
+  recordRoutingPick,
+} from "#src/next/routing-events.ts";
 import { fromThrowable } from "neverthrow";
 import {
   appendFileSync,
@@ -15,11 +18,11 @@ import { hostname } from "node:os";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
-import { stableCommand, stableSelfCommand } from "../self-command.ts";
-import { legacyLandStatus } from "../state.ts";
-import { verifyLine } from "../ticket.ts";
-import { claudeBashDenyLines } from "../claude-bash-denies.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { stableCommand, stableSelfCommand } from "#src/self-command.ts";
+import { legacyLandStatus } from "#src/state.ts";
+import { verifyLine } from "#src/ticket.ts";
+import { claudeBashDenyLines } from "#src/claude-bash-denies.ts";
 import {
   EMPTY_FINAL_MESSAGE,
   managerReport,
@@ -27,13 +30,13 @@ import {
   parseReturn,
   receiptReportInput,
   withReportInstruction,
-} from "../report.ts";
-import { type NextTicket } from "./ticket.ts";
+} from "#src/report.ts";
+import { type NextTicket } from "#src/next/ticket.ts";
 import {
   resolveTicketReference,
   ticketContext,
   ticketPlacement,
-} from "./ticket-home.ts";
+} from "#src/next/ticket-home.ts";
 import {
   append,
   flushRunPublications,
@@ -53,40 +56,44 @@ import {
   type WorkspaceLockWaitClock,
   freeRunTemp,
   recordedLifetime,
-} from "./store.ts";
+} from "#src/next/store.ts";
 import {
   codexHostDeclarationPath,
   readCodexHostDeclaration,
-} from "../workers/codex-host.ts";
-import { resourceBriefFallback } from "../workers/codex-resource-probe.ts";
-import { leaseFor, type StopSignal } from "./lease.ts";
-import { route, routingBrief, type CapacityRetryRouteResult } from "./route.ts";
-import { pinContinuation } from "./continue.ts";
-import { resolveRunId } from "./run-id.ts";
-import { loadRoster, routeFilterLabel } from "../roster/index.ts";
+} from "#src/workers/codex-host.ts";
+import { resourceBriefFallback } from "#src/workers/codex-resource-probe.ts";
+import { leaseFor, type StopSignal } from "#src/next/lease.ts";
+import {
+  route,
+  routingBrief,
+  type CapacityRetryRouteResult,
+} from "#src/next/route.ts";
+import { pinContinuation } from "#src/next/continue.ts";
+import { resolveRunId } from "#src/next/run-id.ts";
+import { loadRoster, routeFilterLabel } from "#src/roster/index.ts";
 import {
   earlyQuitRows,
   preflight,
   printPreflightFailures,
   recordRefusal,
-} from "./preflight.ts";
-import { externalVcsStores } from "./sandbox-needs.ts";
-import { runTempDir, createRunTemp } from "../temp.ts";
+} from "#src/next/preflight.ts";
+import { externalVcsStores } from "#src/next/sandbox-needs.ts";
+import { runTempDir, createRunTemp } from "#src/temp.ts";
 import {
   claudeWorkspaceWriteAllowedTools,
   claudeWorkspaceWriteSettings,
   removeClaudeSandboxStubs,
   workerGraveyard,
-} from "../workers/environment.ts";
-import { exitWithError } from "./exit.ts";
-import { guardPreLaunch } from "./launch-guard.ts";
+} from "#src/workers/environment.ts";
+import { exitWithError } from "#src/next/exit.ts";
+import { guardPreLaunch } from "#src/next/launch-guard.ts";
 import {
   Outcome,
   changedPaths,
   promisedPaths,
   deriveOutcome,
   workspaceSnapshot,
-} from "./outcome.ts";
+} from "#src/next/outcome.ts";
 import {
   verifyKind,
   verifyLogName,
@@ -94,15 +101,15 @@ import {
   ownSuiteDirectory,
   withSuitePath,
   type VerifyKind,
-} from "./verify.ts";
-import { measureRunDir } from "./run-state.ts";
-import { scheduleEndNotice } from "./end-notice.ts";
-import { reapRun, type ReapResult } from "./reap.ts";
-import { completionFor } from "./completion.ts";
+} from "#src/next/verify.ts";
+import { measureRunDir } from "#src/next/run-state.ts";
+import { scheduleEndNotice } from "#src/next/end-notice.ts";
+import { reapRun, type ReapResult } from "#src/next/reap.ts";
+import { completionFor } from "#src/next/completion.ts";
 import {
   lookupAddress,
   type Outcome as LookupOutcome,
-} from "../../../reason-transport/src/index.ts";
+} from "@agx/reason-transport/index.ts";
 
 export type Flags = Readonly<Record<string, string | boolean | undefined>>;
 const fatal = (message: string, exitCode = 2): never =>
@@ -307,7 +314,7 @@ const persistInterim = (id: string, path: string, message: string): boolean => {
   return true;
 };
 
-export { earlyQuitRows } from "./preflight.ts";
+export { earlyQuitRows } from "#src/next/preflight.ts";
 
 export function appendVerifyKilledNote(
   logPath: string,
@@ -1735,8 +1742,8 @@ async function runUnguarded(flags: Flags): Promise<number> {
   return exit;
 }
 
-export { list } from "./list-command.ts";
-export { runningSummary } from "./listing.ts";
+export { list } from "#src/next/list-command.ts";
+export { runningSummary } from "#src/next/listing.ts";
 
 /** How long judge waits for the publication lock before it fails naming the holder. */
 const PUBLICATION_LOCK_WAIT_MS = 30_000;

@@ -1,12 +1,12 @@
 import { basename } from "node:path";
 
 const entrypoints = new Map<string, () => Promise<unknown>>([
-  ["agx", () => import("../agx/src/agx.ts")],
-  ["agx-worker", () => import("../agx-worker/src/next/cli.ts")],
-  ["agx-ws", () => import("../agx-ws/src/ws.ts")],
-  ["agx-ticket", () => import("../agx-ticket/src/tkt.ts")],
-  ["agx-status", () => import("../agx-status/src/status.ts")],
-  ["jex", () => import("../jex/src/jex.ts")],
+  ["agx", () => import("@agx/agx/agx.ts")],
+  ["agx-worker", () => import("@agx/agx-worker/next/cli.ts")],
+  ["agx-ws", () => import("@agx/agx-ws/ws.ts")],
+  ["agx-ticket", () => import("@agx/agx-ticket/tkt.ts")],
+  ["agx-status", () => import("@agx/agx-status/status.ts")],
+  ["jex", () => import("@agx/jex/jex.ts")],
 ]);
 
 const command = basename(process.execPath).replace(/\.exe$/iu, "");

@@ -2,14 +2,14 @@ import { cli } from "cleye";
 import { unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { err, ok, type Result } from "neverthrow";
-import { jsonOf, z } from "../zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   changesetDiagnostic,
   parseChangeset,
   readPackage,
   repository,
   type Changeset,
-} from "./changeset.ts";
+} from "#tools/changeset/changeset.ts";
 
 type Bump = Changeset["bump"];
 const bumpRank: Record<Bump, number> = { patch: 0, minor: 1, major: 2 };

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { expect, test } from "bun:test";
-import { subprocessEnvironment } from "../src/subprocess-env.ts";
+import { subprocessEnvironment } from "#src/subprocess-env.ts";
 
 function restoreEnvironment(name: string, value: string | undefined): void {
   if (value === undefined) delete process.env[name];

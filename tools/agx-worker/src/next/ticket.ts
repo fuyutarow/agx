@@ -1,8 +1,8 @@
 import { fromThrowable } from "neverthrow";
-import { z } from "../../../shared/src/zod.ts";
-import { CapabilitySchema, EffortSchema, capabilityTags } from "../ticket.ts";
-import { PREMISE_KINDS } from "../premises.ts";
-import { REQUIREMENT_CLASSES } from "../roster/index.ts";
+import { z } from "@agx/shared/zod.ts";
+import { CapabilitySchema, EffortSchema, capabilityTags } from "#src/ticket.ts";
+import { PREMISE_KINDS } from "#src/premises.ts";
+import { REQUIREMENT_CLASSES } from "#src/roster/index.ts";
 
 export const CAPABILITIES_FORM = `capabilities = [{ need = "...", lower_effort_lacks = "..." }]`;
 

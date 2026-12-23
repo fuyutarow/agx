@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { jevEndpoint, postJev } from "../../shared/src/jev-client.ts";
+import { jevEndpoint, postJev } from "@agx/shared/jev-client.ts";
 
 describe("jevEndpoint", () => {
   test("uses JEV_URL or the caller's default", () => {

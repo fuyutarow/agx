@@ -31,28 +31,25 @@ import {
 } from "node:fs/promises";
 import { homedir, hostname, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { listAgxRepos } from "../../shared/src/agx-config.ts";
-import { resolveAgxBinary } from "../../shared/src/path-dispatch.ts";
-import {
-  attempt,
-  errorMessage,
-  type Attempt,
-} from "../../shared/src/attempt.ts";
-import { acquire, pidAlive } from "../../shared/src/dir-lock.ts";
-import { stateDir } from "./state-dir.ts";
-import { xdgStateHome } from "../../shared/src/state-dir.ts";
+import { listAgxRepos } from "@agx/shared/agx-config.ts";
+import { resolveAgxBinary } from "@agx/shared/path-dispatch.ts";
+import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
+import { acquire, pidAlive } from "@agx/shared/dir-lock.ts";
+import { stateDir } from "#src/state-dir.ts";
+import { xdgStateHome } from "@agx/shared/state-dir.ts";
 import {
   opStoreSize,
   orderGcCandidates,
   readGcOrder,
   writeGcOrder,
-} from "./gc-order.ts";
-import { indexedWorkspaces } from "./workspace-index.ts";
-import { fromThrowable, jsonOf, jsonText, z } from "../../shared/src/zod.ts";
-import { jjWorkspace, refLocks } from "./jj-workspace.ts";
-import { withWorkspaceLock } from "./lock.ts";
-import { runStep } from "./subprocess.ts";
-import { requireJjTemplateVersion } from "../../shared/src/jj-version.ts";
+} from "#src/gc-order.ts";
+import { indexedWorkspaces } from "#src/workspace-index.ts";
+import { fromThrowable } from "neverthrow";
+import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
+import { jjWorkspace, refLocks } from "#src/jj-workspace.ts";
+import { withWorkspaceLock } from "#src/lock.ts";
+import { runStep } from "#src/subprocess.ts";
+import { requireJjTemplateVersion } from "@agx/shared/jj-version.ts";
 import {
   CONFIG_FILE,
   LegacyWorkspaceConfigError,
@@ -60,7 +57,7 @@ import {
   trunkSettingHint,
   type Config,
   type Repo,
-} from "./config.ts";
+} from "#src/config.ts";
 
 for (const retired of ["AGX_DOCTOR_HOME", "AGX_DOCTOR_WORKSPACE"]) {
   if (process.env[retired] !== undefined) {

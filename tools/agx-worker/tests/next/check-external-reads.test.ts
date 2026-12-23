@@ -9,8 +9,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
-import { prepareTicketRepo } from "../ticket-repo.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 
 const roots: string[] = [];
 const servers: ReturnType<typeof Bun.serve>[] = [];

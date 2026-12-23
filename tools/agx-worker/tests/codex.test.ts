@@ -10,10 +10,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { decodedJson } from "./decode.ts";
-import { createTempTracker } from "./temp.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { decodedJson } from "#tests/decode.ts";
+import { createTempTracker } from "#tests/temp.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;

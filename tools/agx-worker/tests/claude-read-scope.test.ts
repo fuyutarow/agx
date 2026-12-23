@@ -5,7 +5,7 @@ import {
   CLAUDE_READ_ALLOW,
   claudeWorkspaceWriteSettings,
   workerWritableRoots,
-} from "../src/workers/environment.ts";
+} from "#src/workers/environment.ts";
 
 // Paths are only strings here; nothing is created or read on disk.
 const input = {

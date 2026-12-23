@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { progressIntervalMs, progressThrottle } from "../src/progress.ts";
+import { progressIntervalMs, progressThrottle } from "#src/progress.ts";
 
 test("progress defaults to five minutes and accepts a positive seconds override", () => {
   expect(progressIntervalMs({})).toBe(300_000);

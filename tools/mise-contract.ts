@@ -2,7 +2,7 @@
 import { access, readFile, realpath } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import { cli } from "cleye";
-import { jsonOf, jsonText, z } from "./zod.ts";
+import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
 
 // Cleye handles unknown options after parsing their raw spelling.
 
@@ -855,7 +855,6 @@ const toolConfigSchema = z.object({
 export type ToolPolicy = {
   taskDirectory?: string;
   requirePinned?: boolean;
-  requireNpmLock?: boolean;
   requireAggressive?: boolean;
   requireMinVersion?: boolean;
 };
@@ -924,7 +923,6 @@ function npmAuthority(
   name: string,
   version: string,
   lock: ReturnType<typeof lockSchema.safeParse> | undefined,
-  policy: ToolPolicy,
   allowed: Set<string>,
 ): string[] {
   const entry = lock?.success === true ? lock.data.packages[name] : undefined;
@@ -935,10 +933,8 @@ function npmAuthority(
     (workspace?.devDependencies?.[name] ?? workspace?.dependencies?.[name]) ===
       version &&
     entry?.[0] === `${name}@${version}`;
-  if (!locked)
-    return policy.requireNpmLock === true
-      ? [`missing exact locked npm dependency ${name}`]
-      : [];
+  // `bun install --frozen-lockfile` holds package.json and bun.lock together; here a package only grants its commands.
+  if (!locked) return [];
   const metadata = metadataSchema.safeParse(entry?.[2]);
   if (!metadata.success || metadata.data.bin === undefined) return [];
   const bins =
@@ -956,11 +952,10 @@ function npmAuthority(
 function npmAuthorities(
   dependencies: Record<string, string>,
   lock: ReturnType<typeof lockSchema.safeParse> | undefined,
-  policy: ToolPolicy,
   allowed: Set<string>,
 ): string[] {
   return Object.entries(dependencies).flatMap(([name, version]) =>
-    npmAuthority(name, version, lock, policy, allowed),
+    npmAuthority(name, version, lock, allowed),
   );
 }
 
@@ -1020,8 +1015,6 @@ export async function checkTools(
     const version = typeof tool === "string" ? tool : tool.version;
     if (policy.requirePinned === true && !/^\d+\.\d+(?:\.\d+)?$/u.test(version))
       problems.push(`unpinned tool ${name}`);
-    if (policy.requireNpmLock === true && name.startsWith("npm:"))
-      problems.push(`npm tool must use package.json and lockfile: ${name}`);
     allowed.add(basename(name));
     if (name === "rust") {
       allowed.add("cargo");
@@ -1048,7 +1041,6 @@ export async function checkTools(
       ...npmAuthorities(
         { ...pkg.dependencies, ...pkg.devDependencies },
         lock,
-        policy,
         allowed,
       ),
     );
@@ -1056,8 +1048,7 @@ export async function checkTools(
       problems.push(
         ...commandFindings(command, allowed).map((p) => `package.json: ${p}`),
       );
-  } else if (policy.requireNpmLock === true)
-    problems.push("invalid package.json");
+  }
   const rootSource = await Bun.file(join(root, "mise.toml")).text();
   for (const { name, body } of taskBodies(rootSource))
     problems.push(
@@ -1291,7 +1282,6 @@ async function main(): Promise<void> {
             "Require split tasks and includes only in this directory (enables tool audit)",
         },
         requirePinned: { type: Boolean },
-        requireNpmLock: { type: Boolean },
         requireAggressive: { type: Boolean },
         requireMinVersion: { type: Boolean },
       },
@@ -1313,7 +1303,6 @@ async function main(): Promise<void> {
       [
         parsed.flags.tools,
         parsed.flags.requirePinned,
-        parsed.flags.requireNpmLock,
         parsed.flags.requireAggressive,
         parsed.flags.requireMinVersion,
       ].some((flag) => flag === true);
@@ -1322,7 +1311,6 @@ async function main(): Promise<void> {
         ? {}
         : { taskDirectory: parsed.flags.taskDirectory }),
       requirePinned: parsed.flags.requirePinned ?? false,
-      requireNpmLock: parsed.flags.requireNpmLock ?? false,
       requireAggressive: parsed.flags.requireAggressive ?? false,
       requireMinVersion: parsed.flags.requireMinVersion ?? false,
     };

@@ -5,7 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { cli } from "cleye";
 import { err, ok, type Result } from "neverthrow";
-import { jsonOf, z } from "../zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 export const repository = resolve(import.meta.dir, "../..");
 const errorMessage = (error: unknown) =>

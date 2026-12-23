@@ -9,12 +9,12 @@ import {
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { decodedJson } from "./decode.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { judgeRun } from "../src/next/run.ts";
-import { prepareTicketRepo } from "./ticket-repo.ts";
-import { createTempTracker } from "./temp.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { decodedJson } from "#tests/decode.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { judgeRun } from "#src/next/run.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { createTempTracker } from "#tests/temp.ts";
 
 setDefaultTimeout(90_000);
 

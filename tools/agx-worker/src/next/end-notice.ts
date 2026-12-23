@@ -1,13 +1,10 @@
-import {
-  lookupAddress,
-  parseProse,
-} from "../../../reason-transport/src/index.ts";
-import { z } from "../../../shared/src/zod.ts";
+import { lookupAddress, parseProse } from "@agx/reason-transport/index.ts";
+import { z } from "@agx/shared/zod.ts";
 import { fromThrowable } from "neverthrow";
-import { stableSelfCommand } from "../self-command.ts";
-import { EndNoticeResult } from "./run-state.ts";
-import { ReapResult } from "./reap.ts";
-import { VerifyRound, verifyText } from "./verify.ts";
+import { stableSelfCommand } from "#src/self-command.ts";
+import { EndNoticeResult } from "#src/next/run-state.ts";
+import { ReapResult } from "#src/next/reap.ts";
+import { VerifyRound, verifyText } from "#src/next/verify.ts";
 
 export type EndNotice = z.output<typeof EndNoticeResult>;
 

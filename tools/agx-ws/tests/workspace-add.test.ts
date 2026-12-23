@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unlink } from "node:fs/promises";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   scratch,
   bin,
@@ -24,7 +24,7 @@ import {
   repo,
   wsDir,
   listing,
-} from "./workspace-fixture.ts";
+} from "#tests/workspace-fixture.ts";
 
 setDefaultTimeout(60_000);
 

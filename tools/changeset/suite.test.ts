@@ -2,9 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyChangesets, type SuiteHistory } from "./apply.ts";
-import { writeChangeset } from "./changeset.ts";
-import { subprocessEnvironment } from "../shared/src/subprocess-env.ts";
+import { applyChangesets, type SuiteHistory } from "#tools/changeset/apply.ts";
+import { writeChangeset } from "#tools/changeset/changeset.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const roots: string[] = [];
 afterEach(async () => {

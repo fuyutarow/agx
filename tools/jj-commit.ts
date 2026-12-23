@@ -22,14 +22,14 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { cli } from "cleye";
-import { isAgxWorkspaceOf } from "./agx-ws/src/workspace.ts";
+import { isAgxWorkspaceOf } from "@agx/agx-ws/workspace.ts";
 import {
   filesets,
   jjChanged,
   jjFiles,
   selected,
   validPath,
-} from "./jj-precommit.ts";
+} from "#tools/jj-precommit.ts";
 
 const die = (m: string, code = 2): never => {
   console.error(`jj-commit: ${m}`);

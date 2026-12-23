@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fromThrowable } from "neverthrow";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const SettingsSchema = z.object({
   permissions: z.object({ deny: z.array(z.unknown()).optional() }).optional(),

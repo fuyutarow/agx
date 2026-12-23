@@ -1,19 +1,19 @@
 #!/usr/bin/env bun
-import type { Flags } from "./run.ts";
-import { stopRun } from "./stop.ts";
-import { waitRun } from "./wait.ts";
-import { COMMAND_NAMES } from "./commands.ts";
+import type { Flags } from "#src/next/run.ts";
+import { stopRun } from "#src/next/stop.ts";
+import { waitRun } from "#src/next/wait.ts";
+import { COMMAND_NAMES } from "#src/next/commands.ts";
 import { cli as cleyeCli, command } from "cleye";
 import { getFlag } from "type-flag";
-import { standardCli } from "../../../shared/src/cli.ts";
-import { exitWithError } from "./exit.ts";
-import { flushRunPublications, stateDir } from "./store.ts";
-import { jsonOf } from "../../../shared/src/zod.ts";
-import { completeEndNotice } from "./complete-end-notice.ts";
-import { EndNoticeRequest } from "./end-notice.ts";
-import packageJson from "../../package.json" with { type: "json" };
-import { premiseHelp } from "../premises.ts";
-import { CAPABILITIES_FORM } from "./ticket.ts";
+import { standardCli } from "@agx/shared/cli.ts";
+import { exitWithError } from "#src/next/exit.ts";
+import { flushRunPublications, stateDir } from "#src/next/store.ts";
+import { jsonOf } from "@agx/shared/zod.ts";
+import { completeEndNotice } from "#src/next/complete-end-notice.ts";
+import { EndNoticeRequest } from "#src/next/end-notice.ts";
+import packageJson from "#package.json" with { type: "json" };
+import { premiseHelp } from "#src/premises.ts";
+import { CAPABILITIES_FORM } from "#src/next/ticket.ts";
 
 const cliArgv = () => process.argv.slice(2);
 const cli = standardCli(cleyeCli, packageJson, cliArgv);
@@ -65,12 +65,12 @@ async function main(): Promise<void> {
   }
   if (rawArgs[0] === "--internal-codex") {
     process.argv.splice(2, 1);
-    await import("../workers/codex.ts");
+    await import("#src/workers/codex.ts");
     return;
   }
   if (rawArgs[0] === "--internal-claude") {
     process.argv.splice(2, 1);
-    const { runMain } = await import("../workers/run-claude.ts");
+    const { runMain } = await import("#src/workers/run-claude.ts");
     await runMain();
     return;
   }
@@ -141,7 +141,7 @@ async function main(): Promise<void> {
       process.exitCode = 2;
       return;
     }
-    const { reclaimRuns } = await import("./reclaim-runs.ts");
+    const { reclaimRuns } = await import("#src/next/reclaim-runs.ts");
     process.exitCode = await reclaimRuns(
       parsed.flags.olderThan ?? Number.NaN,
       parsed.flags.apply === true,
@@ -187,7 +187,7 @@ async function main(): Promise<void> {
       undefined,
       commandArgs,
     );
-    const { probe } = await import("./probe.ts");
+    const { probe } = await import("#src/next/probe.ts");
     process.exitCode = await probe(parsed.flags, parsed._.length);
     return;
   } else if (commandName === "stop") {
@@ -214,10 +214,10 @@ async function main(): Promise<void> {
       exit = 2;
     } else exit = await stopRun(runId);
   } else if (commandName === "host") {
-    const { host } = await import("./host.ts");
+    const { host } = await import("#src/next/host.ts");
     exit = host(commandArgs);
   } else if (commandName === "dispatch") {
-    const { dispatchMain } = await import("../dispatch.ts");
+    const { dispatchMain } = await import("#src/dispatch.ts");
     await dispatchMain(commandArgs);
     return;
   } else if (commandName === "run") {
@@ -296,7 +296,7 @@ async function main(): Promise<void> {
       session: parsed.flags.session,
       dispatchBinding: parsed.flags.dispatchBinding,
     } satisfies Flags;
-    const { run, settleRunPublications } = await import("./run.ts");
+    const { run, settleRunPublications } = await import("#src/next/run.ts");
     exit = await run(flags);
     // A run process ends with its run: publications still in flight get a short grace, then the
     // process exits (a pending one would hold the event loop, the workspace lock and the unit open).
@@ -358,7 +358,7 @@ Ticket min_class = "mechanical" | "localized" | "cross_module" raises the routed
       undefined,
       commandArgs,
     );
-    const { check } = await import("./run.ts");
+    const { check } = await import("#src/next/run.ts");
     exit = await check({
       ticket: parsed._[0],
       json: parsed.flags.json,
@@ -415,7 +415,7 @@ Ticket min_class = "mechanical" | "localized" | "cross_module" raises the routed
       process.exitCode = 2;
       return;
     }
-    const { list } = await import("./list-command.ts");
+    const { list } = await import("#src/next/list-command.ts");
     exit =
       parsed.flags.wait === true
         ? await waitRun({
@@ -452,7 +452,7 @@ Ticket min_class = "mechanical" | "localized" | "cross_module" raises the routed
       undefined,
       commandArgs,
     );
-    const { judgeRun, judgeBatch } = await import("./run.ts");
+    const { judgeRun, judgeBatch } = await import("#src/next/run.ts");
     const batchConflict =
       parsed._[0] !== undefined ||
       parsed._[1] !== undefined ||
@@ -522,16 +522,16 @@ Ticket min_class = "mechanical" | "localized" | "cross_module" raises the routed
       );
       exit = 2;
     } else if (parsed.flags.usage === "jev") {
-      const { jevUsageStats } = await import("./jev-usage.ts");
+      const { jevUsageStats } = await import("#src/next/jev-usage.ts");
       exit = await jevUsageStats(parsed.flags.window ?? "7d");
     } else if (parsed.flags.routing === true) {
-      const { routingStats } = await import("./routing-stats.ts");
+      const { routingStats } = await import("#src/next/routing-stats.ts");
       exit = await routingStats(
         parsed.flags.window ?? "24h",
         parsed.flags.host,
       );
     } else {
-      const { stats } = await import("./run.ts");
+      const { stats } = await import("#src/next/run.ts");
       exit = await stats(parsed.flags satisfies Flags);
     }
   } else if (commandName === "doctor") {
@@ -562,7 +562,7 @@ Ticket min_class = "mechanical" | "localized" | "cross_module" raises the routed
       undefined,
       commandArgs,
     );
-    const { doctor } = await import("./doctor.ts");
+    const { doctor } = await import("#src/next/doctor.ts");
     exit = await doctor(parsed.flags.quiet === true);
   } else if (commandName === "roster") {
     const parsed = cli(
@@ -582,7 +582,7 @@ Ticket min_class = "mechanical" | "localized" | "cross_module" raises the routed
       undefined,
       commandArgs,
     );
-    const { roster } = await import("./public.ts");
+    const { roster } = await import("#src/next/public.ts");
     if (parsed._[0] !== undefined) exit = await roster(parsed._[0]);
     else if (parsed.flags.json === true) exit = await roster();
     else {
@@ -611,7 +611,7 @@ Ticket min_class = "mechanical" | "localized" | "cross_module" raises the routed
       undefined,
       commandArgs,
     );
-    const { configView } = await import("./config-view.ts");
+    const { configView } = await import("#src/next/config-view.ts");
     exit = await configView({
       repo: parsed.flags.repo,
       json: parsed.flags.json === true,

@@ -1,4 +1,4 @@
-import { prepareTicketRepo } from "../ticket-repo.ts";
+import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { afterEach, expect, test } from "bun:test";
 import {
   existsSync,
@@ -10,16 +10,16 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   changedFiles,
   changedPaths,
   deriveOutcome,
   promisedPaths,
   workspaceSnapshot,
-} from "../../src/next/outcome.ts";
-import { parseReport, WorkerReport } from "../../src/report.ts";
-import { subprocessEnvironment } from "../../../shared/src/subprocess-env.ts";
+} from "#src/next/outcome.ts";
+import { parseReport, WorkerReport } from "#src/report.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const roots: string[] = [];
 const servers: ReturnType<typeof Bun.serve>[] = [];

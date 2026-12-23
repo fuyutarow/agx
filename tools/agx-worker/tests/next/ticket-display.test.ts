@@ -1,9 +1,9 @@
-import { DoctorRecord } from "../../../shared/src/doctor-record.ts";
+import { DoctorRecord } from "@agx/shared/doctor-record.ts";
 import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "../../../shared/src/zod.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const home = await mkdtemp(join(tmpdir(), "agx-ticket-display-"));
 afterAll(() => rm(home, { recursive: true, force: true }));

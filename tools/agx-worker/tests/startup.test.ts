@@ -8,8 +8,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTempTracker } from "./temp.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { createTempTracker } from "#tests/temp.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;

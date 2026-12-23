@@ -3,8 +3,8 @@
 // cannot establish this property: jj's backend can import refs during a read.
 import { accessSync, constants } from "node:fs";
 import { fromThrowable } from "neverthrow";
-import readonlySource from "./readonly-exec.txt" with { type: "text" };
-import { requireJjTemplateVersion } from "./jj-version.ts";
+import readonlySource from "#src/readonly-exec.txt" with { type: "text" };
+import { requireJjTemplateVersion } from "#src/jj-version.ts";
 
 const READONLY_JOB_ENV = "AGX_READONLY_COMMAND_JOB";
 

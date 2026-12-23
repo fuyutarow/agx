@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { attempt, errorMessage } from "../../shared/src/attempt.ts";
-import { jevEndpoint, postJev } from "../../shared/src/jev-client.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { attempt, errorMessage } from "@agx/shared/attempt.ts";
+import { jevEndpoint, postJev } from "@agx/shared/jev-client.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const Question = z.strictObject({
   id: z.string().trim().min(1),

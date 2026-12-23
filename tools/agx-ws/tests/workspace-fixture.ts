@@ -16,8 +16,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdir, chmod, unlink, lstat } from "node:fs/promises";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 export const WS = join(import.meta.dir, "../src/ws.ts");
 export const scratch = mkdtempSync(join(tmpdir(), "ws-test-"));

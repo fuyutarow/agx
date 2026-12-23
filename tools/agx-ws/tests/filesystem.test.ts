@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
-import { fsType } from "../src/workspace.ts";
+import { fsType } from "#src/workspace.ts";
 
 describe("graveyard filesystem type probe", () => {
   test("uses GNU stat when its form succeeds", async () => {

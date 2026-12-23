@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runStep, StepFailure } from "../src/subprocess.ts";
+import { runStep, StepFailure } from "#src/subprocess.ts";
 
 test("WS-ADD-HANG: finished child returns its status while a descendant retains both pipes", async () => {
   const result = await runStep(

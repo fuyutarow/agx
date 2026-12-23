@@ -10,8 +10,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { startFakeJev } from "./fake-jev.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { startFakeJev } from "#tests/fake-jev.ts";
 
 const jev = startFakeJev();
 afterAll(() => jev.stop());

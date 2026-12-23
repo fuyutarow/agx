@@ -101,15 +101,44 @@ export function jjChanged(context: JjPrecommit): string[] {
   ];
 }
 
-export function jjContent(
+/** The bytes of many files of one revision, read by one jj process. */
+export function jjContents(
   context: JjPrecommit,
-  path: string,
-  rev = context.rev,
-): Buffer {
-  return jjRead(
-    ["file", "show", "-r", rev, "--", `root-file:${JSON.stringify(path)}`],
+  rev: string,
+  paths: readonly string[],
+): Map<string, Buffer> {
+  const contents = new Map<string, Buffer>();
+  if (paths.length === 0) return contents;
+  // jj prints the template before each file. The marker is new for this call, so no file contains it.
+  const marker = Buffer.from(`\0${crypto.randomUUID()}\0`);
+  const output = jjRead(
+    [
+      "file",
+      "show",
+      "-r",
+      rev,
+      "-T",
+      `${JSON.stringify(marker.toString()).replaceAll("\\u0000", "\\0")} ++ path ++ "\\0"`,
+      "--",
+      ...paths.map((path) => `root-file:${JSON.stringify(path)}`),
+    ],
     context.root,
   );
+  let start = output.indexOf(marker);
+  while (start !== -1) {
+    const name = start + marker.length;
+    const body = output.indexOf(0, name) + 1;
+    const next = output.indexOf(marker, body);
+    contents.set(
+      output.subarray(name, body - 1).toString(),
+      output.subarray(body, next === -1 ? output.length : next),
+    );
+    start = next;
+  }
+  const missing = paths.filter((path) => !contents.has(path));
+  if (missing.length > 0)
+    fatal(`jj printed no content for ${missing.join(", ")} at ${rev}`);
+  return contents;
 }
 
 // Collection gates need the candidate tree: BASE with only selected paths from REV overlaid.
@@ -125,30 +154,37 @@ export function jjCandidate(context: JjPrecommit): Map<string, string> {
   return entries;
 }
 
+/** Snapshot executability is needed by the Bun script floor, independent of the worktree. */
+function writeSnapshotFile(
+  target: string,
+  content: Buffer,
+  executable: boolean,
+): void {
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, content);
+  if (executable) chmodSync(target, 0o755);
+}
+
 export function jjExport(
   context: JjPrecommit,
   destination: string,
   entries: ReadonlyMap<string, string>,
 ): void {
-  const executable = new Map(
-    [...new Set(entries.values())].map((rev) => [
-      rev,
-      new Set(
-        jjRead(
-          ["file", "list", "-r", rev, "-T", 'if(executable, path ++ "\\0")'],
-          context.root,
-        )
-          .toString()
-          .split("\0"),
-      ),
-    ]),
-  );
-  for (const [path, rev] of entries) {
-    if (!validPath(path)) fatal(`unsafe snapshot path: ${path}`);
-    const target = join(destination, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, jjContent(context, path, rev));
-    // Snapshot executability is needed by the Bun script floor, independent of the worktree.
-    if (executable.get(rev)?.has(path) === true) chmodSync(target, 0o755);
+  for (const rev of new Set(entries.values())) {
+    const paths = [...entries].flatMap(([path, at]) =>
+      at === rev ? path : [],
+    );
+    const unsafe = paths.find((path) => !validPath(path));
+    if (unsafe !== undefined) fatal(`unsafe snapshot path: ${unsafe}`);
+    const executable = new Set(
+      jjRead(
+        ["file", "list", "-r", rev, "-T", 'if(executable, path ++ "\\0")'],
+        context.root,
+      )
+        .toString()
+        .split("\0"),
+    );
+    for (const [path, content] of jjContents(context, rev, paths))
+      writeSnapshotFile(join(destination, path), content, executable.has(path));
   }
 }

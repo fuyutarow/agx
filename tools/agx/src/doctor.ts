@@ -1,23 +1,23 @@
-import { attempt } from "../../shared/src/attempt.ts";
+import { attempt } from "@agx/shared/attempt.ts";
 import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { cli as cleyeCli } from "cleye";
-import { standardCli } from "../../shared/src/cli.ts";
+import { standardCli } from "@agx/shared/cli.ts";
 import {
   DoctorRecord,
   WorkspaceDoctorSummary,
-} from "../../shared/src/doctor-record.ts";
-import { doctorTools } from "../../shared/src/doctor-aggregate.ts";
-import { resolveSuiteTool } from "../../shared/src/path-dispatch.ts";
+} from "@agx/shared/doctor-record.ts";
+import { doctorTools } from "@agx/shared/doctor-aggregate.ts";
+import { resolveSuiteTool } from "@agx/shared/path-dispatch.ts";
 import {
   checkState,
   isStateRootName,
   stateDir,
-} from "../../shared/src/state-dir.ts";
-import { jsonOf } from "../../shared/src/zod.ts";
-import pkg from "../package.json" with { type: "json" };
+} from "@agx/shared/state-dir.ts";
+import { jsonOf } from "@agx/shared/zod.ts";
+import pkg from "#package.json" with { type: "json" };
 
-import { refreshDoctor, type DoctorAggregate } from "./refresh.ts";
+import { refreshDoctor, type DoctorAggregate } from "#src/refresh.ts";
 
 const outputLimit = 1024 * 1024;
 

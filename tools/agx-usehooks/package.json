@@ -4,23 +4,6 @@
   "private": true,
   "type": "module",
   "source": "./src/index.ts",
-  "exports": {
-    ".": {
-      "types": "./types/tools/agx-usehooks/src/index.d.ts",
-      "import": "./index.js"
-    }
-  },
-  "types": "./types/tools/agx-usehooks/src/index.d.ts",
-  "files": [
-    "index.js",
-    "types/",
-    "README.md",
-    "CHANGELOG.md"
-  ],
-  "dependencies": {
-    "neverthrow": "8.2.0",
-    "zod": "4.6.5"
-  },
   "peerDependencies": {
     "@types/node": "*"
   },
@@ -28,5 +11,20 @@
     "@types/node": {
       "optional": true
     }
+  },
+  "imports": {
+    "#src/*": "./src/*",
+    "#tests/*": "./tests/*"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "neverthrow": "8.2.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@agx/shared": "workspace:*",
+    "cleye": "catalog:"
   }
 }

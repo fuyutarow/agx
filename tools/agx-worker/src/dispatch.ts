@@ -1,5 +1,5 @@
-import { recordRefusal, printPreflightFailures } from "./next/preflight.ts";
-import { composePreflightRefusal } from "./next/sandbox-needs.ts";
+import { recordRefusal, printPreflightFailures } from "#src/next/preflight.ts";
+import { composePreflightRefusal } from "#src/next/sandbox-needs.ts";
 import { randomUUID } from "node:crypto";
 import {
   lstat,
@@ -13,41 +13,37 @@ import { rmSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { cli as cleyeCli } from "cleye";
-import { standardCli } from "../../shared/src/cli.ts";
-import cliPackage from "../package.json" with { type: "json" };
-import {
-  attempt,
-  errorMessage,
-  type Attempt,
-} from "../../shared/src/attempt.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { validateSlug } from "../../shared/src/slug.ts";
+import { standardCli } from "@agx/shared/cli.ts";
+import cliPackage from "#package.json" with { type: "json" };
+import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { validateSlug } from "@agx/shared/slug.ts";
 import {
   DispatchBindingSchema,
   type DispatchBinding,
-} from "../../shared/src/agx-dispatch-binding.ts";
-import { JJ_READ_ARGS } from "../../shared/src/jj-read.ts";
-import { readonlyCommand } from "../../shared/src/readonly-command.ts";
+} from "@agx/shared/agx-dispatch-binding.ts";
+import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
+import { readonlyCommand } from "@agx/shared/readonly-command.ts";
 import {
   InspectionTimeout,
   InspectionUnavailable,
   registeredRepoForTicket,
   resolveAgxConfig,
-} from "../../shared/src/agx-config.ts";
-import { resolveSuiteTool } from "../../shared/src/path-dispatch.ts";
-import { stateDir as resolveStateDir } from "../../shared/src/state-dir.ts";
+} from "@agx/shared/agx-config.ts";
+import { resolveSuiteTool } from "@agx/shared/path-dispatch.ts";
+import { stateDir as resolveStateDir } from "@agx/shared/state-dir.ts";
 
-import { stableCommand, stableSelfCommand } from "./self-command.ts";
-import { parseNextTicket } from "./next/ticket.ts";
-import { recordedSandbox, resolveSandbox, Sandbox } from "./next/sandbox.ts";
-import { append, now } from "./next/store.ts";
-import { leaseFor } from "./next/lease.ts";
-import { resolveRunId } from "./next/run-id.ts";
-import { timeBoxUnchangedRefusal } from "./next/continue.ts";
-import { timeboxLineageRefusal } from "./next/timebox-lineage.ts";
-import { stateDir } from "./state.ts";
-import { resolveTicketReference } from "./next/ticket-home.ts";
-import { ADD_TIMEOUT_MS, addTimeoutMs } from "../../agx-ws/src/deadline.ts";
+import { stableCommand, stableSelfCommand } from "#src/self-command.ts";
+import { parseNextTicket } from "#src/next/ticket.ts";
+import { recordedSandbox, resolveSandbox, Sandbox } from "#src/next/sandbox.ts";
+import { append, now } from "#src/next/store.ts";
+import { leaseFor } from "#src/next/lease.ts";
+import { resolveRunId } from "#src/next/run-id.ts";
+import { timeBoxUnchangedRefusal } from "#src/next/continue.ts";
+import { timeboxLineageRefusal } from "#src/next/timebox-lineage.ts";
+import { stateDir } from "#src/state.ts";
+import { resolveTicketReference } from "#src/next/ticket-home.ts";
+import { ADD_TIMEOUT_MS, addTimeoutMs } from "@agx/agx-ws/deadline.ts";
 
 // The one bound on every inspection command dispatch runs (check, ls, repository reads); the
 // environment variable of the same name overrides it. A command that owns a longer deadline of

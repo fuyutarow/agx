@@ -1,7 +1,7 @@
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { expect } from "bun:test";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 export async function writeLocalTicketConfig(root: string, tickets: string) {
   const directory = join(

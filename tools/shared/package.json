@@ -1,0 +1,26 @@
+{
+  "name": "@agx/shared",
+  "version": "11.7.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#package.json": "./package.json",
+    "#src/*": "./src/*",
+    "#tests/*": "./tests/*"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./tests/*": "./tests/*",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "cleye": "catalog:",
+    "neverthrow": "catalog:",
+    "type-flag": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@agx/agx": "workspace:*",
+    "@agx/agx-worker": "workspace:*"
+  }
+}

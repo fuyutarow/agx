@@ -11,9 +11,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { readCodexHostDeclaration } from "../src/workers/codex-host.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { readCodexHostDeclaration } from "#src/workers/codex-host.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const CheckResult = jsonOf(
   z.object({

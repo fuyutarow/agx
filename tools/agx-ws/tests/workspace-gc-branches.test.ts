@@ -4,8 +4,8 @@ import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { mkdir, chmod, unlink, symlink, truncate } from "node:fs/promises";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { rootFileFileset, untrackedContent } from "../src/workspace.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { rootFileFileset, untrackedContent } from "#src/workspace.ts";
 import {
   WS,
   scratch,
@@ -22,7 +22,7 @@ import {
   repo,
   wsDir,
   recFor,
-} from "./workspace-fixture.ts";
+} from "#tests/workspace-fixture.ts";
 
 setDefaultTimeout(60_000);
 

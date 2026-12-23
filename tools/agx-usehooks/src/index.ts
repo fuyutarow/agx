@@ -5,7 +5,7 @@ export {
   type HookResult,
   type HookPayload,
   type HookOptions,
-} from "./runtime.ts";
+} from "#src/runtime.ts";
 export {
   runningRuns,
   scanRuns,
@@ -18,9 +18,13 @@ export {
   type RunStateOptions,
   type RunFilter,
   type RunScan,
-} from "./conditions.ts";
-export { englishSegments } from "./english.ts";
-export { launcherRunsToday, minutesSinceLastResult, gpuUtil } from "./facts.ts";
+} from "#src/conditions.ts";
+export { englishSegments } from "#src/english.ts";
+export {
+  launcherRunsToday,
+  minutesSinceLastResult,
+  gpuUtil,
+} from "#src/facts.ts";
 export {
   GpuReadingSchema,
   GpuUnavailableSchema,
@@ -39,11 +43,11 @@ export {
   type LauncherRunsToday,
   type MinutesSinceLastResult,
   type GpuUtil,
-} from "./schemas.ts";
+} from "#src/schemas.ts";
 export {
   runningJobs,
   unattributedJobs,
   type Job,
   type JobFilter,
-} from "./jobs.ts";
-export { STATE_DIR } from "../../shared/src/dispatch-state.ts";
+} from "#src/jobs.ts";
+export { STATE_DIR } from "@agx/shared/dispatch-state.ts";

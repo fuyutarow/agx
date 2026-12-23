@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { loadRoster, ROUTING_OBJECTIVE } from "../src/roster/index.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
+import { loadRoster, ROUTING_OBJECTIVE } from "#src/roster/index.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const ENTRY = fileURLToPath(new URL("../src/next/cli.ts", import.meta.url));
 const FullRosterView = jsonOf(z.looseObject({ objective: z.string() }));

@@ -8,13 +8,9 @@ import { stripVTControlCharacters } from "node:util";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { cli } from "cleye";
-import {
-  attempt,
-  errorMessage,
-  type Attempt,
-} from "../../shared/src/attempt.ts";
-import { listAgxRepos } from "../../shared/src/agx-config.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
+import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
+import { listAgxRepos } from "@agx/shared/agx-config.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 type RegisteredRepo = Extract<
   Awaited<ReturnType<typeof listAgxRepos>>,
   { ok: true }

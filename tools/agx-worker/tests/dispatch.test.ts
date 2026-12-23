@@ -14,11 +14,11 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DispatchBindingSchema } from "../../shared/src/agx-dispatch-binding.ts";
-import { jsonOf, z } from "../../shared/src/zod.ts";
-import { DISPATCH_COMMAND_TIMEOUT_MS } from "../src/dispatch.ts";
-import { subprocessEnvironment } from "../../shared/src/subprocess-env.ts";
-import { startFakeJev } from "./fake-jev.ts";
+import { DispatchBindingSchema } from "@agx/shared/agx-dispatch-binding.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import { DISPATCH_COMMAND_TIMEOUT_MS } from "#src/dispatch.ts";
+import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { startFakeJev } from "#tests/fake-jev.ts";
 
 // Routed checks and continuations call Jev; the loopback fake keeps them hermetic.
 const jev = startFakeJev();
@@ -1398,8 +1398,7 @@ else process.exit(1);
 });
 
 test("dispatch inspection helpers distinguish expiry from a completed failure", async () => {
-  const { invoke: inspect, invokeReadonly } =
-    await import("../src/dispatch.ts");
+  const { invoke: inspect, invokeReadonly } = await import("#src/dispatch.ts");
   const f = fixture();
   const slow = [process.execPath, "-e", "await Bun.sleep(5000)"];
   const brief = { ...f.env, DISPATCH_COMMAND_TIMEOUT_MS: "20" };
