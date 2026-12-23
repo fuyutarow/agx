@@ -1,3 +1,4 @@
+import { leave } from "@agx/shared/leave.ts";
 import { Result, TaggedError } from "better-result";
 import { errorMessage } from "@agx/shared/system.ts";
 import { existsSync } from "node:fs";
@@ -152,7 +153,7 @@ async function run(
     failure(effectiveNamespace, effectiveSlug, block.error.message);
   else if (block.value !== null)
     process.stdout.write(`${JSON.stringify(block.value)}\n`);
-  process.exit(0);
+  await leave(0);
 }
 
 /** Read stdin, call project code, and emit one additionalContext block; exits 0. */

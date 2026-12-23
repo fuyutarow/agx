@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { leave } from "@agx/shared/leave.ts";
 import type { Flags } from "#src/next/run.ts";
 import { stopRun } from "#src/next/stop.ts";
 import { waitRun } from "#src/next/wait.ts";
@@ -301,12 +302,7 @@ async function main(): Promise<void> {
     // A run process ends with its run: publications still in flight get a short grace, then the
     // process exits (a pending one would hold the event loop, the workspace lock and the unit open).
     await settleRunPublications();
-    await new Promise<void>((resolve) => {
-      process.stdout.write("", () => {
-        resolve();
-      });
-    });
-    process.exit(exit);
+    await leave(exit);
   } else if (commandName === "check") {
     const parsed = cli(
       {

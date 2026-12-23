@@ -1,3 +1,4 @@
+import { leave } from "@agx/shared/leave.ts";
 import { Result, TaggedError } from "better-result";
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -732,7 +733,7 @@ async function main(): Promise<void> {
     process.stdout.write(
       `${JSON.stringify({ exit_code: 2, error: configResult.error.message })}\n`,
     );
-    process.exit(2);
+    return leave(2);
   }
   const config = configResult.value;
   const run = await runClaude(config);
@@ -741,16 +742,16 @@ async function main(): Promise<void> {
   let exitCode = run.exitCode;
   if (exitCode === 0 && asRecord(run.claude) !== undefined) exitCode = 0;
   else if (exitCode === 0) exitCode = 1;
-  process.exit(exitCode);
+  await leave(exitCode);
 }
 
 export async function runMain(): Promise<void> {
-  await Promise.try(main).then(undefined, (error: unknown) => {
+  await Promise.try(main).then(undefined, async (error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     process.stdout.write(
       `${JSON.stringify({ exit_code: 2, error: message })}\n`,
     );
-    process.exit(2);
+    await leave(2);
   });
 }
 

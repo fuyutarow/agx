@@ -50,7 +50,7 @@
   },
   "tools/agx-usehooks/src/runtime.ts": {
     "unicorn/no-process-exit": {
-      "count": 3
+      "count": 2
     }
   },
   "tools/agx-usehooks/src/schemas.ts": {
@@ -200,7 +200,7 @@
       "count": 1
     },
     "unicorn/no-process-exit": {
-      "count": 4
+      "count": 1
     }
   },
   "tools/agx-worker/tests/brief-bash-denies.test.ts": {
