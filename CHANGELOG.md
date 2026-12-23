@@ -1,5 +1,10 @@
 # Changelog
 
+## 11.9.2 — 2026-12-23
+
+- `agx ws rm`, `agx ws gc` and a failed `agx ws add` print `ws: buried <workspace> at <path>` on stderr for every checkout they move to the graveyard. It is stored there under another name, so nothing led back to it.
+- `agx ws gc --all` no longer fails for a repository that only the history names when it and its workspaces are both gone; its status is `gone`. A registered repository that is missing, and one whose workspaces are still there, stay `unreachable` and fail.
+
 ## 11.9.1 — 2026-12-23
 
 - `agx ws gc` and `agx ws rm` keep a workspace that holds another git repository. They skipped such a directory while they looked for untracked files, so a workspace whose only unsaved content was in it counted as removable. The search is also shorter: one untracked file settles the question, where before every directory was walked and every tracked file read.
