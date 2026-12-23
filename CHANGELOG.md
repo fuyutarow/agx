@@ -1,5 +1,11 @@
 # Changelog
 
+## 11.8.0 — 2026-12-23
+
+- `agx ticket` stops a `jj` that does not answer after 60 seconds and reports the failed read, instead of waiting for ever.
+- `agx worker check --json` lists the message of each refusal alone. Some violations had the internal class name in front of them (`Error: …`).
+- The `sonnet-*` and `opus-*` roster rows start Claude Sonnet 5.6 and Claude Opus 5.6, at the same prices as before ($2/$10 and $4/$20 per million tokens in/out). The haiku, sonnet and opus rows now all carry a Terminal-Bench score and a time per task for every effort, read on one day, so routing no longer leaves out the efforts that had no score: `sonnet-low` (46.0) meets the cross-module bar of 40, and `opus-low`, `opus-high`, `opus-xhigh` and `opus-max` are eligible above the zero bar for the first time. The time per task follows version 5.1 of the Artificial Analysis index, whose tasks are longer; a row whose time exceeds 60% of a ticket's `timeout_s` is still not offered, so at 600 seconds `haiku-high` is no longer offered.
+
 ## 11.7.0 — 2026-12-08
 
 - `agx ws gc` judges a workspace with no run record like any other: whether a worker run started in it no longer decides whether it may be removed. Unlanded changes, unsnapshotted edits, untracked content, live processes, `[ws].keep` and the 30-minute creation grace still keep a workspace. `--include-unrecorded` is accepted and has no effect, and `agx ws doctor` no longer prints it. In a repository with hundreds of workspaces gc reached only about ten of them per run: the commit graph listed every file of every workspace tree (about two minutes at 758 workspaces), and the inventory read and hashed each tracked file one at a time. The graph now carries no file lists; each tree is read with `jj file list` only for the workspaces that need it, and the tracked-file comparison runs in a bounded pool.

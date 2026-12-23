@@ -1,3 +1,0 @@
-bump: minor
-
-The `sonnet-*` and `opus-*` roster rows start Claude Sonnet 5.6 and Claude Opus 5.6, at the same prices as before ($2/$10 and $4/$20 per million tokens in/out). The haiku, sonnet and opus rows now all carry a Terminal-Bench score and a time per task for every effort, read on one day, so routing no longer leaves out the efforts that had no score: `sonnet-low` (46.0) meets the cross-module bar of 40, and `opus-low`, `opus-high`, `opus-xhigh` and `opus-max` are eligible above the zero bar for the first time. The time per task follows version 5.1 of the Artificial Analysis index, whose tasks are longer; a row whose time exceeds 60% of a ticket's `timeout_s` is still not offered, so at 600 seconds `haiku-high` is no longer offered.
