@@ -11,10 +11,10 @@ tokei = "cargo:tokei"
 [tools]
 # Tool requests; mise.lock records the resolved release, URL and checksum per platform.
 bun = "1.5.0" # It also lints, formats and type-checks (bunfig.toml).
-jj = "0.46.0"
-rumdl = "0.2.78"
+jj = "0.48.0"
+rumdl = "0.4.3"
 tokei = "15.0.0" # Line counts for the code size report.
-tombi = "1.12.0"
+tombi = "1.12.1"
 
 [task_config]
 includes = ["mise/tasks"]

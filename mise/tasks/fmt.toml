@@ -6,7 +6,7 @@ description = "Format every file in place"
 run = ["bun fmt", "rumdl fmt"]
 
 ["fmt:check"]
-description = "Check the formatting without writing"
+description = "Check the formatting without writing; lint:md refuses what rumdl fmt would change"
 run = "bun fmt --check"
 
 ["fmt:staged"]

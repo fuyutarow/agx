@@ -74,7 +74,7 @@ Asset paths and SHA-256 checksums are printed. Staging is cleared before buildin
 The default target is the host. `--target bun-linux-x64` selects cross compilation;
 its Bun compiler runtime must already be available for offline builds. Other Bun
 platform targets are accepted. Windows commands have the `.exe` suffix.
-The library build uses the cached TypeScript 6.0.3 compiler offline to emit
+The library build uses the installed `typescript` package offline to emit
 public declarations. Per-member builds remain available for development.
 
 ## Publish

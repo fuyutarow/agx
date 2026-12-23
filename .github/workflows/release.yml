@@ -28,8 +28,6 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
-      # The library builder deliberately invokes the pinned compiler offline.
-      - run: bun x --bun --package typescript@6.0.3 tsc --version
       - name: Build, upload and verify release assets
         run: bun tools/release/ci.ts "$RELEASE_TAG"
         env:

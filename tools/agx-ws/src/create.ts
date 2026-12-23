@@ -325,13 +325,13 @@ async function resolveAddBase(
   if (remotes.length > 0 && noFetch) fetchSucceeded = false;
 
   let baseRef = trunk;
-  let selectedRev: string | undefined = baseRef;
+  let selectedRev = baseRef;
   let receiptRef = baseRef;
   if (remotes.length === 0) {
-    // Preserve jj workspace add's historical default parent when no remote exists.
+    // Name the parent: what jj takes without -r changed in 0.48 from @- to the closest immutable ancestor.
     // trunk() may resolve to root() even while the working copy has useful content.
     baseRef = "@";
-    selectedRev = undefined;
+    selectedRev = "@-";
     receiptRef = "jj default (@)";
   }
   if (remotes.length > 0) {

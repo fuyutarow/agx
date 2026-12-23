@@ -466,9 +466,17 @@ async function relativeDeclarations(types: string) {
   }
 }
 
+const LibraryManifest = z.looseObject({
+  dependencies: z.record(z.string(), z.string()).default({}),
+});
+const WorkspaceManifest = z.looseObject({
+  workspaces: z.looseObject({ catalog: z.record(z.string(), z.string()) }),
+});
+
 /** What a consumer installs: the built files, no path of this repository, no package that the build bundled. */
 function publishedManifest(
-  manifest: Record<string, unknown>,
+  manifest: z.output<typeof LibraryManifest>,
+  catalog: Record<string, string>,
   version: string,
   types: string,
 ) {
@@ -480,6 +488,13 @@ function publishedManifest(
   } = manifest;
   return {
     ...published,
+    // Outside this workspace nobody can resolve "catalog:".
+    dependencies: Object.fromEntries(
+      Object.entries(published.dependencies).map(([name, range]) => [
+        name,
+        range === "catalog:" ? (catalog[name] ?? range) : range,
+      ]),
+    ),
     version,
     types,
     exports: { ".": { types, import: "./index.js" } },
@@ -565,15 +580,21 @@ async function buildLibrary(
   );
   for (const file of ["package.json", "README.md", "CHANGELOG.md"])
     await copyFile(join(dir, file), join(stage, file));
-  const manifest = jsonOf(z.record(z.string(), z.unknown())).safeParse(
+  const manifest = jsonOf(LibraryManifest).safeParse(
     await Bun.file(join(stage, "package.json")).text(),
   );
   if (!manifest.success) return refuse("Invalid library manifest");
+  const workspace = jsonOf(WorkspaceManifest).safeParse(
+    await Bun.file(join(root, "package.json")).text(),
+  );
+  if (!workspace.success)
+    return refuse("The root package.json has no workspaces.catalog");
   await Bun.write(
     join(stage, "package.json"),
     JSON.stringify(
       publishedManifest(
         manifest.data,
+        workspace.data.workspaces.catalog,
         version,
         `./${relative(stage, declarationEntry)}`,
       ),
@@ -1104,34 +1125,10 @@ export async function machineSwap(
       `WARNING: tap formula workflow was not started: ${started.stderr}${started.stdout}\n`,
     );
   } else {
-    const listed = await execute(
-      [
-        "gh",
-        "run",
-        "list",
-        "--workflow",
-        "update-formulas.yml",
-        "--repo",
-        "fuyutarow/homebrew-tap",
-        "--branch",
-        "alpha",
-        "--limit",
-        "1",
-        "--json",
-        "url",
-      ],
-      root,
+    // The page, not a run: the newest run listed right after the start is often the previous one.
+    process.stdout.write(
+      "Tap formula workflow: https://github.com/fuyutarow/homebrew-tap/actions/workflows/update-formulas.yml\n",
     );
-    const urls = jsonOf(z.array(z.object({ url: z.url() }))).safeParse(
-      listed.stdout,
-    );
-    const url = urls.success ? urls.data[0]?.url : undefined;
-    if (listed.exit === 0 && url !== undefined)
-      process.stdout.write(`Tap formula workflow: ${url}\n`);
-    else
-      process.stderr.write(
-        `WARNING: tap formula workflow started, but its run URL was unavailable: ${listed.stderr}${listed.stdout}\n`,
-      );
   }
   const branch = await execute(
     ["gh", "api", "repos/fuyutarow/homebrew-tap", "--jq", ".default_branch"],

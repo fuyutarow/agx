@@ -1,3 +1,4 @@
+import workspace from "#package.json" with { type: "json" };
 import { Result } from "better-result";
 import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
@@ -84,7 +85,11 @@ async function fixture(pkg = "agx-status") {
   );
   await Bun.write(
     join(root, "package.json"),
-    '{"version":"99.99.99","imports":{"#tools/*":"./tools/*"}}',
+    JSON.stringify({
+      version: "99.99.99",
+      imports: { "#tools/*": "./tools/*" },
+      workspaces: { catalog: workspace.workspaces.catalog },
+    }),
   );
   await mkdir(join(root, "tools/release"), { recursive: true });
   for (const file of [
@@ -320,11 +325,7 @@ const installProductionRun: typeof productionRun = async (
     await record(cmd.slice(1));
     let urls: { url: string }[] = [];
     if (process.env["RELEASE_TEST_NO_RUN"] !== "1") {
-      const url =
-        cmd[cmd.indexOf("--workflow") + 1] === "update-formulas.yml"
-          ? "https://github.com/fuyutarow/homebrew-tap/actions/runs/456"
-          : "https://github.com/fuyutarow/agx/actions/runs/123";
-      urls = [{ url }];
+      urls = [{ url: "https://github.com/fuyutarow/agx/actions/runs/123" }];
     }
     return {
       exit: 0,
@@ -603,9 +604,7 @@ test("fake gh starts the tap formula workflow before brew and PATH checks", asyn
   const trigger = calls.findIndex((line) =>
     line.startsWith('["workflow","run"'),
   );
-  const runList = calls.findIndex((line) => line.startsWith('["run","list"'));
   expect(trigger).toBeGreaterThan(assetWait);
-  expect(runList).toBeGreaterThan(trigger);
   expect(calls[trigger]).toBe(
     JSON.stringify([
       "workflow",
@@ -1146,7 +1145,9 @@ test(
         (name) => name.startsWith("@types/") || name === "typescript",
       ),
     ).toStrictEqual([]);
-    expect(manifest.data.dependencies["zod"]).toBe("4.6.5");
+    expect(manifest.data.dependencies["zod"]).toBe(
+      workspace.workspaces.catalog.zod,
+    );
     expect(manifest.data.peerDependencies["@types/node"]).toBe("*");
     expect(manifest.data.peerDependenciesMeta["@types/node"]).toStrictEqual({
       optional: true,
@@ -1177,7 +1178,7 @@ test(
       },
       {
         name: "zod",
-        version: "4.6.5",
+        version: workspace.workspaces.catalog.zod,
         directory: join(repository, "node_modules/zod"),
       },
     ];

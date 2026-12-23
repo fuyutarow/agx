@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { cli } from "cleye";
 import { isAgxWorkspaceOf } from "@agx/agx-ws/workspace.ts";
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   filesets,
   jjChanged,
@@ -98,12 +99,11 @@ const root = rootRun.stdout.toString().trim();
 process.chdir(root);
 /** The main checkout an agx workspace belongs to, or undefined when `workspaceRoot` is not one. */
 function agxWorkspaceBacking(workspaceRoot: string): string | undefined {
-  const workspaceList = Bun.spawnSync(["jj", "workspace", "list"], {
-    cwd: workspaceRoot,
-    stdout: "pipe",
-    stderr: "pipe",
-    timeout: 10_000,
-  });
+  // A template, not the text for people: jj 0.48 prints "default (current): ..." there.
+  const workspaceList = Bun.spawnSync(
+    ["jj", "workspace", "list", "-T", 'json(self.root()) ++ "\\n"'],
+    { cwd: workspaceRoot, stdout: "pipe", stderr: "pipe", timeout: 10_000 },
+  );
   if (workspaceList.exitCode !== 0)
     die(
       `cannot inspect jj workspaces: ${workspaceList.stderr.toString().trim()}`,
@@ -112,23 +112,13 @@ function agxWorkspaceBacking(workspaceRoot: string): string | undefined {
   const current = resolve(workspaceRoot);
   for (const line of workspaceList.stdout.toString().split("\n")) {
     if (line.trim() === "") continue;
-    const separator = line.indexOf(":");
-    if (separator < 0) die(`cannot parse jj workspace entry: ${line}`, 1);
-    const name = line.slice(0, separator).trim();
-    const otherRoot = Bun.spawnSync(
-      ["jj", "workspace", "root", "--name", name],
-      { cwd: workspaceRoot, stdout: "pipe", stderr: "pipe", timeout: 10_000 },
-    );
-    if (otherRoot.exitCode !== 0)
-      die(
-        `cannot inspect jj workspace ${name}: ${otherRoot.stderr.toString().trim()}`,
-        1,
-      );
+    const other = jsonOf(z.string().nullable()).safeParse(line);
+    if (!other.success)
+      return die(`cannot parse jj workspace root: ${line}`, 1);
     // The layout agx ws add creates. The former `<repo>-arm-*` test matched no current workspace,
     // so a worker's commit in `<repo>.ws/ws_<slug>` could move trunk.
-    const otherWorkspace = otherRoot.stdout.toString().trim();
-    if (isAgxWorkspaceOf(otherWorkspace, current))
-      return resolve(otherWorkspace);
+    if (other.data !== null && isAgxWorkspaceOf(other.data, current))
+      return resolve(other.data);
   }
   return undefined;
 }
@@ -287,6 +277,15 @@ const drift =
 if (drift !== "" || (await at("@-")) !== base)
   die(
     "selected paths or parent changed during hook:pre-commit; rerun the gate",
+    1,
+  );
+// From jj 0.48 on, `bookmark set` moves a bookmark backwards or sideways with only a warning. Refuse before the commit.
+const leftBehind = (
+  await $`jj --ignore-working-copy log --no-graph -r ${`present(${bookmark}) ~ ::@-`} -T ${"commit_id.short()"}`.text()
+).trim();
+if (leftBehind !== "")
+  die(
+    `${bookmark} is at ${leftBehind}, which is not an ancestor of the working copy's parent; run \`mise run pull\` first`,
     1,
   );
 await $`jj commit -m ${msg} -- ${selection}`;
