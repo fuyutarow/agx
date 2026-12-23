@@ -469,7 +469,9 @@ test.each([false, true])(
       },
     ];
     let inheritedId: string | undefined;
-    for (const item of cases) {
+    // The compiled command proves that it runs without the source beside it; one case does. sandbox-resolution.test.ts holds
+    // the order of precedence, and the source command runs every case.
+    for (const item of compiled ? cases.slice(0, 1) : cases) {
       writeFileSync(
         f.ticket,
         ticketText("sandbox precedence").replace(
