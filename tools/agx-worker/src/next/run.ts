@@ -375,6 +375,7 @@ const runVerify = async (
       index < always.length ? ("[verify].always" as const) : undefined;
     const logPath = join(runDir, verifyLogName(round + 1, index));
     const fd = openSync(logPath, "w");
+    // eslint-disable-next-line agx/spawn-needs-bound -- by contract verification has no limit; `agx worker stop` ends it.
     const child = Bun.spawn(
       ["sh", "-c", 'exec 2>&1; sh -c "$1"', "agx-verify", cmd],
       {

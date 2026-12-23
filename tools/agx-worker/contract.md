@@ -380,6 +380,8 @@ its timeout. After the worker exits, effective `[verify].always` commands run in
 followed by the ticket's `verify` commands. Both use the same working directory, environment,
 per-command logs, exit classification and outcome handling; any nonzero verification exit
 prevents an `ok` outcome. As with ticket verification, all commands run even after a failure.
+Verification has no time limit: `timeout_s` bounds the worker, and only the ticket's author knows how long its checks take.
+While a command runs the run stays `running`; `agx worker stop <run>` ends one that does not finish.
 
 Repositories may declare `[verify]` with `always = ["command", "another command"]` in L1
 `agx.toml` or their XDG L2 repository override. The table is strict: only `always` is accepted,
