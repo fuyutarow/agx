@@ -3,7 +3,7 @@ export { loadRoster } from "#src/roster/load.ts";
 export type {
   Choice,
   Roster,
-  RosterLoad,
+  LoadedRoster,
   LoadRosterOptions,
 } from "#src/roster/load.ts";
 export type AutoPolicy = Roster["auto"];

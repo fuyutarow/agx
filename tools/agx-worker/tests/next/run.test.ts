@@ -555,8 +555,8 @@ describe("agx-worker run", () => {
       import.meta.url,
     );
     const roster = await loadRoster({ policyPath: policyExample.pathname });
-    if (!roster.ok) expect.unreachable(roster.error);
-    const targetDuration = roster.value.choice.find(
+    if (roster.isErr()) expect.unreachable(roster.error.message);
+    const targetDuration = roster.value.roster.choice.find(
       (row) => row.id === "luna-high",
     )?.aa_time_per_task_s;
     if (targetDuration === undefined)
@@ -566,7 +566,7 @@ describe("agx-worker run", () => {
       policyPath,
       readFileSync(policyExample, "utf8").replace(
         "exclude = []",
-        `exclude = ${JSON.stringify(roster.value.choice.filter((row) => row.aa_time_per_task_s === undefined || row.aa_time_per_task_s < targetDuration).map((row) => row.id))}`,
+        `exclude = ${JSON.stringify(roster.value.roster.choice.filter((row) => row.aa_time_per_task_s === undefined || row.aa_time_per_task_s < targetDuration).map((row) => row.id))}`,
       ),
     );
     const workerEnv = {

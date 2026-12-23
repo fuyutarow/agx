@@ -50,11 +50,11 @@ describe("repository [route] override", () => {
       `schema = 1\n[route]\nallow = ["claude-session"]\n`,
     );
     const loaded = await loadRoster({ catalogPath, policyPath, repoRoot });
-    expect(loaded.ok).toBe(true);
-    if (!loaded.ok) return;
-    expect(loaded.value.auto.routes).toEqual(["claude-session"]);
-    expect(Object.hasOwn(loaded.value, "default")).toBe(false);
-    expect(routeFilterLabel(loaded.value.auto)).toBe(
+    expect(loaded.isOk()).toBe(true);
+    if (loaded.isErr()) return;
+    expect(loaded.value.roster.auto.routes).toEqual(["claude-session"]);
+    expect(Object.hasOwn(loaded.value.roster, "default")).toBe(false);
+    expect(routeFilterLabel(loaded.value.roster.auto)).toBe(
       'routes=["claude-session"]',
     );
   });
@@ -70,10 +70,10 @@ describe("repository [route] override", () => {
       policyPath,
       repoRoot: await repoWith("schema = 1\n"),
     });
-    expect(loaded.ok && user.ok).toBe(true);
-    if (!loaded.ok || !user.ok) return;
-    expect(loaded.value.auto.on_window_exhausted).toEqual(
-      user.value.auto.on_window_exhausted,
+    expect(loaded.isOk() && user.isOk()).toBe(true);
+    if (loaded.isErr() || user.isErr()) return;
+    expect(loaded.value.roster.auto.on_window_exhausted).toEqual(
+      user.value.roster.auto.on_window_exhausted,
     );
   });
 
@@ -82,11 +82,13 @@ describe("repository [route] override", () => {
     const repoRoot = await repoWith("schema = 1\n");
     const loaded = await loadRoster({ catalogPath, policyPath, repoRoot });
     const user = await loadRoster({ catalogPath, policyPath });
-    expect(loaded.ok && user.ok).toBe(true);
-    if (!loaded.ok || !user.ok) return;
-    expect(user.value.auto.routes).not.toEqual(["claude-session"]);
-    expect(loaded.value.auto.routes).toEqual(user.value.auto.routes);
-    expect(Object.hasOwn(loaded.value, "default")).toBe(false);
+    expect(loaded.isOk() && user.isOk()).toBe(true);
+    if (loaded.isErr() || user.isErr()) return;
+    expect(user.value.roster.auto.routes).not.toEqual(["claude-session"]);
+    expect(loaded.value.roster.auto.routes).toEqual(
+      user.value.roster.auto.routes,
+    );
+    expect(Object.hasOwn(loaded.value.roster, "default")).toBe(false);
   });
 
   test("the override of one repo does not leak into another", async () => {
@@ -98,10 +100,12 @@ describe("repository [route] override", () => {
     const a = await loadRoster({ catalogPath, policyPath, repoRoot: repoA });
     const b = await loadRoster({ catalogPath, policyPath, repoRoot: repoB });
     const user = await loadRoster({ catalogPath, policyPath });
-    expect(a.ok && a.value.auto.routes).toEqual(["claude-session"]);
-    expect(user.ok && user.value.auto.routes).not.toEqual(["claude-session"]);
-    expect(b.ok && b.value.auto.routes).toEqual(
-      user.ok && user.value.auto.routes,
+    expect(a.isOk() && a.value.roster.auto.routes).toEqual(["claude-session"]);
+    expect(user.isOk() && user.value.roster.auto.routes).not.toEqual([
+      "claude-session",
+    ]);
+    expect(b.isOk() && b.value.roster.auto.routes).toEqual(
+      user.isOk() && user.value.roster.auto.routes,
     );
   });
 
@@ -113,10 +117,10 @@ describe("repository [route] override", () => {
         `schema = 1\n[route]\ndefault = ${value}\n`,
       );
       const loaded = await loadRoster({ catalogPath, policyPath, repoRoot });
-      expect(loaded.ok).toBe(false);
-      if (!loaded.ok) {
-        expect(loaded.error).toContain("route.default was removed");
-        expect(loaded.error).toContain(join(repoRoot, "agx.toml"));
+      expect(loaded.isOk()).toBe(false);
+      if (loaded.isErr()) {
+        expect(loaded.error.message).toContain("route.default was removed");
+        expect(loaded.error.message).toContain(join(repoRoot, "agx.toml"));
       }
     },
   );
@@ -135,10 +139,10 @@ describe("repository [route] override", () => {
       const policyPath = await userPolicy();
       const repoRoot = await repoWith(text);
       const loaded = await loadRoster({ catalogPath, policyPath, repoRoot });
-      expect(loaded.ok).toBe(false);
-      if (!loaded.ok) {
-        expect(loaded.error).toContain(message);
-        expect(loaded.error).toContain(join(repoRoot, "agx.toml"));
+      expect(loaded.isOk()).toBe(false);
+      if (loaded.isErr()) {
+        expect(loaded.error.message).toContain(message);
+        expect(loaded.error.message).toContain(join(repoRoot, "agx.toml"));
       }
     },
   );

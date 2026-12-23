@@ -1,5 +1,5 @@
+import { Result, TaggedError } from "better-result";
 import { z } from "#src/zod.ts";
-import type { Attempt } from "#src/attempt.ts";
 
 export const DoctorRecord = z.object({
   tool: z.string().min(1),
@@ -19,8 +19,15 @@ export const WorkspaceDoctorSummary = z.object({
 export type WorkspaceDoctorSummary = z.output<typeof WorkspaceDoctorSummary>;
 export type DoctorRecord = z.output<typeof DoctorRecord>;
 
+/** A classifier row does not have the published columns. */
+export class DoctorRowInvalid extends TaggedError("DoctorRowInvalid")<{
+  message: string;
+}> {}
+
 /** Keep classifier inventory columns internal; publish one validated JSONL shape. */
-export function doctorOutput(lines: string[]): Attempt<string> {
+export function doctorOutput(
+  lines: string[],
+): Result<string, DoctorRowInvalid> {
   const records: string[] = [];
   for (const line of lines) {
     const [tool, repo, object, finding, remedy] = line.split("\t");
@@ -33,11 +40,11 @@ export function doctorOutput(lines: string[]): Attempt<string> {
       finding,
       remedy,
     });
-    if (!parsed.success) return { ok: false, error: parsed.error };
+    if (!parsed.success)
+      return Result.err(
+        new DoctorRowInvalid({ message: parsed.error.message }),
+      );
     records.push(JSON.stringify(parsed.data));
   }
-  return {
-    ok: true,
-    value: records.length === 0 ? "" : `${records.join("\n")}\n`,
-  };
+  return Result.ok(records.length === 0 ? "" : `${records.join("\n")}\n`);
 }

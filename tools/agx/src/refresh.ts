@@ -1,8 +1,14 @@
+import { Result } from "better-result";
+import {
+  errorMessage,
+  onPath,
+  onPathAsync,
+  PathMissing,
+} from "@agx/shared/system.ts";
 import { Database } from "bun:sqlite";
 import { dlopen, FFIType, ptr, read as ffiRead } from "bun:ffi";
 import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { attempt } from "@agx/shared/attempt.ts";
 import {
   DoctorAggregate as BaseDoctorAggregate,
   doctorAggregatePath,
@@ -19,7 +25,7 @@ export const DoctorAggregate = BaseDoctorAggregate.extend({
       BaseDoctorAggregate.shape.members.element.extend({
         timed_out: z.boolean().optional(),
         deadline_ms: z.number().int().positive().optional(),
-        signal: z.string().nullable().optional(),
+        signal: z.union([z.string(), z.number()]).nullable().optional(),
       }),
     )
     .length(3),
@@ -34,18 +40,13 @@ export type DoctorResponse = z.output<typeof DoctorResponse>;
 const now = () => Temporal.Now.instant().epochMilliseconds;
 const queuePath = (env: NodeJS.ProcessEnv = process.env) =>
   join(stateDir(env), "doctor-refresh.sqlite");
-const errorCode = (error: unknown) =>
-  z.object({ code: z.string() }).safeParse(error);
 
 async function snapshot(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<DoctorAggregate | null | undefined> {
-  const text = await attempt(() => Bun.file(doctorAggregatePath(env)).text());
-  if (!text.ok) {
-    const parsed = errorCode(text.error);
-    if (parsed.success && parsed.data.code === "ENOENT") return undefined;
-    return null;
-  }
+  const path = doctorAggregatePath(env);
+  const text = await onPathAsync(path, async () => Bun.file(path).text());
+  if (text.isErr()) return PathMissing.is(text.error) ? undefined : null;
   const parsed = jsonOf(DoctorAggregate).safeParse(text.value);
   return parsed.success ? parsed.data : null;
 }
@@ -100,7 +101,7 @@ async function readResponse(
   env: NodeJS.ProcessEnv,
 ): Promise<DoctorResponse | null | undefined> {
   if (!(await Bun.file(queuePath(env)).exists())) return undefined;
-  const result = await attempt(() => {
+  const result = onPath(queuePath(env), () => {
     using db = new Database(queuePath(env), { readonly: true });
     return db
       .query<{ response: string | null }, []>(
@@ -108,7 +109,7 @@ async function readResponse(
       )
       .get()?.response;
   });
-  if (!result.ok) return null;
+  if (result.isErr()) return null;
   if (result.value === null || result.value === undefined) return undefined;
   const parsed = jsonOf(DoctorResponse).safeParse(result.value);
   return parsed.success ? parsed.data : null;
@@ -119,7 +120,7 @@ type Collection = (timeout: number) => Promise<DoctorAggregate>;
 async function publish(response: DoctorResponse) {
   const path = doctorAggregatePath();
   const temp = `${path}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  const result = await attempt(async () => {
+  const result = await onPathAsync(path, async () => {
     await writeFile(temp, `${JSON.stringify(response)}\n`, {
       flag: "wx",
       mode: 0o600,
@@ -138,7 +139,7 @@ async function collectAndPublish(
   const good = await snapshot();
   if (performance.now() >= deadline)
     return failure(good, "refresh deadline exceeded");
-  const collected = await attempt(() =>
+  const collected = await Result.tryPromise(async () =>
     collect(
       Math.max(
         1,
@@ -146,8 +147,11 @@ async function collectAndPublish(
       ),
     ),
   );
-  if (!collected.ok)
-    return failure(good, `refresh failed: ${String(collected.error)}`);
+  if (collected.isErr())
+    return failure(
+      good,
+      `refresh failed: ${errorMessage(collected.error.cause)}`,
+    );
   const aggregate = collected.value;
   if (performance.now() >= deadline)
     return failure(good, "refresh deadline exceeded", aggregate);
@@ -160,11 +164,11 @@ async function collectAndPublish(
     last_good_at: aggregate.captured_at,
   };
   const published = await publish(response);
-  return published.ok
+  return published.isOk()
     ? response
     : failure(
         good,
-        `snapshot publication failed: ${String(published.error)}`,
+        `snapshot publication failed: ${published.error.message}`,
         aggregate,
       );
 }
@@ -177,7 +181,7 @@ export async function refreshDoctor(
   beforeLock?: () => Promise<void>,
 ): Promise<DoctorResponse> {
   const deadline = performance.now() + deadlineMs;
-  const result = await attempt(async () => {
+  const result = await Result.tryPromise(async () => {
     // Bun's process.hrtime has a process-local origin; clock_gettime is shared.
     const clock = dlopen(
       process.platform === "darwin" ? "libSystem.B.dylib" : "libc.so.6",
@@ -291,10 +295,10 @@ export async function refreshDoctor(
     );
     return response;
   });
-  return result.ok
+  return result.isOk()
     ? result.value
     : failure(
         await snapshot(),
-        `refresh coordination failed: ${String(result.error)}`,
+        `refresh coordination failed: ${errorMessage(result.error.cause)}`,
       );
 }

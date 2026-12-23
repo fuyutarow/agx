@@ -74,6 +74,7 @@ import { loadRoster, routeFilterLabel } from "#src/roster/index.ts";
 import {
   earlyQuitRows,
   preflight,
+  failureTexts,
   printPreflightFailures,
   recordRefusal,
 } from "#src/next/preflight.ts";
@@ -421,12 +422,12 @@ export async function check(flags: Flags): Promise<number> {
       recordRefusal(path, cwd, inspected.bytes, inspected.failures);
     if (flags.json === true)
       process.stdout.write(
-        `${JSON.stringify({ ok: false, violations: inspected.failures.map(String) })}\n`,
+        `${JSON.stringify({ ok: false, violations: failureTexts(inspected.failures) })}\n`,
       );
     return printPreflightFailures(inspected.failures);
   }
   const { ticket, loaded } = inspected;
-  if (ticket === undefined || !loaded.ok)
+  if (ticket === undefined || loaded.isErr())
     return fatal("preflight did not resolve ticket and roster");
   await overlapWarnings(ticket.writes, inspected.ctx?.root ?? cwd);
   if (flags.skipRouting === true) {
@@ -476,7 +477,7 @@ export async function check(flags: Flags): Promise<number> {
     return 0;
   }
   process.stdout.write(
-    `OK ticket=${ticket.name ?? basename(path, ".md")} cwd=${cwd} ${routeFilterLabel(loaded.value.auto)}\n`,
+    `OK ticket=${ticket.name ?? basename(path, ".md")} cwd=${cwd} ${routeFilterLabel(loaded.value.roster.auto)}\n`,
   );
   if (inspected.pinned !== undefined && inspected.pinned !== null)
     process.stdout.write(
@@ -557,11 +558,12 @@ async function runUnguarded(flags: Flags): Promise<number> {
     audit.outcome_kind = "held";
     audit.reason =
       inspected.temporary?.message ??
-      (inspected.failures ?? []).map(String).join("; ");
-    if (inspected.loaded?.ok === true) {
-      audit.policy_version = inspected.loaded.provenance.policy_version;
-      audit.catalog_version = inspected.loaded.provenance.catalog_version;
-      audit.pick_temperature = inspected.loaded.value.auto.pick_temperature;
+      failureTexts(inspected.failures ?? []).join("; ");
+    if (inspected.loaded?.isOk() === true) {
+      audit.policy_version = inspected.loaded.value.provenance.policy_version;
+      audit.catalog_version = inspected.loaded.value.provenance.catalog_version;
+      audit.pick_temperature =
+        inspected.loaded.value.roster.auto.pick_temperature;
     }
     recordRoutingPick(null, "preflight-refusal", audit, "refusal");
   }
@@ -683,8 +685,11 @@ async function runUnguarded(flags: Flags): Promise<number> {
     return fatal(selectedRoute.message, selectedRoute.exitCode);
   }
   const loadedPolicy = await loadRoster({ repoRoot: cwd });
-  if (!loadedPolicy.ok)
-    return fatal(`cannot read dispatch roster: ${loadedPolicy.error}`, 2);
+  if (loadedPolicy.isErr())
+    return fatal(
+      `cannot read dispatch roster: ${loadedPolicy.error.message}`,
+      2,
+    );
   const row = selectedRoute.row;
   let activeRow = row;
   const attemptedRows = [row.id];
@@ -1103,9 +1108,9 @@ async function runUnguarded(flags: Flags): Promise<number> {
         : []),
       ...(claudeSettings === undefined ? [] : ["--settings", claudeSettings]),
       "--max-turns",
-      String(loadedPolicy.value.claude_run.max_turns),
+      String(loadedPolicy.value.roster.claude_run.max_turns),
       "--max-budget-usd",
-      String(loadedPolicy.value.claude_run.max_budget_usd),
+      String(loadedPolicy.value.roster.claude_run.max_budget_usd),
       "--route",
       activeRow.route,
       "--timeout-ms",

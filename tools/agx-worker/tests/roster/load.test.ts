@@ -30,10 +30,10 @@ describe("roster loader", () => {
   test("default may be omitted and is omitted from JSON", async () => {
     const example = await readFile(examplePath, "utf8");
     const result = await withPolicy(example);
-    expect(result.ok).toBe(true);
-    if (result.ok) {
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
       const serialized = jsonOf(z.record(z.string(), z.unknown())).safeParse(
-        JSON.stringify(result.value),
+        JSON.stringify(result.value.roster),
       );
       expect(serialized.success).toBe(true);
       if (serialized.success)
@@ -46,11 +46,11 @@ describe("roster loader", () => {
     const result = await withPolicy(
       example.replace("exclude = []", 'exclude = ["luna-low"]'),
     );
-    expect(result.ok).toBe(true);
-    if (result.ok)
-      expect(result.value.choice.some((row) => row.id === "luna-low")).toBe(
-        false,
-      );
+    expect(result.isOk()).toBe(true);
+    if (result.isOk())
+      expect(
+        result.value.roster.choice.some((row) => row.id === "luna-low"),
+      ).toBe(false);
   });
 
   test("unknown policy keys are rejected", async () => {
@@ -58,21 +58,22 @@ describe("roster loader", () => {
     const result = await withPolicy(
       example.replace("[route]\n", "[route]\nunknown = true\n"),
     );
-    expect(result.ok).toBe(false);
+    expect(result.isOk()).toBe(false);
   });
 
   test("missing policy schema is rejected", async () => {
     const example = await readFile(examplePath, "utf8");
     const result = await withPolicy(example.replace("schema = 1\n", ""));
-    expect(result.ok).toBe(false);
+    expect(result.isOk()).toBe(false);
   });
 
   test("the shipped policy example sets no route default", async () => {
     const example = await readFile(examplePath, "utf8");
     expect(example).not.toMatch(/^default\s*=/mu);
     const result = await withPolicy(example);
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(Object.hasOwn(result.value, "default")).toBe(false);
+    expect(result.isOk()).toBe(true);
+    if (result.isOk())
+      expect(Object.hasOwn(result.value.roster, "default")).toBe(false);
   });
 
   test.each(['"luna-high"', '"missing-row"', '""'])(
@@ -82,9 +83,9 @@ describe("roster loader", () => {
       const result = await withPolicy(
         example.replace("[route]\n", `[route]\ndefault = ${value}\n`),
       );
-      expect(result.ok).toBe(false);
-      if (!result.ok)
-        expect(result.error).toContain("route.default was removed");
+      expect(result.isOk()).toBe(false);
+      if (result.isErr())
+        expect(result.error.message).toContain("route.default was removed");
     },
   );
 
@@ -93,7 +94,7 @@ describe("roster loader", () => {
     const result = await withPolicy(
       example.replace("[route]\n", "[route]\nprice_in = 999\n"),
     );
-    expect(result.ok).toBe(false);
+    expect(result.isOk()).toBe(false);
   });
 
   test("a user allow of claude loads without any default", async () => {
@@ -104,8 +105,9 @@ describe("roster loader", () => {
         'allow = ["claude-session"]',
       ),
     );
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.value.auto.routes).toEqual(["claude-session"]);
+    expect(result.isOk()).toBe(true);
+    if (result.isOk())
+      expect(result.value.roster.auto.routes).toEqual(["claude-session"]);
   });
 
   test("excluding a row removes it without a default to repair", async () => {
@@ -113,10 +115,10 @@ describe("roster loader", () => {
     const result = await withPolicy(
       example.replace("exclude = []", 'exclude = ["luna-high"]'),
     );
-    expect(result.ok).toBe(true);
-    if (result.ok)
-      expect(result.value.choice.some((row) => row.id === "luna-high")).toBe(
-        false,
-      );
+    expect(result.isOk()).toBe(true);
+    if (result.isOk())
+      expect(
+        result.value.roster.choice.some((row) => row.id === "luna-high"),
+      ).toBe(false);
   });
 });

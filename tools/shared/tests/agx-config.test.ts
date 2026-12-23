@@ -1,3 +1,4 @@
+import { Result } from "better-result";
 import { afterEach, expect, test } from "bun:test";
 import {
   mkdir,
@@ -12,7 +13,8 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  AgxConfigError,
+  ConfigInvalid,
+  InspectionUnavailable,
   listAgxRepos,
   normalizeTomlIntegers,
   resolveAgxConfig,
@@ -111,16 +113,16 @@ async function gitFixture(policy?: string) {
 
 const home = async (root: string) => {
   const result = await resolveAgxConfig(root);
-  expect(result.ok, result.ok ? "" : String(result.error)).toBe(true);
-  return result.ok ? result.value.tickets : undefined;
+  expect(result.isOk(), result.isOk() ? "" : result.error.message).toBe(true);
+  return result.isOk() ? result.value.tickets : undefined;
 };
 test("defaults without files and schema-only policy", async () => {
   for (const policy of [undefined, "schema = 1\n"]) {
     const f = await fixture(policy);
     expect(await home(f.root)).toBe(join(f.root, ".agents/tickets"));
     const result = await resolveAgxConfig(f.root);
-    expect(result.ok).toBe(true);
-    if (result.ok)
+    expect(result.isOk()).toBe(true);
+    if (result.isOk())
       expect(result.value).toMatchObject({
         policySource:
           policy === undefined
@@ -140,8 +142,9 @@ test.each(['commands = ["true"]', "commands = []"])(
   async (declaration) => {
     const f = await fixture(`schema = 1\n[check]\n${declaration}\n`);
     const result = await resolveAgxConfig(f.root);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(String(result.error)).toContain("check.timeout_ms");
+    expect(result.isOk()).toBe(false);
+    if (result.isErr())
+      expect(result.error.message).toContain("check.timeout_ms");
   },
 );
 test("config contract: a schema = 1 agx.toml with [ws] is accepted", async () => {
@@ -149,8 +152,8 @@ test("config contract: a schema = 1 agx.toml with [ws] is accepted", async () =>
     'schema = 1\n\n[ws]\nready = ["mise run check"]\ntrunk = "alpha"\n',
   );
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok, result.ok ? "" : String(result.error)).toBe(true);
-  if (result.ok)
+  expect(result.isOk(), result.isOk() ? "" : result.error.message).toBe(true);
+  if (result.isOk())
     expect(result.value).toMatchObject({
       ready: ["mise run check"],
       trunk: "alpha",
@@ -162,8 +165,8 @@ test("config contract: [ws] accepts ready, trunk, keep and regenerable", async (
     '# repository policy\nschema = 1\n\n# workspace policy\n[ws]\nready = ["mise run check"]\ntrunk = "trunk()"\nkeep = ["ws_safe"]\nregenerable = [".rumdl_cache/"]\n',
   );
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok, result.ok ? "" : String(result.error)).toBe(true);
-  if (result.ok)
+  expect(result.isOk(), result.isOk() ? "" : result.error.message).toBe(true);
+  if (result.isOk())
     expect(result.value).toMatchObject({
       ready: ["mise run check"],
       trunk: "trunk()",
@@ -174,36 +177,36 @@ test("config contract: [ws] accepts ready, trunk, keep and regenerable", async (
 test("config contract: an unknown [ws] key is named with its path", async () => {
   const f = await fixture("schema = 1\n[ws]\nunknown = true\n");
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(false);
-  if (!result.ok) {
-    expect(String(result.error)).toContain("agx.toml at main ");
-    expect(String(result.error)).toContain("ws.unknown: unknown key");
-    expect(String(result.error)).not.toContain("schema");
+  expect(result.isOk()).toBe(false);
+  if (result.isErr()) {
+    expect(result.error.message).toContain("agx.toml at main ");
+    expect(result.error.message).toContain("ws.unknown: unknown key");
+    expect(result.error.message).not.toContain("schema");
   }
 });
 test("config contract: missing and wrong schema name the expected value", async () => {
   const missingFixture = await fixture('[ws]\nready = ["mise run check"]\n');
   const missing = await resolveAgxConfig(missingFixture.root);
-  expect(missing.ok).toBe(false);
-  if (!missing.ok) {
-    expect(String(missing.error)).toContain("agx.toml at main ");
-    expect(String(missing.error)).toContain(
+  expect(missing.isOk()).toBe(false);
+  if (missing.isErr()) {
+    expect(missing.error.message).toContain("agx.toml at main ");
+    expect(missing.error.message).toContain(
       "missing required schema; expected schema = 1",
     );
-    expect(String(missing.error)).not.toContain("unsupported schema");
+    expect(missing.error.message).not.toContain("unsupported schema");
   }
 
   const wrongFixture = await fixture(
     'schema = 2\n[ws]\nready = ["mise run check"]\n',
   );
   const wrong = await resolveAgxConfig(wrongFixture.root);
-  expect(wrong.ok).toBe(false);
-  if (!wrong.ok) {
-    expect(String(wrong.error)).toContain("agx.toml at main ");
-    expect(String(wrong.error)).toContain(
+  expect(wrong.isOk()).toBe(false);
+  if (wrong.isErr()) {
+    expect(wrong.error.message).toContain("agx.toml at main ");
+    expect(wrong.error.message).toContain(
       "unsupported schema 2; expected schema = 1",
     );
-    expect(String(wrong.error)).not.toContain("missing required schema");
+    expect(wrong.error.message).not.toContain("missing required schema");
   }
 });
 test("config contract: refusal names committed revision when working copy differs", async () => {
@@ -221,14 +224,14 @@ test("config contract: refusal names committed revision when working copy differ
   expect(revision).toMatch(/^main [a-f0-9]{8}$/u);
 
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(false);
-  if (!result.ok) {
-    expect(String(result.error)).toContain(`agx.toml at ${revision}`);
-    expect(String(result.error)).toContain(
+  expect(result.isOk()).toBe(false);
+  if (result.isErr()) {
+    expect(result.error.message).toContain(`agx.toml at ${revision}`);
+    expect(result.error.message).toContain(
       "working copy differs from this revision",
     );
-    expect(String(result.error)).toContain("working copy policy is not read");
-    expect(String(result.error)).toContain(
+    expect(result.error.message).toContain("working copy policy is not read");
+    expect(result.error.message).toContain(
       "missing required schema; expected schema = 1",
     );
   }
@@ -236,10 +239,10 @@ test("config contract: refusal names committed revision when working copy differ
 test("config contract: schema = 2 is refused", async () => {
   const f = await fixture('schema = 2\n\n[ws]\nready = ["mise run check"]\n');
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(false);
-  if (!result.ok) {
-    expect(result.error).toBeInstanceOf(AgxConfigError);
-    expect(String(result.error)).toContain("schema");
+  expect(result.isOk()).toBe(false);
+  if (result.isErr()) {
+    expect(result.error).toBeInstanceOf(ConfigInvalid);
+    expect(result.error.message).toContain("schema");
   }
 });
 test("TOML decode normalizes nested safe integer values", () => {
@@ -254,8 +257,8 @@ test("verify.always replaces by key from L1 to L2, including an empty override",
   );
   const commands = async () => {
     const result = await resolveAgxConfig(f.root);
-    expect(result.ok).toBe(true);
-    return result.ok ? result.value.verifyAlways : undefined;
+    expect(result.isOk()).toBe(true);
+    return result.isOk() ? result.value.verifyAlways : undefined;
   };
   expect(await commands()).toEqual(["first", "second"]);
   await f.writeLocal('schema = 1\n[verify]\nalways = ["local"]\n');
@@ -269,8 +272,8 @@ test("L2 can declare verify.always without L1", async () => {
   const f = await fixture();
   await f.writeLocal('schema = 1\n[verify]\nalways = ["local"]\n');
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(true);
-  if (result.ok) expect(result.value.verifyAlways).toEqual(["local"]);
+  expect(result.isOk()).toBe(true);
+  if (result.isOk()) expect(result.value.verifyAlways).toEqual(["local"]);
 });
 test.each([
   'verify = "wrong"',
@@ -288,10 +291,10 @@ test.each([
       `schema = 1\n${layer === "L2" ? table : '[verify]\nalways = ["valid override"]'}\n`,
     );
     const result = await resolveAgxConfig(f.root);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBeInstanceOf(AgxConfigError);
-      expect(String(result.error)).toContain(
+    expect(result.isOk()).toBe(false);
+    if (result.isErr()) {
+      expect(result.error).toBeInstanceOf(ConfigInvalid);
+      expect(result.error.message).toContain(
         layer === "L1" ? "agx.toml" : "repo.toml",
       );
     }
@@ -302,8 +305,8 @@ test("ws contract: agx.toml [ws] is the only policy", async () => {
     'schema = 1\n[ws]\nready = ["l1 one", "l1 two"]\ntrunk = "alpha"\nkeep = ["l1 keep", "shared"]\nregenerable = ["build/generated"]\n',
   );
   let result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(true);
-  if (result.ok)
+  expect(result.isOk()).toBe(true);
+  if (result.isOk())
     expect(result.value).toMatchObject({
       ready: ["l1 one", "l1 two"],
       trunk: "alpha",
@@ -316,8 +319,8 @@ test("ws contract: agx.toml [ws] is the only policy", async () => {
     'schema = 1\n[ws]\nready = ["l2"]\nkeep = ["l2 keep", "shared"]\n',
   );
   result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(true);
-  if (result.ok)
+  expect(result.isOk()).toBe(true);
+  if (result.isOk())
     expect(result.value).toMatchObject({
       ready: ["l2"],
       trunk: "alpha",
@@ -327,8 +330,8 @@ test("ws contract: agx.toml [ws] is the only policy", async () => {
 
   await f.writeLocal('schema = 1\n[ws]\nkeep = ["still kept"]\n');
   result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(true);
-  if (result.ok)
+  expect(result.isOk()).toBe(true);
+  if (result.isOk())
     expect(result.value).toMatchObject({
       ready: ["l1 one", "l1 two"],
       trunk: "alpha",
@@ -342,11 +345,11 @@ test.each(['trunk = "main"', 'regenerable = ["build"]'])(
     const f = await fixture();
     await f.writeLocal(`schema = 1\n[ws]\n${setting}\n`);
     const result = await resolveAgxConfig(f.root);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBeInstanceOf(AgxConfigError);
-      expect(String(result.error)).toContain(setting.split(" ")[0] ?? setting);
-      expect(String(result.error)).toContain("repo.toml");
+    expect(result.isOk()).toBe(false);
+    if (result.isErr()) {
+      expect(result.error).toBeInstanceOf(ConfigInvalid);
+      expect(result.error.message).toContain(setting.split(" ")[0] ?? setting);
+      expect(result.error.message).toContain("repo.toml");
     }
   },
 );
@@ -372,8 +375,8 @@ test("config contract: an untracked agx.toml is the policy when trunk has none",
     'schema = 1\n[ws]\nready = ["mise trust", "bun install"]\n',
   );
   const result = await resolveAgxConfig(f.root, { vcs: "git" });
-  expect(result.ok, result.ok ? "" : String(result.error)).toBe(true);
-  if (result.ok)
+  expect(result.isOk(), result.isOk() ? "" : result.error.message).toBe(true);
+  if (result.isOk())
     expect(result.value).toMatchObject({
       policySource: "agx.toml (untracked, default workspace; trunk has none)",
       ready: ["mise trust", "bun install"],
@@ -396,8 +399,8 @@ test("config contract: trunk agx.toml wins over an untracked working copy", asyn
     'schema = 1\n[ws]\nready = ["local setup"]\n',
   );
   const result = await resolveAgxConfig(secondary);
-  expect(result.ok, result.ok ? "" : String(result.error)).toBe(true);
-  if (result.ok)
+  expect(result.isOk(), result.isOk() ? "" : result.error.message).toBe(true);
+  if (result.isOk())
     expect(result.value).toMatchObject({
       policySource: "agx.toml (trunk)",
       ready: ["trunk setup"],
@@ -410,8 +413,8 @@ test("config contract: an uncommitted edit to a tracked agx.toml is not read", a
     'schema = 1\n[ws]\nready = ["uncommitted setup"]\n',
   );
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok, result.ok ? "" : String(result.error)).toBe(true);
-  if (result.ok)
+  expect(result.isOk(), result.isOk() ? "" : result.error.message).toBe(true);
+  if (result.isOk())
     expect(result.value).toMatchObject({
       policySource: "agx.toml (trunk)",
       ready: ["trunk setup"],
@@ -485,10 +488,10 @@ test.each(["working", "trunk", "recorded-workspace", "secondary"])(
       await unlink(path);
     }
     const result = await resolveAgxConfig(root);
-    expect(result.ok).toBe(where !== "trunk");
-    if (!result.ok) {
-      expect(result.error).toBeInstanceOf(AgxConfigError);
-      expect(String(result.error)).toContain(
+    expect(result.isOk()).toBe(where !== "trunk");
+    if (result.isErr()) {
+      expect(result.error).toBeInstanceOf(ConfigInvalid);
+      expect(result.error.message).toContain(
         `${f.root}/.agx.toml is retired; rename it: mv .agx.toml agx.toml (machine-local absolute paths go in $XDG_CONFIG_HOME/agx/repos/<name>.toml (default ~/.config/agx/repos/<name>.toml) with root = ${JSON.stringify(f.root)})`,
       );
     }
@@ -514,40 +517,40 @@ test.each([
   // L2 must not hide invalid L1.
   await f.writeLocal('schema = 1\ntickets = "override"\n');
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(false);
-  if (!result.ok) {
-    expect(result.error).toBeInstanceOf(AgxConfigError);
-    expect(String(result.error)).toContain(message);
-    expect(String(result.error)).toContain("agx.toml at main ");
-    expect(String(result.error)).not.toContain("\n");
+  expect(result.isOk()).toBe(false);
+  if (result.isErr()) {
+    expect(result.error).toBeInstanceOf(ConfigInvalid);
+    expect(result.error.message).toContain(message);
+    expect(result.error.message).toContain("agx.toml at main ");
+    expect(result.error.message).not.toContain("\n");
   }
 });
 test("repository [route] parses allow", async () => {
   const f = await fixture('schema = 1\n[route]\nallow = ["claude-session"]\n');
   const result = await resolveAgxConfigWithProvenance(f.root);
-  expect(result.ok).toBe(true);
-  if (result.ok)
+  expect(result.isOk()).toBe(true);
+  if (result.isOk())
     expect(result.value.repoRoute).toEqual({ allow: ["claude-session"] });
 });
 test("repository [route] accepts an omitted default", async () => {
   const f = await fixture('schema = 1\n[route]\nallow = ["claude-session"]\n');
   const result = await resolveAgxConfigWithProvenance(f.root);
-  expect(result.ok).toBe(true);
-  if (result.ok)
+  expect(result.isOk()).toBe(true);
+  if (result.isOk())
     expect(result.value.repoRoute).toEqual({ allow: ["claude-session"] });
 });
 test("repository [worker] sandbox is read from L1; absent means no repository default", async () => {
   const declared = await fixture('schema = 1\n[worker]\nsandbox = "none"\n');
   const result = await resolveAgxConfigWithProvenance(declared.root);
-  expect(result.ok).toBe(true);
-  if (result.ok) {
+  expect(result.isOk()).toBe(true);
+  if (result.isOk()) {
     expect(result.value.workerSandbox).toBe("none");
     expect(result.value.valueLayers["worker.sandbox"]).toBe("L1");
   }
   const absent = await fixture("schema = 1\n");
   const bare = await resolveAgxConfigWithProvenance(absent.root);
-  expect(bare.ok).toBe(true);
-  if (bare.ok) {
+  expect(bare.isOk()).toBe(true);
+  if (bare.isOk()) {
     expect(bare.value.workerSandbox).toBeUndefined();
     expect(bare.value.valueLayers["worker.sandbox"]).toBe("default");
   }
@@ -557,8 +560,8 @@ test("repository [worker] write_vcs_store and writable are read from L1 with ~/ 
     'schema = 1\n[worker]\nwrite_vcs_store = true\nwritable = ["~/.cache/fd", "/srv/data"]\n',
   );
   const result = await resolveAgxConfigWithProvenance(declared.root);
-  expect(result.ok).toBe(true);
-  if (result.ok) {
+  expect(result.isOk()).toBe(true);
+  if (result.isOk()) {
     expect(result.value.workerWriteVcsStore).toBe(true);
     expect(result.value.workerWritable).toEqual([
       join(homedir(), ".cache/fd"),
@@ -569,8 +572,8 @@ test("repository [worker] write_vcs_store and writable are read from L1 with ~/ 
   }
   const absent = await fixture("schema = 1\n");
   const bare = await resolveAgxConfigWithProvenance(absent.root);
-  expect(bare.ok).toBe(true);
-  if (bare.ok) {
+  expect(bare.isOk()).toBe(true);
+  if (bare.isOk()) {
     expect(bare.value.workerWriteVcsStore).toBe(false);
     expect(bare.value.workerWritable).toEqual([]);
   }
@@ -583,14 +586,14 @@ test.each([
 ])("rejects invalid repository [worker]: %s", async (worker, message) => {
   const f = await fixture(`schema = 1\n${worker}`);
   const result = await resolveAgxConfigWithProvenance(f.root);
-  expect(result.ok).toBe(false);
-  if (!result.ok) expect(String(result.error)).toContain(message);
+  expect(result.isOk()).toBe(false);
+  if (result.isErr()) expect(result.error.message).toContain(message);
 });
 test("an absent repository [route] leaves repoRoute undefined", async () => {
   const f = await fixture("schema = 1\n");
   const result = await resolveAgxConfigWithProvenance(f.root);
-  expect(result.ok).toBe(true);
-  if (result.ok) expect(result.value.repoRoute).toBeUndefined();
+  expect(result.isOk()).toBe(true);
+  if (result.isOk()) expect(result.value.repoRoute).toBeUndefined();
 });
 test.each([
   ['[route]\nallow = ["gemini"]\n', "route.allow"],
@@ -602,10 +605,10 @@ test.each([
 ])("rejects invalid repository [route]: %s", async (route, message) => {
   const f = await fixture(`schema = 1\n${route}`);
   const result = await resolveAgxConfigWithProvenance(f.root);
-  expect(result.ok).toBe(false);
-  if (!result.ok) {
-    expect(String(result.error)).toContain(message);
-    expect(String(result.error)).toContain("agx.toml at main ");
+  expect(result.isOk()).toBe(false);
+  if (result.isErr()) {
+    expect(result.error.message).toContain(message);
+    expect(result.error.message).toContain("agx.toml at main ");
   }
 });
 
@@ -621,8 +624,8 @@ test.each([
   const f = await fixture();
   await f.writeLocal(local);
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(false);
-  if (!result.ok) expect(String(result.error)).toContain(message);
+  expect(result.isOk()).toBe(false);
+  if (result.isErr()) expect(result.error.message).toContain(message);
 });
 
 test("L2 works without L1, ignores other roots, and rejects duplicate claims", async () => {
@@ -639,9 +642,9 @@ test("L2 works without L1, ignores other roots, and rejects duplicate claims", a
     await readFile(f.local, "utf8"),
   );
   const result = await resolveAgxConfig(f.root);
-  expect(result.ok).toBe(false);
-  if (!result.ok)
-    expect(String(result.error)).toContain("two files claim root");
+  expect(result.isOk()).toBe(false);
+  if (result.isErr())
+    expect(result.error.message).toContain("two files claim root");
 });
 
 test.each(["", 'root = "relative"\n'])(
@@ -650,8 +653,8 @@ test.each(["", 'root = "relative"\n'])(
     const f = await fixture();
     await writeFile(f.local, `schema = 1\n${root}tickets = "selected"\n`);
     const result = await resolveAgxConfig(f.root);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(String(result.error)).toContain("root");
+    expect(result.isOk()).toBe(false);
+    if (result.isErr()) expect(result.error.message).toContain("root");
   },
 );
 
@@ -695,27 +698,27 @@ test("silent config command failure includes command, cwd and child exit", async
   const result = await resolveAgxConfig(f.root).finally(() => {
     process.env.PATH = originalPath;
   });
-  expect(result.ok).toBe(false);
-  if (!result.ok) {
-    expect(String(result.error)).toContain(
+  expect(result.isOk()).toBe(false);
+  if (result.isErr()) {
+    expect(result.error.message).toContain(
       '"workspace","root","--name","default"',
     );
-    expect(String(result.error)).toContain(f.root);
-    expect(String(result.error)).toContain("exited 9: no stderr");
+    expect(result.error.message).toContain(f.root);
+    expect(result.error.message).toContain("exited 9: no stderr");
   }
 });
 
 test("config read expiry carries its named operational timeout", async () => {
-  const { readCommand, InspectionTimeout } = await import("#src/agx-config.ts");
+  const { readCommand } = await import("#src/agx-config.ts");
   const f = await fixture();
   const argv = [process.execPath, "-e", "await Bun.sleep(5000)"];
   const result = await readCommand(argv, f.root, 20);
-  expect(result.ok).toBe(false);
-  if (!result.ok) {
-    expect(result.error).toBeInstanceOf(InspectionTimeout);
-    expect(String(result.error)).toContain("CONFIG_READ_TIMEOUT_MS=20ms");
-    expect(String(result.error)).toContain(JSON.stringify(argv));
-    expect(String(result.error)).toContain(`cwd=${f.root}`);
+  expect(result.isOk()).toBe(false);
+  if (result.isErr()) {
+    expect(result.error).toBeInstanceOf(InspectionUnavailable);
+    expect(result.error.message).toContain("CONFIG_READ_TIMEOUT_MS=20ms");
+    expect(result.error.message).toContain(JSON.stringify(argv));
+    expect(result.error.message).toContain(`cwd=${f.root}`);
   }
 });
 
@@ -729,7 +732,7 @@ async function listingFixture() {
 
 test("L2 listing is empty without its directory and names sorted files by their stems", async () => {
   const { parent, directory } = await listingFixture();
-  expect(await listAgxRepos()).toEqual({ ok: true, value: [] });
+  expect(await listAgxRepos()).toEqual(Result.ok([]));
   await mkdir(directory, { recursive: true });
   const first = {
     schema: 1,
@@ -752,9 +755,8 @@ test("L2 listing is empty without its directory and names sorted files by their 
   await symlink(target, join(directory, "alpha.toml"));
   await writeFile(join(directory, "ignored.txt"), "invalid");
   await mkdir(join(directory, "ignored.toml"));
-  expect(await listAgxRepos()).toEqual({
-    ok: true,
-    value: [
+  expect(await listAgxRepos()).toEqual(
+    Result.ok([
       {
         name: "alpha",
         path: join(directory, "alpha.toml"),
@@ -767,8 +769,8 @@ test("L2 listing is empty without its directory and names sorted files by their 
         root: first.root,
         config: first,
       },
-    ],
-  });
+    ]),
+  );
 });
 
 test.each([
@@ -796,11 +798,11 @@ test.each([
       await listAgxRepos(),
       await resolveAgxConfig(root, { vcs: "none" }),
     ]) {
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toBeInstanceOf(AgxConfigError);
-        expect(String(result.error)).toContain(path);
-        expect(String(result.error)).toContain("usehooks");
+      expect(result.isOk()).toBe(false);
+      if (result.isErr()) {
+        expect(result.error).toBeInstanceOf(ConfigInvalid);
+        expect(result.error.message).toContain(path);
+        expect(result.error.message).toContain("usehooks");
       }
     }
   },
@@ -817,23 +819,23 @@ test("listing and local selection preserve valid usehooks and report the same in
     `schema = 1\nroot = ${JSON.stringify(root)}\n[usehooks]\nhooks = "hooks"\nlink_task = "link"\nlink_path = "pkg"\ncommand = ["check", "{root}"]\n`,
   );
   const listed = await listAgxRepos();
-  expect(listed.ok).toBe(true);
-  if (listed.ok)
+  expect(listed.isOk()).toBe(true);
+  if (listed.isOk())
     expect(listed.value[0]?.config.usehooks).toEqual({
       hooks: "hooks",
       link_task: "link",
       link_path: "pkg",
       command: ["check", "{root}"],
     });
-  expect((await resolveAgxConfig(root, { vcs: "none" })).ok).toBe(true);
+  expect((await resolveAgxConfig(root, { vcs: "none" })).isOk()).toBe(true);
   await writeFile(path, "schema = [");
   const invalid = await listAgxRepos();
   const selected = await resolveAgxConfig(root, { vcs: "none" });
-  expect(invalid.ok).toBe(false);
-  expect(selected.ok).toBe(false);
-  if (!invalid.ok && !selected.ok) {
-    expect(String(invalid.error)).toBe(String(selected.error));
-    expect(String(invalid.error)).toContain(`${path}: invalid TOML:`);
+  expect(invalid.isOk()).toBe(false);
+  expect(selected.isOk()).toBe(false);
+  if (invalid.isErr() && selected.isErr()) {
+    expect(invalid.error.message).toBe(selected.error.message);
+    expect(invalid.error.message).toContain(`${path}: invalid TOML:`);
   }
 });
 
@@ -844,10 +846,10 @@ test("listing rejects duplicate roots and reports directory read failures", asyn
   await writeFile(join(directory, "one.toml"), text);
   await writeFile(join(directory, "two.toml"), text);
   const duplicates = await listAgxRepos();
-  expect(duplicates.ok).toBe(false);
-  if (!duplicates.ok)
-    expect(String(duplicates.error)).toContain("two files claim root");
+  expect(duplicates.isOk()).toBe(false);
+  if (duplicates.isErr())
+    expect(duplicates.error.message).toContain("two files claim root");
   await rm(directory, { recursive: true });
   await writeFile(directory, "not a directory");
-  expect((await listAgxRepos()).ok).toBe(false);
+  expect((await listAgxRepos()).isOk()).toBe(false);
 });

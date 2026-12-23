@@ -1,14 +1,14 @@
+import { onPathAsync } from "@agx/shared/system.ts";
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   InspectionUnavailable,
   resolveAgxConfigWithProvenance,
-  type ConfigLayer,
   type RepositoryValueKey,
+  type ConfigLayer,
   type ResolvedAgxConfigWithProvenance,
 } from "@agx/shared/agx-config.ts";
-import { attempt, errorMessage } from "@agx/shared/attempt.ts";
-import { loadRoster, type RosterLoad } from "#src/roster/index.ts";
+import { loadRoster, type LoadedRoster } from "#src/roster/index.ts";
 import { workerEnvironment } from "#src/workers/environment.ts";
 import {
   claudeCredentialDetails,
@@ -17,7 +17,7 @@ import {
 
 type Entry = { value: unknown; source: string };
 type KeepEntry = { value: string; source: string; layers: ConfigLayer[] };
-type Loaded = Extract<RosterLoad, { ok: true }>;
+type Loaded = LoadedRoster;
 
 const oneLine = (text: string): string => text.replaceAll(/[\r\n]+/gu, " ");
 
@@ -89,10 +89,10 @@ function routingSection(
       : loaded.policy.source;
   return {
     policy: loaded.policy,
-    auto: loaded.value.auto,
-    claude_run: loaded.value.claude_run,
+    auto: loaded.roster.auto,
+    claude_run: loaded.roster.claude_run,
     values: Object.fromEntries(
-      loaded.value.auto.routes.map((route) => [
+      loaded.roster.auto.routes.map((route) => [
         route,
         { value: "allowed", source },
       ]),
@@ -216,30 +216,34 @@ export async function configView(options: {
   repo?: string | undefined;
   json: boolean;
 }): Promise<number> {
-  const target = await attempt(() => realpath(resolve(options.repo ?? ".")));
-  if (!target.ok) {
+  const target = await onPathAsync(resolve(options.repo ?? "."), async () =>
+    realpath(resolve(options.repo ?? ".")),
+  );
+  if (target.isErr()) {
     process.stderr.write(
-      `agx worker config: ${oneLine(errorMessage(target.error))}\n`,
+      `agx worker config: ${oneLine(target.error.message)}\n`,
     );
     return 2;
   }
   const config = await resolveAgxConfigWithProvenance(target.value);
-  if (!config.ok) {
+  if (config.isErr()) {
     process.stderr.write(
-      `agx worker config: ${oneLine(errorMessage(config.error))}\n`,
+      `agx worker config: ${oneLine(config.error.message)}\n`,
     );
-    return config.error instanceof InspectionUnavailable ? 75 : 2;
+    return InspectionUnavailable.is(config.error) ? 75 : 2;
   }
   const loaded = await loadRoster({ repoRoot: target.value });
-  if (!loaded.ok) {
-    process.stderr.write(`agx worker config: ${oneLine(loaded.error)}\n`);
+  if (loaded.isErr()) {
+    process.stderr.write(
+      `agx worker config: ${oneLine(loaded.error.message)}\n`,
+    );
     return 2;
   }
   const view: View = {
     repository: repositorySection(config.value),
-    routing: routingSection(loaded, config.value),
+    routing: routingSection(loaded.value, config.value),
     credential: credentialSection(
-      loaded.value.auto.routes.includes("claude-api"),
+      loaded.value.roster.auto.routes.includes("claude-api"),
     ),
   };
   process.stdout.write(

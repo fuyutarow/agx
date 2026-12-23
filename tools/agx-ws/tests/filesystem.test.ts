@@ -1,3 +1,4 @@
+import { Result } from "better-result";
 import { describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { fsType } from "#src/workspace.ts";
@@ -7,13 +8,10 @@ describe("graveyard filesystem type probe", () => {
     const calls: string[][] = [];
     const result = await fsType(tmpdir(), (cmd) => {
       calls.push(cmd);
-      return Promise.resolve({
-        ok: true,
-        value: { code: 0, out: "apfs\n", err: "" },
-      });
+      return Promise.resolve(Result.ok({ code: 0, out: "apfs\n", err: "" }));
     });
 
-    expect(result).toEqual({ ok: true, value: "apfs" });
+    expect(result).toEqual(Result.ok("apfs"));
     expect(calls).toEqual([["stat", "-f", "-c", "%T", tmpdir()]]);
   });
 
@@ -22,17 +20,13 @@ describe("graveyard filesystem type probe", () => {
     const result = await fsType(tmpdir(), (cmd) => {
       calls.push(cmd);
       return calls.length === 1
-        ? Promise.resolve({
-            ok: true,
-            value: { code: 1, out: "", err: "invalid option" },
-          })
-        : Promise.resolve({
-            ok: true,
-            value: { code: 0, out: "apfs\n", err: "" },
-          });
+        ? Promise.resolve(
+            Result.ok({ code: 1, out: "", err: "invalid option" }),
+          )
+        : Promise.resolve(Result.ok({ code: 0, out: "apfs\n", err: "" }));
     });
 
-    expect(result).toEqual({ ok: true, value: "apfs" });
+    expect(result).toEqual(Result.ok("apfs"));
     expect(calls).toEqual([
       ["stat", "-f", "-c", "%T", tmpdir()],
       ["stat", "-f", "%T", tmpdir()],

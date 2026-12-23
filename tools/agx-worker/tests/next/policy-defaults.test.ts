@@ -34,10 +34,10 @@ for (const [key, line] of cases)
       const path = join(root, "policy.toml");
       await writeFile(path, example.replace(line, ""));
       const result = await loadRoster({ policyPath: path, repoRoot: root });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toContain(key);
-        expect(result.error).toContain("example:");
+      expect(result.isOk()).toBe(false);
+      if (result.isErr()) {
+        expect(result.error.message).toContain(key);
+        expect(result.error.message).toContain("example:");
       }
     }
   });
@@ -50,17 +50,17 @@ test("complete example loads; absent policy fails", async () => {
   {
     const path = join(root, "policy.toml");
     await writeFile(path, example);
-    expect((await loadRoster({ policyPath: path, repoRoot: root })).ok).toBe(
-      true,
-    );
+    expect(
+      (await loadRoster({ policyPath: path, repoRoot: root })).isOk(),
+    ).toBe(true);
     const absent = await loadRoster({
       policyPath: join(root, "absent"),
       repoRoot: root,
     });
-    expect(absent.ok).toBe(false);
-    if (!absent.ok) {
-      expect(absent.error).toContain("absent");
-      expect(absent.error).toContain("policy.example.toml");
+    expect(absent.isOk()).toBe(false);
+    if (absent.isErr()) {
+      expect(absent.error.message).toContain("absent");
+      expect(absent.error.message).toContain("policy.example.toml");
     }
   }
 });

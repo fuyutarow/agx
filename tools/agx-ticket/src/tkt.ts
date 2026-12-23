@@ -1,47 +1,53 @@
 #!/usr/bin/env bun
+import { Result } from "better-result";
+import { errorMessage } from "@agx/shared/system.ts";
 import { doctorOutput } from "@agx/shared/doctor-record.ts";
 import { cli as cleyeCli, command } from "cleye";
 import { standardCli } from "@agx/shared/cli.ts";
-import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
 import {
   collect,
   create,
   doctor as doctorTickets,
   list,
+  TicketRefused,
+  type TicketError,
 } from "#src/tickets.ts";
 import pkg from "#package.json" with { type: "json" };
 
-import { AgxConfigError } from "@agx/shared/agx-config.ts";
+import {
+  ConfigInvalid,
+  InspectionUnavailable,
+} from "@agx/shared/agx-config.ts";
 import { checkState } from "#src/state-dir.ts";
 
 await checkState();
 const cliArgv = () => process.argv.slice(2);
 const cli = standardCli(cleyeCli, pkg, cliArgv);
 
-const fail = (error: unknown): void => {
-  const configuration = error instanceof AgxConfigError;
+const fail = (error: TicketError): void => {
+  const configuration =
+    ConfigInvalid.is(error) || InspectionUnavailable.is(error);
   process.stderr.write(
-    configuration ? error.message + "\n" : `tkt: ${errorMessage(error)}\n`,
+    configuration ? `${error.message}\n` : `tkt: ${error.message}\n`,
   );
   process.exitCode = configuration ? 2 : 1;
 };
 async function show<T>(
-  work: () => Promise<Attempt<T>>,
+  work: () => Promise<Result<T, TicketError>>,
   print: (value: T) => void,
   onFailure: () => void = () => {},
 ): Promise<void> {
-  const result = await attempt(work);
-  if (!result.ok) {
+  const ran = await Result.tryPromise({
+    try: work,
+    catch: (cause) => new TicketRefused({ message: errorMessage(cause) }),
+  });
+  const result = ran.isOk() ? ran.value : Result.err(ran.error);
+  if (result.isErr()) {
     fail(result.error);
     onFailure();
     return;
   }
-  if (!result.value.ok) {
-    fail(result.value.error);
-    onFailure();
-    return;
-  }
-  print(result.value.value);
+  print(result.value);
 }
 const rejectPrototypeFlag = (type: string, flag: string): void => {
   if (type === "unknown-flag" && flag === "__proto__") {
@@ -197,7 +203,7 @@ const doctorCommand = command(
       () => doctorTickets(),
       (items) => {
         const output = doctorOutput(items);
-        if (!output.ok) {
+        if (output.isErr()) {
           fail(output.error);
           process.exitCode = 2;
           return;

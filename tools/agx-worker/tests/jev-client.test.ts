@@ -1,21 +1,24 @@
+import { Result } from "better-result";
 import { afterAll, describe, expect, test } from "bun:test";
-import { jevEndpoint, postJev } from "@agx/shared/jev-client.ts";
+import {
+  jevEndpoint,
+  postJev,
+  EndpointInvalid,
+} from "@agx/shared/jev-client.ts";
 
 describe("jevEndpoint", () => {
   test("uses JEV_URL or the caller's default", () => {
-    expect(jevEndpoint("https://default.invalid", {})).toEqual({
-      ok: true,
-      value: "https://default.invalid",
-    });
+    expect(jevEndpoint("https://default.invalid", {})).toEqual(
+      Result.ok("https://default.invalid"),
+    );
     expect(
       jevEndpoint("https://default.invalid", {
         JEV_URL: "https://override.invalid",
       }),
-    ).toEqual({ ok: true, value: "https://override.invalid" });
-    expect(jevEndpoint("https://default.invalid", { JEV_URL: "" })).toEqual({
-      ok: true,
-      value: "",
-    });
+    ).toEqual(Result.ok("https://override.invalid"));
+    expect(jevEndpoint("https://default.invalid", { JEV_URL: "" })).toEqual(
+      Result.ok(""),
+    );
   });
 
   test.each(
@@ -34,10 +37,13 @@ describe("jevEndpoint", () => {
         [name]: value,
         JEV_URL: override,
       }),
-    ).toEqual({
-      ok: false,
-      error: `${name} is no longer supported; unset it and use JEV_URL instead`,
-    });
+    ).toEqual(
+      Result.err(
+        new EndpointInvalid({
+          message: `${name} is no longer supported; unset it and use JEV_URL instead`,
+        }),
+      ),
+    );
   });
   test("names both retired variables when both are set", () => {
     expect(
@@ -45,11 +51,14 @@ describe("jevEndpoint", () => {
         AGX_NEXT_JEV_URL: "",
         JEX_JEV_URL: "",
       }),
-    ).toEqual({
-      ok: false,
-      error:
-        "AGX_NEXT_JEV_URL, JEX_JEV_URL is no longer supported; unset it and use JEV_URL instead",
-    });
+    ).toEqual(
+      Result.err(
+        new EndpointInvalid({
+          message:
+            "AGX_NEXT_JEV_URL, JEX_JEV_URL is no longer supported; unset it and use JEV_URL instead",
+        }),
+      ),
+    );
   });
 });
 

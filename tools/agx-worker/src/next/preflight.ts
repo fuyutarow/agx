@@ -1,11 +1,11 @@
 import { Result } from "better-result";
 import {
   CommandNotStarted,
+  errorMessage,
   onPathAsync,
   secondsBetween,
   sendSignal,
 } from "@agx/shared/system.ts";
-import { errorMessage } from "@agx/shared/attempt.ts";
 import { fatalMessages } from "#src/next/exit.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { inspectSandboxNeeds } from "#src/next/sandbox-needs.ts";
@@ -51,10 +51,10 @@ import {
   SandboxSource,
 } from "#src/next/sandbox.ts";
 import {
-  AgxConfigError,
-  InspectionTimeout,
+  inspectionTimeout,
   InspectionUnavailable,
   resolveAgxConfig,
+  type ConfigFailure,
 } from "@agx/shared/agx-config.ts";
 
 export const PREFLIGHT_PREMISE_BUDGET_MS = 60_000;
@@ -238,7 +238,7 @@ export async function preflight(
   flags: PreflightFlags = {},
   reference?: TicketReferenceResolution,
 ) {
-  const failures: (string | AgxConfigError)[] = [];
+  const failures: (string | ConfigFailure)[] = [];
   const add = (reason: string, repair: string) => {
     failures.push(`${reason.replaceAll(/[\r\n]+/gu, "; ")}; repair: ${repair}`);
   };
@@ -319,7 +319,7 @@ export async function preflight(
       sandbox_source: SandboxSource.enum["built-in default"],
       binding: undefined,
       pinned: undefined,
-      loaded: { ok: false as const, error: "ticket intake refused" },
+      loaded: Result.err("ticket intake refused"),
     };
   if (parsed?.success === true && parsed.warnings.length > 0)
     process.stderr.write(
@@ -361,23 +361,17 @@ export async function preflight(
       ticket.name ?? basename(path, ".md"),
       "agx ticket new",
     );
-    if (!slug.ok)
-      add(String(slug.error), "use the suggested agx ticket new command");
+    if (slug.isErr())
+      add(slug.error.message, "use the suggested agx ticket new command");
   }
   const located = await ticketContext(dirname(resolve(path)));
-  if (
-    !located.ok &&
-    located.configurationError instanceof InspectionUnavailable
-  )
+  if (!located.ok && InspectionUnavailable.is(located.configurationError))
     return { temporary: located.configurationError };
   const repository =
     located.ok && located.vcs === undefined
       ? await ticketContext(cwd)
       : located;
-  if (
-    !repository.ok &&
-    repository.configurationError instanceof InspectionUnavailable
-  )
+  if (!repository.ok && InspectionUnavailable.is(repository.configurationError))
     return { temporary: repository.configurationError };
   if (!repository.ok && repository.configurationError !== undefined)
     failures.push(repository.configurationError);
@@ -395,7 +389,7 @@ export async function preflight(
       );
   }
   const worker = await ticketContext(cwd);
-  if (!worker.ok && worker.configurationError instanceof InspectionUnavailable)
+  if (!worker.ok && InspectionUnavailable.is(worker.configurationError))
     return { temporary: worker.configurationError };
   const ctx =
     repository.ok && worker.ok
@@ -421,14 +415,9 @@ export async function preflight(
     const config = await resolveAgxConfig(worker.root, {
       vcs: worker.vcs ?? "none",
     });
-    if (!config.ok && config.error instanceof InspectionUnavailable)
+    if (config.isErr() && InspectionUnavailable.is(config.error))
       return { temporary: config.error };
-    if (!config.ok)
-      failures.push(
-        config.error instanceof AgxConfigError
-          ? config.error
-          : new AgxConfigError(String(config.error)),
-      );
+    if (config.isErr()) failures.push(config.error);
     else if (config.value.checkTimeoutMs !== undefined)
       (
         await repositoryChecks(
@@ -442,7 +431,7 @@ export async function preflight(
       });
     // Without --cd the caller is asking about a ticket, not about one prepared tree.
     const absentAtTrunk =
-      config.ok && worker.vcs === "jj" && value(flags, "cd") === undefined
+      config.isOk() && worker.vcs === "jj" && value(flags, "cd") === undefined
         ? await parentsAbsentAtTrunk(ticket.writes, cwd, config.value.trunk)
         : [];
     process.stderr.write(
@@ -465,7 +454,7 @@ export async function preflight(
       {
         budgetMs: PREFLIGHT_PREMISE_BUDGET_MS,
         onTimeout: (argv, directory, milliseconds) => {
-          temporary = new InspectionTimeout(
+          temporary = inspectionTimeout(
             "PREFLIGHT_PREMISE_BUDGET_MS",
             milliseconds,
             argv,
@@ -473,11 +462,12 @@ export async function preflight(
           );
         },
         onTemporaryFailure: (argv, directory, output) => {
-          temporary = new InspectionUnavailable(
-            output.trim() === ""
-              ? `inspection unavailable; command=${JSON.stringify(argv)}; cwd=${directory}; exit=75; no stderr`
-              : output.trim().replaceAll(/[\r\n]+/gu, "; "),
-          );
+          temporary = new InspectionUnavailable({
+            message:
+              output.trim() === ""
+                ? `inspection unavailable; command=${JSON.stringify(argv)}; cwd=${directory}; exit=75; no stderr`
+                : output.trim().replaceAll(/[\r\n]+/gu, "; "),
+          });
         },
       },
     );
@@ -513,7 +503,7 @@ export async function preflight(
       premiseReference === undefined
         ? ctx.base_rev
         : await ctx.revision(premiseReference);
-    if (commit instanceof InspectionUnavailable) return { temporary: commit };
+    if (InspectionUnavailable.is(commit)) return { temporary: commit };
     if (
       commit === null &&
       premiseReference === undefined &&
@@ -549,8 +539,7 @@ export async function preflight(
       );
     },
   );
-  if (environment instanceof InspectionUnavailable)
-    return { temporary: environment };
+  if (InspectionUnavailable.is(environment)) return { temporary: environment };
   let continuedSandbox: string | undefined;
   if (
     continuationId !== undefined &&
@@ -561,9 +550,9 @@ export async function preflight(
       (run) => run.id === continuationId,
     );
     const recorded = await recordedSandbox(previous);
-    if (!recorded.ok)
+    if (recorded.isErr())
       add(
-        String(recorded.error),
+        recorded.error.message,
         "repair the continued run sandbox record or specify --sandbox",
       );
     else continuedSandbox = recorded.value;
@@ -641,11 +630,11 @@ export async function preflight(
   // A configuration refusal (for example retired .agx.toml) already names the cause; the roster
   // loader re-reports the same failure, so it is not added a second time.
   if (
-    !loaded.ok &&
-    !failures.some((failure) => failure instanceof AgxConfigError)
+    loaded.isErr() &&
+    failures.every((failure) => typeof failure === "string")
   )
     add(
-      `cannot read dispatch roster: ${loaded.error}`,
+      `cannot read dispatch roster: ${loaded.error.message}`,
       "repair AGX_CONFIG or its policy",
     );
   const pinned =
@@ -662,13 +651,13 @@ export async function preflight(
             prior.id === continuationId && prior.outcome === "capacity",
         );
   if (
-    loaded.ok &&
+    loaded.isOk() &&
     (continuationId === undefined || capacityPrevious !== undefined) &&
     ticket !== undefined
   ) {
     const usage = await readRouteUsage(
       undefined,
-      exhaustionPolicy(loaded.value.auto),
+      exhaustionPolicy(loaded.value.roster.auto),
     );
     const minimumTb4 = ticket.capabilities.some((tag) =>
       ["terminal-agentic", "long-tool-loop"].includes(tag),
@@ -680,12 +669,12 @@ export async function preflight(
       cwd,
     );
     if (capacityPrevious !== undefined) {
-      const previousRow = loaded.value.choice.find(
+      const previousRow = loaded.value.roster.choice.find(
         (row) => row.id === capacityPrevious.row,
       );
       maskedRows.push(
         capacityPrevious.row,
-        ...loaded.value.choice
+        ...loaded.value.roster.choice
           .filter(
             (row) =>
               previousRow !== undefined &&
@@ -695,15 +684,15 @@ export async function preflight(
           .map((row) => row.id),
       );
     }
-    const eligible = loaded.value.choice.filter(
+    const eligible = loaded.value.roster.choice.filter(
       (row) =>
         !maskedRows.includes(row.id) &&
-        loaded.value.auto.routes.includes(row.route) &&
+        loaded.value.roster.auto.routes.includes(row.route) &&
         (minimumTb4 === undefined || (row.tb4 ?? 0) >= minimumTb4),
     );
     if (eligible.length === 0)
       add(
-        `no roster row satisfies required capabilities (${routeFilterLabel(loaded.value.auto)})`,
+        `no roster row satisfies required capabilities (${routeFilterLabel(loaded.value.roster.auto)})`,
         "correct capabilities or the dispatch roster",
       );
     else if (!eligible.some((row) => usage[row.route].available))
@@ -729,11 +718,16 @@ export async function preflight(
   };
 }
 
+export const failureTexts = (failures: (string | ConfigFailure)[]): string[] =>
+  failures.map((failure) =>
+    typeof failure === "string" ? failure : failure.message,
+  );
+
 export function printPreflightFailures(
-  failures: (string | AgxConfigError)[],
+  failures: (string | ConfigFailure)[],
 ): number {
   const lines = failures.map((failure) =>
-    failure instanceof AgxConfigError ? failure.message : `agx: ${failure}`,
+    typeof failure === "string" ? `agx: ${failure}` : failure.message,
   );
   for (const line of new Set(lines)) {
     const text = `${line.replaceAll(/[\r\n]+/gu, "; ")}; check=launch-premises expected=satisfied observed=refused\n`;
@@ -748,7 +742,7 @@ export function recordRefusal(
   path: string,
   cwd: string,
   bytes: Uint8Array | null,
-  failures: (string | AgxConfigError)[],
+  failures: (string | ConfigFailure)[],
   env = process.env,
 ): void {
   append(
@@ -762,9 +756,7 @@ export function recordRefusal(
         bytes === null
           ? null
           : createHash("sha256").update(bytes).digest("hex"),
-      violations: failures.map((failure) =>
-        failure instanceof AgxConfigError ? failure.message : failure,
-      ),
+      violations: failureTexts(failures),
     },
     stateDir(env),
   );

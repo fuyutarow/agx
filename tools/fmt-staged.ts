@@ -9,6 +9,7 @@
 // Requires a jj repository. Output: FORMATTED / REFUSE / FAIL / RESULT lines.
 // Exit: 0 formatted/verified or nothing to do · 1 formatter failed/refused/strayed · 2 environment/usage.
 
+import { Result, TaggedError } from "better-result";
 import { cli } from "cleye";
 import { access, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,9 +26,12 @@ import {
 
 type Tool = { exts: string[]; command: string; files: string[] };
 
-type ParseTool = { ok: true; value: Tool } | { ok: false; error: string };
+/** The --tool flag is not `<ext>[,<ext>…]=<command>`. */
+class ToolFlagInvalid extends TaggedError("ToolFlagInvalid")<{
+  message: string;
+}> {}
 
-function parseTool(spec: string): ParseTool {
+function parseTool(spec: string): Result<Tool, ToolFlagInvalid> {
   const cut = spec.indexOf("=");
   const exts = spec
     .slice(0, Math.max(cut, 0))
@@ -36,12 +40,13 @@ function parseTool(spec: string): ParseTool {
     .filter((e) => e !== "");
   const command = cut < 0 ? "" : spec.slice(cut + 1).trim();
   if (exts.length === 0 || command === "") {
-    return {
-      ok: false,
-      error: `--tool expects '<ext>[,<ext>…]=<command>', got '${spec}'`,
-    };
+    return Result.err(
+      new ToolFlagInvalid({
+        message: `--tool expects '<ext>[,<ext>…]=<command>', got '${spec}'`,
+      }),
+    );
   }
-  return { ok: true, value: { exts, command, files: [] } };
+  return Result.ok({ exts, command, files: [] });
 }
 
 async function jj(
@@ -197,13 +202,13 @@ async function main(): Promise<number> {
     return 2;
   }
   const parsedTools = parsed.flags.tool.map(parseTool);
-  const invalidTool = parsedTools.find((result) => !result.ok);
-  if (invalidTool !== undefined && !invalidTool.ok) {
-    process.stderr.write(`FATAL: ${invalidTool.error}\n`);
+  const invalidTool = parsedTools.find((result) => result.isErr());
+  if (invalidTool !== undefined && invalidTool.isErr()) {
+    process.stderr.write(`FATAL: ${invalidTool.error.message}\n`);
     return 2;
   }
   const tools = parsedTools.flatMap((result) =>
-    result.ok ? [result.value] : [],
+    result.isOk() ? [result.value] : [],
   );
   if (tools.length === 0) {
     process.stderr.write("FATAL: at least one --tool is required\n");

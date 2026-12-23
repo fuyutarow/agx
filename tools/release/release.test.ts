@@ -1,3 +1,4 @@
+import { Result } from "better-result";
 import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
   cp,
@@ -16,7 +17,6 @@ import { createHash } from "node:crypto";
 import { writeChangeset } from "#tools/changeset/changeset.ts";
 import { applyChangesets } from "#tools/changeset/apply.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
-import { attempt } from "@agx/shared/attempt.ts";
 import {
   build as productionBuild,
   changelogSection,
@@ -1560,9 +1560,9 @@ test("workflow dispatch checks out the input tag and preserves tag push builds",
   const source = await Bun.file(
     join(repository, ".github/workflows/release.yml"),
   ).text();
-  const yaml = await attempt((): unknown => Bun.YAML.parse(source));
-  expect(yaml.ok).toBe(true);
-  if (!yaml.ok) return;
+  const yaml = Result.try((): unknown => Bun.YAML.parse(source));
+  expect(yaml.isOk()).toBe(true);
+  if (yaml.isErr()) return;
   const parsed = z
     .object({
       on: z.object({

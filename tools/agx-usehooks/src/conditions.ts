@@ -1,6 +1,7 @@
+import { Result } from "better-result";
+import { onPathAsync, sendSignal } from "@agx/shared/system.ts";
 import { readdir, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { attempt, attemptOr } from "@agx/shared/attempt.ts";
 import {
   DEFAULT_JSONL_TAIL_BYTES,
   jsonlLines,
@@ -58,7 +59,12 @@ async function bounded<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
       done(fallback);
     }, LIMIT_MS);
   });
-  const value = await Promise.race([attemptOr(fn, fallback), timeout]);
+  const value = await Promise.race([
+    Result.tryPromise(async () => fn()).then((result) =>
+      result.unwrapOr(fallback),
+    ),
+    timeout,
+  ]);
   clearTimeout(timer);
   return value;
 }
@@ -86,8 +92,7 @@ async function liveMarker(
     marker.dispatcher_session !== session
   )
     return { unreadable: false };
-  const alive = await attempt(() => process.kill(marker.pid, 0));
-  if (!alive.ok) return { unreadable: false };
+  if (sendSignal(marker.pid, 0).isErr()) return { unreadable: false };
   return {
     run: {
       id: marker.run_id,
@@ -143,10 +148,9 @@ function selectRuns(
       const roots = [...new Set(options.stateDirs ?? [dispatchStateDir()])];
       const rows = await Promise.all(
         roots.map((root) =>
-          attemptOr(() => runsInDir(root, session, ctx), {
-            runs: [],
-            unreadable: 0,
-          }),
+          onPathAsync(root, async () => runsInDir(root, session, ctx)).then(
+            (found) => found.unwrapOr({ runs: [], unreadable: 0 }),
+          ),
         ),
       );
       const runs = new Map<string, Run>();
@@ -206,7 +210,7 @@ async function command(
   args: string[],
   cwd: string,
 ): Promise<string | undefined> {
-  const result = await attempt(async () => {
+  const result = await Result.tryPromise(async () => {
     const signal = AbortSignal.timeout(LIMIT_MS);
     const child = Bun.spawn(args, {
       cwd,
@@ -223,7 +227,7 @@ async function command(
     ]);
     return exit === 0 && !signal.aborted ? out : undefined;
   });
-  return result.ok ? result.value : undefined;
+  return result.isOk() ? result.value : undefined;
 }
 
 /** First NVIDIA GPU, with shared jittered history; null averages need more samples. */
@@ -265,7 +269,9 @@ export function dirtyFor(ctx: HookContext): Promise<number> {
     });
     const times = await Promise.all(
       safe.map((path) =>
-        attemptOr(async () => (await stat(path)).mtimeMs, Infinity),
+        onPathAsync(path, async () => (await stat(path)).mtimeMs).then(
+          (modified) => modified.unwrapOr(Infinity),
+        ),
       ),
     );
     const oldest = Math.min(...times);

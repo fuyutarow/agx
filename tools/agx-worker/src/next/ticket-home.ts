@@ -1,12 +1,10 @@
 import { Result } from "better-result";
-import { CommandNotStarted } from "@agx/shared/system.ts";
-import { errorMessage } from "@agx/shared/attempt.ts";
+import { CommandNotStarted, errorMessage } from "@agx/shared/system.ts";
 import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { resolveAgxConfig } from "@agx/shared/agx-config.ts";
 import {
-  AgxConfigError,
-  InspectionTimeout,
+  resolveAgxConfig,
+  inspectionTimeout,
   InspectionUnavailable,
 } from "@agx/shared/agx-config.ts";
 import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
@@ -53,12 +51,8 @@ export async function treeRead(
         return {
           exit: 75,
           out: "",
-          err: new InspectionTimeout(
-            "TREE_READ_TIMEOUT_MS",
-            timeoutMs,
-            argv,
-            cwd,
-          ).message,
+          err: inspectionTimeout("TREE_READ_TIMEOUT_MS", timeoutMs, argv, cwd)
+            .message,
         };
       if (exit === 75)
         return {
@@ -98,7 +92,8 @@ async function repositoryKind(root: string) {
       ],
       root,
     );
-    if (probe.exit === 75) return new InspectionUnavailable(probe.err);
+    if (probe.exit === 75)
+      return new InspectionUnavailable({ message: probe.err });
     if (
       probe.exit === 0 &&
       /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(probe.out.trim())
@@ -118,7 +113,8 @@ async function repositoryKind(root: string) {
       ],
       root,
     );
-    if (probe.exit === 75) return new InspectionUnavailable(probe.err);
+    if (probe.exit === 75)
+      return new InspectionUnavailable({ message: probe.err });
     if (
       probe.exit === 0 &&
       /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(probe.out.trim())
@@ -141,7 +137,7 @@ export async function ticketContext(cwd: string) {
   let vcs: "jj" | "git" | undefined;
   while (true) {
     const kind = await repositoryKind(root);
-    if (kind instanceof InspectionUnavailable)
+    if (InspectionUnavailable.is(kind))
       return {
         ok: false,
         error: kind.message,
@@ -184,28 +180,25 @@ export async function ticketContext(cwd: string) {
       workspace,
     );
     const id = result.out.trim();
-    if (result.exit === 75) return new InspectionUnavailable(result.err);
+    if (result.exit === 75)
+      return new InspectionUnavailable({ message: result.err });
     return result.exit === 0 && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(id)
       ? id
       : null;
   };
   const base_rev = await revision(vcs === "jj" ? "@" : "HEAD");
-  if (base_rev instanceof InspectionUnavailable)
+  if (InspectionUnavailable.is(base_rev))
     return {
       ok: false,
       error: base_rev.message,
       configurationError: base_rev,
     } as const;
   const config = await resolveAgxConfig(root, { vcs: vcs ?? "none" });
-  if (!config.ok)
+  if (config.isErr())
     return {
       ok: false,
-      configurationError:
-        config.error instanceof AgxConfigError ? config.error : undefined,
-      error:
-        config.error instanceof Error
-          ? config.error.message
-          : String(config.error),
+      configurationError: config.error,
+      error: config.error.message,
     } as const;
   root = config.value.root;
   const home = config.value.tickets;
@@ -240,7 +233,7 @@ export async function resolveTicketReference(
     !isAbsolute(input) &&
     !input.includes("/") &&
     !input.includes("\\") &&
-    validateSlug(input, "agx ticket new").ok;
+    validateSlug(input, "agx ticket new").isOk();
   if (!bareName) return { path: input, input, searchedPaths: [] };
 
   const context = await ticketContext(cwd);
@@ -250,8 +243,9 @@ export async function resolveTicketReference(
       input,
       searchedPaths: [],
       contextError: context.error,
-      contextExitCode:
-        context.configurationError instanceof InspectionUnavailable ? 75 : 2,
+      contextExitCode: InspectionUnavailable.is(context.configurationError)
+        ? 75
+        : 2,
     };
 
   const path = join(context.home, `${input}.md`);

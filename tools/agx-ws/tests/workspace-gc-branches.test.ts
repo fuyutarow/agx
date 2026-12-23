@@ -173,17 +173,17 @@ describe("gc integration branches", () => {
     }
     const inventory = () => untrackedContent(path, [], 10_000, [runDir]);
     const complete = await inventory();
-    expect(complete.ok && complete.value.count).toBe(0);
+    expect(complete.isOk() && complete.value.count).toBe(0);
     await Bun.write(join(runDir, "results", "6.result.md"), "different bytes");
     const changed = await inventory();
-    expect(changed.ok && changed.value.count).toBe(1);
+    expect(changed.isOk() && changed.value.count).toBe(1);
     await unlink(join(runDir, "results", "6.result.md"));
     await symlink(
       join(path, "6.result.md"),
       join(runDir, "results", "6.result.md"),
     );
     const escaped = await inventory();
-    expect(escaped.ok && escaped.value.count).toBe(1);
+    expect(escaped.isOk() && escaped.value.count).toBe(1);
 
     const oversizedSource = join(path, "large.result.bin");
     const oversizedCopy = join(runDir, "results", "large.result.bin");
@@ -192,7 +192,7 @@ describe("gc integration branches", () => {
     await truncate(oversizedSource, 16 * 1024 * 1024 + 1);
     await truncate(oversizedCopy, 16 * 1024 * 1024 + 1);
     const oversized = await inventory();
-    expect(oversized.ok && oversized.value.count).toBe(2);
+    expect(oversized.isOk() && oversized.value.count).toBe(2);
   });
 
   // Full-file execution reached 11008ms under host load; preserve the GC contract with headroom.
@@ -958,7 +958,7 @@ describe("gc integration branches", () => {
       [
         "bun",
         "--eval",
-        `import {gcAll} from ${JSON.stringify(module)};const r=await gcAll({dryRun:true,includeUnrecorded:true,graceMinutes:0},${JSON.stringify(primary)});process.stdout.write(JSON.stringify(r));`,
+        `import {gcAll} from ${JSON.stringify(module)};const r=await gcAll({dryRun:true,includeUnrecorded:true,graceMinutes:0},${JSON.stringify(primary)});process.stdout.write(JSON.stringify(r.unwrapOr(null)));`,
       ],
       primary,
       allEnv,
@@ -966,46 +966,41 @@ describe("gc integration branches", () => {
     expect(result.code, result.err).toBe(0);
     const parsed = jsonOf(
       z.object({
-        ok: z.literal(true),
-        value: z.object({
-          lines: z.array(z.string()),
-          failed: z.array(z.string()),
-          repositories: z.array(
-            z.object({ root: z.string(), sources: z.array(z.string()) }),
-          ),
-        }),
+        lines: z.array(z.string()),
+        failed: z.array(z.string()),
+        repositories: z.array(
+          z.object({ root: z.string(), sources: z.array(z.string()) }),
+        ),
       }),
     ).safeParse(result.out);
     expect(parsed.success, result.out).toBe(true);
     if (!parsed.success) return;
-    expect(parsed.data.value.failed, result.out).toEqual([]);
+    expect(parsed.data.failed, result.out).toEqual([]);
     expect(
-      parsed.data.value.repositories.find((r) => r.root === pending)?.sources,
+      parsed.data.repositories.find((r) => r.root === pending)?.sources,
     ).toEqual(["L2"]);
     expect(
-      parsed.data.value.repositories.find((r) => r.root === primary)?.sources,
+      parsed.data.repositories.find((r) => r.root === primary)?.sources,
     ).toEqual(["L2", "state"]);
-    expect(parsed.data.value.lines).toHaveLength(3);
+    expect(parsed.data.lines).toHaveLength(3);
     const counts = jsonOf(
       z.object({
-        value: z.object({
-          counts: z.object({
-            total: z.number(),
-            unlanded: z.number(),
-            collectable: z.number(),
-          }),
+        counts: z.object({
+          total: z.number(),
+          unlanded: z.number(),
+          collectable: z.number(),
         }),
       }),
     ).safeParse(result.out);
     expect(counts).toMatchObject({
       success: true,
       data: {
-        value: { counts: { total: 3, unlanded: 0, collectable: 3 } },
+        counts: { total: 3, unlanded: 0, collectable: 3 },
       },
     });
     for (const path of [primary, consumer, pending]) {
       expect(
-        parsed.data.value.lines.some((line) =>
+        parsed.data.lines.some((line) =>
           line.startsWith(`${wsDir(path, "all")}\tws\tremovable\t`),
         ),
       ).toBe(true);

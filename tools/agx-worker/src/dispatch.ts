@@ -1,3 +1,11 @@
+import { Result, TaggedError } from "better-result";
+import {
+  errorMessage,
+  onPathAsync,
+  parseToml,
+  type PathError,
+  type TomlInvalid,
+} from "@agx/shared/system.ts";
 import { recordRefusal, printPreflightFailures } from "#src/next/preflight.ts";
 import { composePreflightRefusal } from "#src/next/sandbox-needs.ts";
 import { randomUUID } from "node:crypto";
@@ -15,9 +23,8 @@ import { createHash } from "node:crypto";
 import { cli as cleyeCli } from "cleye";
 import { standardCli } from "@agx/shared/cli.ts";
 import cliPackage from "#package.json" with { type: "json" };
-import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
-import { validateSlug } from "@agx/shared/slug.ts";
+import { validateSlug, type SlugInvalid } from "@agx/shared/slug.ts";
 import {
   DispatchBindingSchema,
   type DispatchBinding,
@@ -25,7 +32,7 @@ import {
 import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
 import { readonlyCommand } from "@agx/shared/readonly-command.ts";
 import {
-  InspectionTimeout,
+  inspectionTimeout,
   InspectionUnavailable,
   registeredRepoForTicket,
   resolveAgxConfig,
@@ -166,7 +173,7 @@ export async function invoke(
       kind: "command",
       code: 75,
       out: "",
-      err: new InspectionTimeout(bound, effectiveTimeoutMs, args, cwd).message,
+      err: inspectionTimeout(bound, effectiveTimeoutMs, args, cwd).message,
     };
   if (code === 75)
     return {
@@ -212,7 +219,7 @@ export async function invokeReadonly(
     return {
       code: 75,
       out: "",
-      err: new InspectionTimeout(
+      err: inspectionTimeout(
         "DISPATCH_COMMAND_TIMEOUT_MS",
         timeoutMs,
         args,
@@ -251,8 +258,8 @@ async function defaultRepositoryRoot(
   path: string,
   env: NodeJS.ProcessEnv,
 ): Promise<{ root?: string; error?: string; code?: number }> {
-  const resolvedPath = await attempt(() => realpath(path));
-  if (!resolvedPath.ok) return { error: errorMessage(resolvedPath.error) };
+  const resolvedPath = await onPathAsync(path, async () => realpath(path));
+  if (resolvedPath.isErr()) return { error: resolvedPath.error.message };
   const physical = resolvedPath.value;
   const info = await lstat(physical).catch(() => null);
   let probe = info?.isDirectory() === true ? physical : dirname(physical);
@@ -295,7 +302,7 @@ async function ticketRepositoryRoot(
   env: NodeJS.ProcessEnv,
 ): Promise<{ root?: string; error?: string; code?: number }> {
   const lookup = await registeredRepoForTicket(ticketPath);
-  if (!lookup.ok) return { error: errorMessage(lookup.error) };
+  if (lookup.isErr()) return { error: lookup.error.message };
   if (lookup.value.kind === "registered")
     return defaultRepositoryRoot(lookup.value.root, env);
   const walked = await defaultRepositoryRoot(dirname(ticketPath), env);
@@ -438,17 +445,28 @@ async function waitForUnitEnd(
   }
 }
 
-async function ticketSlug(path: string): Promise<Attempt<string>> {
-  const source = await attempt(() => readFile(path, "utf8"));
-  if (!source.ok) return source;
+/** The file does not begin like a ticket. */
+class TicketHeaderMissing extends TaggedError("TicketHeaderMissing")<{
+  message: string;
+}> {
+  constructor() {
+    super({ message: "ticket starts with +++ front matter" });
+  }
+}
+
+async function ticketSlug(
+  path: string,
+): Promise<
+  Result<string, PathError | SlugInvalid | TomlInvalid | TicketHeaderMissing>
+> {
+  const source = await onPathAsync(path, async () => readFile(path, "utf8"));
+  if (source.isErr()) return Result.err(source.error);
   const front = /^\+\+\+\r?\n([\s\S]*?)\r?\n\+\+\+/u.exec(source.value);
-  if (front === null)
-    return { ok: false, error: "ticket starts with +++ front matter" };
+  if (front === null) return Result.err(new TicketHeaderMissing());
   const frontMatter = front[1];
-  if (frontMatter === undefined)
-    return { ok: false, error: "ticket starts with +++ front matter" };
-  const parsedToml = await attempt(() => Bun.TOML.parse(frontMatter));
-  if (!parsedToml.ok) return { ok: false, error: parsedToml.error };
+  if (frontMatter === undefined) return Result.err(new TicketHeaderMissing());
+  const parsedToml = parseToml(frontMatter);
+  if (parsedToml.isErr()) return Result.err(parsedToml.error);
   const metadata: unknown = parsedToml.value;
   const parsed = z
     .object({ name: z.string().min(1).optional() })
@@ -465,8 +483,10 @@ async function registeredWorkspace(
   repo: string,
   env: NodeJS.ProcessEnv,
 ): Promise<{ ok: boolean; reason?: string; code?: number }> {
-  const physical = await attempt(() => realpath(workspace));
-  if (!physical.ok) return { ok: false, reason: errorMessage(physical.error) };
+  const physical = await onPathAsync(workspace, async () =>
+    realpath(workspace),
+  );
+  if (physical.isErr()) return { ok: false, reason: physical.error.message };
   const jj = await lstat(join(repo, ".jj")).catch(() => null);
   const listed = await invokeReadonly(
     jj === null
@@ -572,10 +592,8 @@ export async function dispatch(options: {
     return printPreflightFailures(failures);
   }
   const ticket = await ticketSlug(ticketPath);
-  if (!ticket.ok) {
-    process.stderr.write(
-      `agx worker dispatch: ${errorMessage(ticket.error)}\n`,
-    );
+  if (ticket.isErr()) {
+    process.stderr.write(`agx worker dispatch: ${ticket.error.message}\n`);
     return 1;
   }
   const slug = ticket.value;
@@ -714,12 +732,16 @@ export async function dispatch(options: {
       return refuse(
         `--ws ${options.ws} names a different workspace; omit --ws to continue`,
       );
-    const info = await attempt(() => lstat(workspace));
-    if (!info.ok) return refuse(errorMessage(info.error));
-    const usable = await attempt(() => realpath(workspace));
-    if (!usable.ok) return refuse(errorMessage(usable.error));
-    const directory = await attempt(() => lstat(usable.value));
-    if (!directory.ok) return refuse(errorMessage(directory.error));
+    const info = await onPathAsync(workspace, async () => lstat(workspace));
+    if (info.isErr()) return refuse(info.error.message);
+    const usable = await onPathAsync(workspace, async () =>
+      realpath(workspace),
+    );
+    if (usable.isErr()) return refuse(usable.error.message);
+    const directory = await onPathAsync(usable.value, async () =>
+      lstat(usable.value),
+    );
+    if (directory.isErr()) return refuse(directory.error.message);
     if (!directory.value.isDirectory())
       return refuse("path is not a directory");
     const registered = await registeredWorkspace(
@@ -867,10 +889,10 @@ export async function dispatch(options: {
   const recordedMode =
     options.sandbox === undefined && parsedTicket.ticket.sandbox === undefined
       ? await recordedSandbox(previous, env)
-      : { ok: true as const, value: undefined };
-  if (!recordedMode.ok) {
+      : Result.ok(undefined);
+  if (recordedMode.isErr()) {
     process.stderr.write(
-      `agx worker dispatch: ${errorMessage(recordedMode.error)}; repair: specify --sandbox or repair the continued run receipt\n`,
+      `agx worker dispatch: ${recordedMode.error.message}; repair: specify --sandbox or repair the continued run receipt\n`,
     );
     return 2;
   }
@@ -881,17 +903,17 @@ export async function dispatch(options: {
     recordedMode.value === undefined
       ? await resolveAgxConfig(ticketRepo.root)
       : undefined;
-  if (repositoryConfig?.ok === false) {
+  if (repositoryConfig?.isErr() === true) {
     process.stderr.write(
-      `agx worker dispatch: ${errorMessage(repositoryConfig.error)}; repair: correct agx.toml or specify --sandbox\n`,
+      `agx worker dispatch: ${repositoryConfig.error.message}; repair: correct agx.toml or specify --sandbox\n`,
     );
-    return repositoryConfig.error instanceof InspectionUnavailable ? 75 : 2;
+    return InspectionUnavailable.is(repositoryConfig.error) ? 75 : 2;
   }
   const resolvedSandbox = resolveSandbox(
     options.sandbox,
     parsedTicket.ticket.sandbox,
     recordedMode.value,
-    repositoryConfig?.value.workerSandbox,
+    repositoryConfig?.map((config) => config.workerSandbox).unwrapOr(undefined),
   );
   const parsedSandbox = Sandbox.safeParse(resolvedSandbox.sandbox);
   if (!parsedSandbox.success) {
@@ -1045,10 +1067,10 @@ export async function dispatch(options: {
     ...(options.session === undefined ? [] : ["--session", options.session]),
     ...(previous === undefined ? [] : ["--continue", previous.id]),
   ];
-  const launch = await attempt(() => invoke(args, cwd, env));
-  const started = launch.ok
+  const launch = await Result.tryPromise(async () => invoke(args, cwd, env));
+  const started = launch.isOk()
     ? launch.value
-    : { code: 127, out: "", err: errorMessage(launch.error) };
+    : { code: 127, out: "", err: errorMessage(launch.error.cause) };
   if (started.code !== 0) {
     append({
       kind: "ended",
@@ -1112,7 +1134,7 @@ export async function dispatchMain(commandArgs: string[]): Promise<void> {
     process.exitCode = 2;
     return;
   }
-  const result = await attempt(() =>
+  const result = await Result.tryPromise(async () =>
     dispatch({
       ticketPath: parsed._.ticket,
       json: parsed.flags.json ?? false,
@@ -1129,10 +1151,10 @@ export async function dispatchMain(commandArgs: string[]): Promise<void> {
         : { session: parsed.flags.session }),
     }),
   );
-  if (result.ok) process.exitCode = result.value;
+  if (result.isOk()) process.exitCode = result.value;
   else {
     process.stderr.write(
-      `agx worker dispatch: ${errorMessage(result.error)}\n`,
+      `agx worker dispatch: ${errorMessage(result.error.cause)}\n`,
     );
     process.exitCode = 1;
   }

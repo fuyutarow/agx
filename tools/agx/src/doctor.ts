@@ -1,4 +1,5 @@
-import { attempt } from "@agx/shared/attempt.ts";
+import { Result } from "better-result";
+import { errorMessage } from "@agx/shared/system.ts";
 import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { cli as cleyeCli } from "cleye";
@@ -57,7 +58,7 @@ async function collect(tool: (typeof doctorTools)[number], timeout: number) {
   let complete = true;
   let timedOut = false;
   let signalCode: string | number | null = null;
-  const collected = await attempt(async () => {
+  const collected = await Result.tryPromise(async () => {
     const signal = AbortSignal.timeout(timeout);
     const child = Bun.spawn(
       [await resolveSuiteTool(tool), "doctor", "--quiet"],
@@ -114,9 +115,9 @@ async function collect(tool: (typeof doctorTools)[number], timeout: number) {
     )
       complete = false;
   });
-  if (!collected.ok) {
+  if (collected.isErr()) {
     complete = false;
-    process.stderr.write(`${tool}: ${String(collected.error)}\n`);
+    process.stderr.write(`${tool}: ${errorMessage(collected.error.cause)}\n`);
   }
   if (!complete)
     process.stderr.write(

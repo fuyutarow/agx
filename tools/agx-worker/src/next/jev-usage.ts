@@ -1,6 +1,10 @@
 import { Result } from "better-result";
-import { onPath, parseInstant, PathMissing } from "@agx/shared/system.ts";
-import { errorMessage } from "@agx/shared/attempt.ts";
+import {
+  errorMessage,
+  onPath,
+  parseInstant,
+  PathMissing,
+} from "@agx/shared/system.ts";
 import {
   appendFileSync,
   mkdirSync,
@@ -215,8 +219,8 @@ export async function jevUsageStats(window: string): Promise<number> {
   const result = await Result.tryPromise({
     try: async () => {
       const loaded = await loadRoster();
-      if (!loaded.ok)
-        return exitWithError(`agx worker stats: ${loaded.error}\n`, 2);
+      if (loaded.isErr())
+        return exitWithError(`agx worker stats: ${loaded.error.message}\n`, 2);
       const root = stateDir();
       const captures = journal(join(root, "jev-usage.jsonl"));
       const records = journal(join(root, "records.jsonl"));
@@ -303,7 +307,7 @@ export async function jevUsageStats(window: string): Promise<number> {
           "agx worker stats: token total exceeds safe integer range\n",
           2,
         );
-      const price = pricing(loaded.value);
+      const price = pricing(loaded.value.roster);
       const subtotal =
         price.input_per_mtok === null ||
         price.output_per_mtok === null ||

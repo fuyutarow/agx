@@ -1,9 +1,10 @@
+import { Result, TaggedError } from "better-result";
+import { errorMessage, onPathAsync } from "@agx/shared/system.ts";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "@agx/shared/zod.ts";
-import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 import { resolveAgxConfigWithProvenance } from "@agx/shared/agx-config.ts";
 
 import { generationExclusivityError } from "#src/roster/generation.ts";
@@ -157,23 +158,28 @@ const RosterSchema = z.strictObject({
 
 export type Roster = z.output<typeof RosterSchema>;
 
-export type RosterLoad =
-  | {
-      readonly ok: true;
-      readonly value: Roster;
-      readonly catalogRows: readonly Choice[];
-      readonly provenance: {
-        policy_version: string;
-        catalog_version: string;
-        before: string[];
-        excluded: string[];
-      };
-      /** Where the policy came from and, per key, whether the file or the shipped default supplied it. */
-      readonly policy: {
-        readonly source: string;
-      };
-    }
-  | { readonly ok: false; readonly error: string };
+/** The roster and where each part of it came from. */
+export type LoadedRoster = {
+  readonly roster: Roster;
+  readonly catalogRows: readonly Choice[];
+  readonly provenance: {
+    policy_version: string;
+    catalog_version: string;
+    before: string[];
+    excluded: string[];
+  };
+  /** Where the policy came from and, per key, whether the file or the shipped default supplied it. */
+  readonly policy: {
+    readonly source: string;
+  };
+};
+
+/** The catalog, the policy or the repository's [route] is wrong; the message names the key and an example. */
+export class RosterInvalid extends TaggedError("RosterInvalid")<{
+  message: string;
+}> {}
+
+const invalid = (message: string) => Result.err(new RosterInvalid({ message }));
 
 export type LoadRosterOptions = Readonly<{
   catalogPath?: string;
@@ -196,7 +202,7 @@ function policyLocation(selected: string | undefined): PolicyLocation {
   return { path: join(configHome, "agx", "agx.toml"), explicit: false };
 }
 
-async function parseToml(path: string): Promise<unknown> {
+async function readToml(path: string): Promise<unknown> {
   return Bun.TOML.parse(await readFile(path, "utf8"));
 }
 
@@ -222,138 +228,125 @@ const EXAMPLES: Record<string, string> = {
 /** Reads the shipped catalog and one user policy, returning the legacy roster shape. */
 export async function loadRoster(
   options: LoadRosterOptions = {},
-): Promise<RosterLoad> {
-  return Promise.try(async (): Promise<RosterLoad> => {
-    const catalogRaw: unknown =
-      options.catalogPath === undefined
-        ? shippedCatalog
-        : await parseToml(options.catalogPath);
-    const location = policyLocation(options.policyPath);
-    const policyPath = location.path;
-    const policyRaw = await attempt(() => parseToml(policyPath));
-    if (!policyRaw.ok)
-      return {
-        ok: false,
-        error: `cannot read policy ${JSON.stringify(policyPath)}; see policy.example.toml: ${errorMessage(policyRaw.error).replaceAll(/[\r\n]+/gu, " ")}`,
-      };
-    const catalogResult = CatalogSchema.safeParse(catalogRaw);
-    if (!catalogResult.success)
-      return { ok: false, error: catalogResult.error.message };
-    const policyResult = PolicySchema.safeParse(policyRaw.value);
-    if (!policyResult.success) {
-      const issue = policyResult.error.issues[0];
-      if (issue?.message.startsWith('route "claude" was split') === true)
-        return { ok: false, error: issue.message };
-      const key = issue?.path.join(".") ?? "policy";
-      const example = EXAMPLES[key];
-      return {
-        ok: false,
-        error:
+): Promise<Result<LoadedRoster, RosterInvalid>> {
+  const loaded = await Result.tryPromise({
+    try: async (): Promise<Result<LoadedRoster, RosterInvalid>> => {
+      const catalogRaw: unknown =
+        options.catalogPath === undefined
+          ? shippedCatalog
+          : await readToml(options.catalogPath);
+      const location = policyLocation(options.policyPath);
+      const policyPath = location.path;
+      const policyRaw = await onPathAsync(policyPath, async () =>
+        readToml(policyPath),
+      );
+      if (policyRaw.isErr())
+        return invalid(
+          `cannot read policy ${JSON.stringify(policyPath)}; see policy.example.toml: ${policyRaw.error.message.replaceAll(/[\r\n]+/gu, " ")}`,
+        );
+      const catalogResult = CatalogSchema.safeParse(catalogRaw);
+      if (!catalogResult.success) return invalid(catalogResult.error.message);
+      const policyResult = PolicySchema.safeParse(policyRaw.value);
+      if (!policyResult.success) {
+        const issue = policyResult.error.issues[0];
+        if (issue?.message.startsWith('route "claude" was split') === true)
+          return invalid(issue.message);
+        const key = issue?.path.join(".") ?? "policy";
+        const example = EXAMPLES[key];
+        return invalid(
           example === undefined
             ? policyResult.error.message
             : `policy ${key}: ${issue?.message}; example: ${example}`,
-      };
-    }
-    const policy = policyResult.data;
-    for (const route of policy.route.allow) {
-      if (policy.route.on_window_exhausted[route] === undefined)
-        return {
-          ok: false,
-          error: `policy route.on_window_exhausted.${route} is required; example: on_window_exhausted = { "${route}" = "stop" }`,
-        };
-    }
-    const repoResult = await resolveAgxConfigWithProvenance(
-      options.repoRoot ?? process.cwd(),
-    );
-    if (!repoResult.ok)
-      return { ok: false, error: errorMessage(repoResult.error) };
-    const repoRoute = repoResult.value.repoRoute;
-
-    const catalog = catalogResult.data;
-    // A repository [route] replaces only the keys it declares; the rest stay user-global.
-    const allow = repoRoute?.allow ?? policy.route.allow;
-    for (const route of allow) {
-      if (policy.route.on_window_exhausted[route] === undefined)
-        return {
-          ok: false,
-          error: `policy route.on_window_exhausted.${route} is required; example: on_window_exhausted = { "${route}" = "stop" }`,
-        };
-    }
-    const ids = new Set(catalog.choice.map((row) => row.id));
-    const unknownExcluded = policy.route.exclude.find((id) => !ids.has(id));
-    if (unknownExcluded !== undefined) {
-      return {
-        ok: false,
-        error: `exclude must name catalog rows: ${unknownExcluded}`,
-      };
-    }
-
-    const choice = catalog.choice
-      .filter((row) => !policy.route.exclude.includes(row.id))
-      .flatMap((row) =>
-        row.route === "claude-session"
-          ? [row, { ...row, route: "claude-api" as const }]
-          : [row],
+        );
+      }
+      const policy = policyResult.data;
+      for (const route of policy.route.allow) {
+        if (policy.route.on_window_exhausted[route] === undefined)
+          return invalid(
+            `policy route.on_window_exhausted.${route} is required; example: on_window_exhausted = { "${route}" = "stop" }`,
+          );
+      }
+      const repoResult = await resolveAgxConfigWithProvenance(
+        options.repoRoot ?? process.cwd(),
       );
-    const value = {
-      schema: catalog.schema,
-      as_of: catalog.as_of,
-      ...(catalog.as_of_cost === undefined
-        ? {}
-        : { as_of_cost: catalog.as_of_cost }),
-      auto: {
-        routes: allow,
-        ...(policy.route.on_window_exhausted === undefined
+      if (repoResult.isErr()) return invalid(repoResult.error.message);
+      const repoRoute = repoResult.value.repoRoute;
+
+      const catalog = catalogResult.data;
+      // A repository [route] replaces only the keys it declares; the rest stay user-global.
+      const allow = repoRoute?.allow ?? policy.route.allow;
+      for (const route of allow) {
+        if (policy.route.on_window_exhausted[route] === undefined)
+          return invalid(
+            `policy route.on_window_exhausted.${route} is required; example: on_window_exhausted = { "${route}" = "stop" }`,
+          );
+      }
+      const ids = new Set(catalog.choice.map((row) => row.id));
+      const unknownExcluded = policy.route.exclude.find((id) => !ids.has(id));
+      if (unknownExcluded !== undefined) {
+        return invalid(`exclude must name catalog rows: ${unknownExcluded}`);
+      }
+
+      const choice = catalog.choice
+        .filter((row) => !policy.route.exclude.includes(row.id))
+        .flatMap((row) =>
+          row.route === "claude-session"
+            ? [row, { ...row, route: "claude-api" as const }]
+            : [row],
+        );
+      const value = {
+        schema: catalog.schema,
+        as_of: catalog.as_of,
+        ...(catalog.as_of_cost === undefined
           ? {}
-          : { on_window_exhausted: policy.route.on_window_exhausted }),
-        max_task_chars: policy.route.max_task_chars,
-        timeout_ms: policy.route.timeout_ms,
-        pick_temperature: policy.route.pick_temperature,
-        jev:
-          policy.route.jev.api === "typesafe"
-            ? { ...policy.route.jev, ...catalog.jev }
-            : {
-                api: "reseller" as const,
-                url: policy.route.jev.url,
-                ...catalog.jev,
-              },
-      },
-      claude_run: policy.claude_run,
-      sources: catalog.sources,
-      choice,
-    };
-    const rosterResult = RosterSchema.safeParse(value);
-    if (!rosterResult.success)
-      return { ok: false, error: rosterResult.error.message };
-    const generationError = generationExclusivityError({
-      ...rosterResult.data,
-      choice: catalog.choice,
-    });
-    if (generationError !== undefined)
-      return { ok: false, error: generationError };
-    return {
-      ok: true,
-      value: rosterResult.data,
-      catalogRows: catalog.choice,
-      provenance: {
-        policy_version: createHash("sha256")
-          .update(JSON.stringify({ policy, repoRoute: repoRoute ?? null }))
-          .digest("hex"),
-        catalog_version: createHash("sha256")
-          .update(JSON.stringify(catalog))
-          .digest("hex"),
-        before: catalog.choice.map((row) => row.id),
-        excluded: policy.route.exclude,
-      },
-      policy: {
-        source: `file:${policyPath}`,
-      },
-    };
-  }).then(
-    (result) => result,
-    (error: unknown): RosterLoad => ({
-      ok: false,
-      error: error instanceof Error ? error.message : String(error),
-    }),
-  );
+          : { as_of_cost: catalog.as_of_cost }),
+        auto: {
+          routes: allow,
+          ...(policy.route.on_window_exhausted === undefined
+            ? {}
+            : { on_window_exhausted: policy.route.on_window_exhausted }),
+          max_task_chars: policy.route.max_task_chars,
+          timeout_ms: policy.route.timeout_ms,
+          pick_temperature: policy.route.pick_temperature,
+          jev:
+            policy.route.jev.api === "typesafe"
+              ? { ...policy.route.jev, ...catalog.jev }
+              : {
+                  api: "reseller" as const,
+                  url: policy.route.jev.url,
+                  ...catalog.jev,
+                },
+        },
+        claude_run: policy.claude_run,
+        sources: catalog.sources,
+        choice,
+      };
+      const rosterResult = RosterSchema.safeParse(value);
+      if (!rosterResult.success) return invalid(rosterResult.error.message);
+      const generationError = generationExclusivityError({
+        ...rosterResult.data,
+        choice: catalog.choice,
+      });
+      if (generationError !== undefined) return invalid(generationError);
+      return Result.ok({
+        roster: rosterResult.data,
+        catalogRows: catalog.choice,
+        provenance: {
+          policy_version: createHash("sha256")
+            .update(JSON.stringify({ policy, repoRoute: repoRoute ?? null }))
+            .digest("hex"),
+          catalog_version: createHash("sha256")
+            .update(JSON.stringify(catalog))
+            .digest("hex"),
+          before: catalog.choice.map((row) => row.id),
+          excluded: policy.route.exclude,
+        },
+        policy: {
+          source: `file:${policyPath}`,
+        },
+      });
+    },
+    catch: (cause) => new RosterInvalid({ message: errorMessage(cause) }),
+  });
+  return loaded.andThen((result) => result);
 }

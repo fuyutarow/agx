@@ -1,11 +1,9 @@
+import { Result } from "better-result";
 import { expect, test } from "bun:test";
 import { validateSlug } from "#src/slug.ts";
 
 test.each(["arena-g3", "a", "0", "123-abc"])("accepts %s unchanged", (slug) => {
-  expect(validateSlug(slug, "agx ticket new")).toEqual({
-    ok: true,
-    value: slug,
-  });
+  expect(validateSlug(slug, "agx ticket new")).toEqual(Result.ok(slug));
 });
 
 test.each([
@@ -19,8 +17,8 @@ test.each([
   ["", "x"],
 ])("refuses %j and suggests %s", (slug, suggestion) => {
   const result = validateSlug(slug, "agx ticket new");
-  expect(result.ok).toBe(false);
-  if (result.ok) return;
-  expect(result.error).toContain(`agx ticket new ${suggestion}`);
-  expect(validateSlug(suggestion, "agx ticket new").ok).toBe(true);
+  expect(result.isOk()).toBe(false);
+  if (result.isOk()) return;
+  expect(result.error.message).toContain(`agx ticket new ${suggestion}`);
+  expect(validateSlug(suggestion, "agx ticket new").isOk()).toBe(true);
 });

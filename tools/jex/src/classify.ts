@@ -1,5 +1,6 @@
+import { Result, TaggedError } from "better-result";
+import { errorMessage, onPathAsync, parseToml } from "@agx/shared/system.ts";
 import { createHash } from "node:crypto";
-import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 import { jevEndpoint, postJev } from "@agx/shared/jev-client.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
@@ -34,6 +35,11 @@ const Answer = z.object({ answers: z.record(z.string(), Noul) });
 export const INPUT_CAP = 30_000;
 const REQUEST_CAP = 1024 * 1024;
 
+/** The files cannot be sent as they are: too large, or not UTF-8 text. */
+class InputRefused extends TaggedError("InputRefused")<{
+  message: string;
+}> {}
+
 async function fileState(path: string, cap: number) {
   const file = Bun.file(path);
   const reader = file.stream().getReader();
@@ -41,7 +47,7 @@ async function fileState(path: string, cap: number) {
   const prefix = new Uint8Array(cap);
   let size = 0;
   let retained = 0;
-  const read = await attempt(async () => {
+  const read = await onPathAsync(path, async () => {
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
@@ -54,47 +60,41 @@ async function fileState(path: string, cap: number) {
   });
   await reader.cancel().catch(() => {});
   reader.releaseLock();
-  if (!read.ok) return read;
-  return {
-    ok: true as const,
-    value: {
-      path,
-      sha256: digest.digest("hex"),
-      size,
-      content: prefix.subarray(0, retained),
-    },
-  };
+  if (read.isErr()) return Result.err(read.error);
+  return Result.ok({
+    path,
+    sha256: digest.digest("hex"),
+    size,
+    content: prefix.subarray(0, retained),
+  });
 }
-
-const readFileState = (path: string, cap: number) =>
-  attempt(() => fileState(path, cap));
 
 export async function buildRequest(q: Questions, paths: string[]) {
   const files = [];
   let remaining = INPUT_CAP;
   let inputSize = 0;
   for (const path of paths) {
-    const result = await readFileState(path, remaining);
-    if (!result.ok) return result;
-    if (!result.value.ok) return result.value;
-    const file = result.value.value;
+    const result = await fileState(path, remaining);
+    if (result.isErr()) return Result.err(result.error);
+    const file = result.value;
     inputSize += file.size;
     remaining -= file.content.byteLength;
     files.push(file);
   }
   if (inputSize > INPUT_CAP)
-    return {
-      ok: false as const,
-      error: new Error(
-        `input exceeds ${INPUT_CAP}-byte limit (actual size: ${inputSize} bytes)`,
-      ),
-    };
+    return Result.err(
+      new InputRefused({
+        message: `input exceeds ${INPUT_CAP}-byte limit (actual size: ${inputSize} bytes)`,
+      }),
+    );
   const decodedFiles = [];
   for (const file of files) {
-    const decoded = await attempt(() =>
-      new TextDecoder("utf-8", { fatal: true }).decode(file.content),
-    );
-    if (!decoded.ok) return decoded;
+    const decoded = Result.try({
+      try: () => new TextDecoder("utf-8", { fatal: true }).decode(file.content),
+      catch: (cause) =>
+        new InputRefused({ message: `${file.path}: ${errorMessage(cause)}` }),
+    });
+    if (decoded.isErr()) return Result.err(decoded.error);
     decodedFiles.push({ ...file, content: decoded.value });
   }
   const questions = Object.fromEntries(
@@ -114,11 +114,10 @@ export async function buildRequest(q: Questions, paths: string[]) {
     questions,
   };
   if (Buffer.byteLength(JSON.stringify(request)) > REQUEST_CAP)
-    return {
-      ok: false as const,
-      error: new Error("request exceeds 1 MiB cap"),
-    };
-  return { ok: true as const, value: request };
+    return Result.err(
+      new InputRefused({ message: "request exceeds 1 MiB cap" }),
+    );
+  return Result.ok(request);
 }
 
 const diagnostic = (message: string): void => {
@@ -131,25 +130,23 @@ export async function classify(
   preview: boolean,
 ): Promise<number> {
   const endpoint = jevEndpoint("https://api.typesafe.ai/v1/systemone");
-  if (!endpoint.ok) {
-    diagnostic(endpoint.error);
+  if (endpoint.isErr()) {
+    diagnostic(endpoint.error.message);
     return 2;
   }
-  const loaded = await attempt(async () =>
-    Bun.TOML.parse(await Bun.file(qPath).text()),
-  );
-  const q = Questions.safeParse(loaded.ok ? loaded.value : undefined);
+  const loaded = parseToml(await Bun.file(qPath).text());
+  const q = Questions.safeParse(loaded.isOk() ? loaded.value : undefined);
   if (!q.success) {
     diagnostic(
-      loaded.ok
+      loaded.isOk()
         ? `invalid questions: ${q.error.message}`
-        : errorMessage(loaded.error),
+        : loaded.error.message,
     );
     return 4;
   }
   const built = await buildRequest(q.data, paths);
-  if (!built.ok) {
-    diagnostic(`cannot read inputs: ${errorMessage(built.error)}`);
+  if (built.isErr()) {
+    diagnostic(`cannot read inputs: ${built.error.message}`);
     return 4;
   }
   if (preview) {

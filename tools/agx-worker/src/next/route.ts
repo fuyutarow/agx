@@ -371,14 +371,17 @@ export async function route(
       2,
     );
   const loaded = await loadRoster(rosterOptions);
-  if (!loaded.ok)
-    return refuse(`agx: cannot read dispatch roster: ${loaded.error}\n`, 1);
-  const roster = loaded.value;
-  audit.policy_version = loaded.provenance.policy_version;
-  audit.catalog_version = loaded.provenance.catalog_version;
+  if (loaded.isErr())
+    return refuse(
+      `agx: cannot read dispatch roster: ${loaded.error.message}\n`,
+      1,
+    );
+  const roster = loaded.value.roster;
+  audit.policy_version = loaded.value.provenance.policy_version;
+  audit.catalog_version = loaded.value.provenance.catalog_version;
   audit.pick_temperature = roster.auto.pick_temperature;
   const endpoint = jevEndpoint(roster.auto.jev.url);
-  if (!endpoint.ok) return refuse(`agx: ${endpoint.error}\n`, 2);
+  if (endpoint.isErr()) return refuse(`agx: ${endpoint.error.message}\n`, 2);
   let timeoutClass = "standard";
   if (timeoutS > 600) timeoutClass = "extended";
   if (timeoutS >= 3600) timeoutClass = "multi-hour";
@@ -408,9 +411,9 @@ export async function route(
   };
   filters.push({
     reason: "policy excluded",
-    before: loaded.provenance.before,
+    before: loaded.value.provenance.before,
     after: roster.choice.map((row) => row.id),
-    removed: loaded.provenance.excluded.map((row) => ({
+    removed: loaded.value.provenance.excluded.map((row) => ({
       row,
       detail: "policy.route.exclude",
     })),
@@ -550,7 +553,7 @@ export async function route(
         ? {}
         : {
             required_capabilities: capabilities.map((tag) =>
-              blindCriterion(tag, loaded.catalogRows),
+              blindCriterion(tag, loaded.value.catalogRows),
             ),
           }),
     },

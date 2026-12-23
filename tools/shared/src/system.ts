@@ -9,7 +9,8 @@ const Errno = z.object({ code: z.string() });
 const errnoOf = (cause: unknown): string | undefined =>
   Errno.safeParse(cause).data?.code;
 
-const textOf = (cause: unknown): string =>
+/** The text of a caught value, for a message. */
+export const errorMessage = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
 /** Nothing is at the path: often the ordinary first-run state. */
@@ -34,7 +35,7 @@ const pathError =
   (path: string) =>
   (cause: unknown): PathError => {
     const code = errnoOf(cause) ?? "unknown error";
-    const facts = { path, code, message: textOf(cause), cause };
+    const facts = { path, code, message: errorMessage(cause), cause };
     return code === "ENOENT"
       ? new PathMissing(facts)
       : new PathUnavailable(facts);
@@ -76,7 +77,7 @@ export const sendSignal = (
   Result.try({
     try: () => process.kill(pid, signal),
     catch: (cause) => {
-      const facts = { pid, message: textOf(cause), cause };
+      const facts = { pid, message: errorMessage(cause), cause };
       return errnoOf(cause) === "ESRCH"
         ? new ProcessGone(facts)
         : new SignalRefused(facts);
@@ -98,7 +99,7 @@ export const startCommand = <T>(
   Result.try({
     try: start,
     catch: (cause) =>
-      new CommandNotStarted({ command, message: textOf(cause), cause }),
+      new CommandNotStarted({ command, message: errorMessage(cause), cause }),
   });
 
 /** The text is not an instant such as 2026-12-23T00:00:00Z. */
@@ -114,7 +115,7 @@ export const parseInstant = (
   Result.try({
     try: () => Temporal.Instant.from(text),
     catch: (cause) =>
-      new InstantInvalid({ text, message: textOf(cause), cause }),
+      new InstantInvalid({ text, message: errorMessage(cause), cause }),
   });
 
 /** Seconds from one recorded instant to a later one. */
@@ -135,5 +136,5 @@ export class TomlInvalid extends TaggedError("TomlInvalid")<{
 export const parseToml = (text: string): Result<unknown, TomlInvalid> =>
   Result.try({
     try: (): unknown => Bun.TOML.parse(text),
-    catch: (cause) => new TomlInvalid({ message: textOf(cause), cause }),
+    catch: (cause) => new TomlInvalid({ message: errorMessage(cause), cause }),
   });

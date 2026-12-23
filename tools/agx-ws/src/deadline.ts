@@ -1,6 +1,7 @@
 // CLI lifetime, including lock waits, filesystem awaits and final output delivery.
+import { Result } from "better-result";
+import { errorMessage } from "@agx/shared/system.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 import { z } from "@agx/shared/zod.ts";
 
 const context = new AsyncLocalStorage<{
@@ -61,12 +62,15 @@ export async function runAddCommand(
     process.exit(124);
   }, timeoutMs);
   return context.run(state, async () => {
-    const result = await attempt(action);
-    if (!result.ok) {
+    const result = await Result.tryPromise(action);
+    if (result.isErr()) {
       await new Promise<void>((resolve) => {
-        process.stderr.write(`ws: ${errorMessage(result.error)}\n`, () => {
-          resolve();
-        });
+        process.stderr.write(
+          `ws: ${errorMessage(result.error.cause)}\n`,
+          () => {
+            resolve();
+          },
+        );
       });
       process.exitCode = 1;
     }

@@ -186,8 +186,8 @@ async function policyKeeping(
   onCredits: "stop" | "subscription" | undefined,
 ): Promise<string> {
   const loaded = await loadRoster({ policyPath: examplePolicy });
-  if (!loaded.ok) return expect.unreachable(loaded.error);
-  const excluded = loaded.value.choice
+  if (loaded.isErr()) return expect.unreachable(loaded.error.message);
+  const excluded = loaded.value.roster.choice
     .filter((row) => !keep.includes(row.id))
     .map((row) => row.id);
   let text = readFileSync(examplePolicy, "utf8")
@@ -402,5 +402,5 @@ test("an unknown on_credits_unavailable value is rejected by the policy loader",
     'schema = 1\n[claude_run]\non_credits_unavailable = "continue"\n',
   );
   const loaded = await loadRoster({ policyPath: path, repoRoot: root });
-  expect(loaded.ok).toBe(false);
+  expect(loaded.isOk()).toBe(false);
 });

@@ -1,6 +1,6 @@
 // Read-only GPU state API. Only gpu-sampler.ts may execute the driver tool.
+import { onPathAsync } from "#src/system.ts";
 import { join } from "node:path";
-import { attemptOr } from "#src/attempt.ts";
 import { xdgStateHome } from "#src/state-dir.ts";
 import { jsonOf, z } from "#src/zod.ts";
 export const RETAIN_MS = 2 * 60 * 60_000;
@@ -167,12 +167,13 @@ export type GpuState = z.output<typeof GpuStateSchema>;
 export async function readGpuState(
   path = gpuStatePath(),
 ): Promise<GpuState | undefined> {
-  return attemptOr(async () => {
+  const state = await onPathAsync(path, async () => {
     const file = Bun.file(path);
     const text = file.size > MAX_BYTES ? "" : await file.text();
     const parsed = jsonOf(GpuStateSchema).safeParse(text);
     return parsed.success ? parsed.data : undefined;
-  }, undefined);
+  });
+  return state.unwrapOr(undefined);
 }
 export function gpuStateFailure(
   state: GpuState | undefined,

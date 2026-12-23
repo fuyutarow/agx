@@ -1,17 +1,10 @@
 // Child completion and pipe EOF are different events: descendants can retain the pipes.
-import { attempt, type Attempt } from "@agx/shared/attempt.ts";
+import { Result } from "better-result";
+import { errorMessage, startCommand } from "@agx/shared/system.ts";
+import { type WorkspaceError, StepFailed } from "#src/errors.ts";
 import { enterStep, watchChild } from "#src/deadline.ts";
 import { timing } from "#src/timing.ts";
 import { requireJjTemplateVersion } from "@agx/shared/jj-version.ts";
-
-export class StepFailure extends Error {
-  constructor(
-    message: string,
-    readonly code: number,
-  ) {
-    super(message);
-  }
-}
 
 export const STEP_TIMEOUT_MS = timing.stepTimeoutMs;
 type StepResult = { code: number; out: Buffer; err: string };
@@ -25,9 +18,9 @@ export async function runStep(
     timeoutMs?: number;
     input?: string;
   } = {},
-): Promise<Attempt<StepResult>> {
+): Promise<Result<StepResult, WorkspaceError>> {
   requireJjTemplateVersion(cmd, { ...process.env, ...options.env });
-  const spawned = await attempt(() => {
+  const spawned = startCommand(cmd[0] ?? "", () => {
     const timeoutMs = options.timeoutMs ?? STEP_TIMEOUT_MS;
     const signal = AbortSignal.timeout(timeoutMs);
     const capture = (options.output ?? "capture") === "capture";
@@ -42,7 +35,7 @@ export async function runStep(
     });
     return { child, signal, timeoutMs, capture };
   });
-  if (!spawned.ok) return spawned;
+  if (spawned.isErr()) return spawned;
   const { child, signal, timeoutMs, capture } = spawned.value;
   const leaveStep = enterStep(cmd.join(" "));
   const unwatch = watchChild(() => {
@@ -52,10 +45,10 @@ export async function runStep(
   let waitingFor = "child.exited";
   const expired = (): void => {
     deadline.reject(
-      new StepFailure(
-        `${cmd.join(" ")}: deadline exceeded after ${timeoutMs}ms waiting for ${waitingFor}`,
-        124,
-      ),
+      new StepFailed({
+        message: `${cmd.join(" ")}: deadline exceeded after ${timeoutMs}ms waiting for ${waitingFor}`,
+        code: 124,
+      }),
     );
   };
   signal.addEventListener("abort", expired, { once: true });
@@ -87,36 +80,42 @@ export async function runStep(
     })().catch(() => {});
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const result = await attempt(async () => {
-    const code = await Promise.race([child.exited, deadline.promise]);
-    waitingFor = "stdout/stderr drain";
-    // Native process timeouts stop at exit; descendants may still hold pipes open.
-    const grace = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, timing.drainGraceMs);
-    });
-    await Promise.race([drains, grace, deadline.promise]);
-    return {
-      code,
-      out: Buffer.concat(chunks[0] ?? []),
-      err: Buffer.concat(chunks[1] ?? []).toString(),
-    };
+  const result = await Result.tryPromise({
+    try: async () => {
+      const code = await Promise.race([child.exited, deadline.promise]);
+      waitingFor = "stdout/stderr drain";
+      // Native process timeouts stop at exit; descendants may still hold pipes open.
+      const grace = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timing.drainGraceMs);
+      });
+      await Promise.race([drains, grace, deadline.promise]);
+      return {
+        code,
+        out: Buffer.concat(chunks[0] ?? []),
+        err: Buffer.concat(chunks[1] ?? []).toString(),
+      };
+    },
+    catch: (cause) =>
+      new StepFailed({
+        message: `${cmd.join(" ")}: ${errorMessage(cause)}`,
+        code: 1,
+      }),
   });
   clearTimeout(timer);
   signal.removeEventListener("abort", expired);
   // Never await cleanup on the same possibly stuck handle that caused the deadline.
   for (const reader of readers) void reader?.cancel().catch(() => {});
   void drains.catch(() => {});
-  if (!result.ok) child.kill("SIGKILL");
+  if (result.isErr()) child.kill("SIGKILL");
   child.unref();
   unwatch();
   leaveStep();
   if (signal.aborted)
-    return {
-      ok: false,
-      error: new StepFailure(
-        `${cmd.join(" ")}: deadline exceeded after ${timeoutMs}ms waiting for ${waitingFor}`,
-        124,
-      ),
-    };
+    return Result.err(
+      new StepFailed({
+        message: `${cmd.join(" ")}: deadline exceeded after ${timeoutMs}ms waiting for ${waitingFor}`,
+        code: 124,
+      }),
+    );
   return result;
 }

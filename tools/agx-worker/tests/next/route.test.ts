@@ -46,8 +46,8 @@ const RoutingRequest = z.looseObject({
 });
 
 function loadedRosterShape(loaded: Awaited<ReturnType<typeof loadRoster>>) {
-  if (!loaded.ok) return expect.unreachable(loaded.error);
-  return loaded.value;
+  if (loaded.isErr()) return expect.unreachable(loaded.error.message);
+  return loaded.value.roster;
 }
 
 const priorRoster = process.env.AGX_CONFIG;
@@ -148,8 +148,9 @@ function startServer(
         const loaded = await loadRoster(
           catalogPath === undefined ? {} : { catalogPath },
         );
-        if (!loaded.ok) return new Response(loaded.error, { status: 500 });
-        const roster = loaded.value;
+        if (loaded.isErr())
+          return new Response(loaded.error.message, { status: 500 });
+        const roster = loaded.value.roster;
         const criteria = parsed.data.questions.worker.criteria;
         wireIds = Object.fromEntries(
           Object.entries(criteria).flatMap(([id, value]) => {
@@ -530,8 +531,8 @@ describe("capability constrained routing", () => {
   test("route contract: a row whose published duration exceeds the time box is not offered", async () => {
     await isolateState();
     const loaded = await loadRoster();
-    if (!loaded.ok) expect.unreachable(loaded.error);
-    const duration = loaded.value.choice.find(
+    if (loaded.isErr()) expect.unreachable(loaded.error.message);
+    const duration = loaded.value.roster.choice.find(
       (row) => row.id === "luna-high",
     )?.aa_time_per_task_s;
     if (duration === undefined)
@@ -829,7 +830,7 @@ test("combined candidate rejects mixed Sol generations before Jev, even outside 
 test("route contract: Jev payload hides roster rows while classifying the ticket", async () => {
   await isolateState();
   const loaded = await loadRoster();
-  if (!loaded.ok) expect.unreachable(loaded.error);
+  if (loaded.isErr()) expect.unreachable(loaded.error.message);
   const task = "User task mentions sol-medium and high effort verbatim";
   const server = startServer("localized", { localized: 1 });
   const selected = await route(task);
@@ -843,7 +844,7 @@ test("route contract: Jev payload hides roster rows while classifying the ticket
     JSON.stringify("[ticket omitted]"),
   );
   expect(injected).not.toContain("anonymization_map");
-  for (const row of loaded.value.choice) {
+  for (const row of loaded.value.roster.choice) {
     expect(injected.toLowerCase()).not.toContain(row.id.toLowerCase());
     expect(injected.toLowerCase()).not.toContain(row.model.toLowerCase());
     const family = row.id.split("-")[0];
@@ -1022,9 +1023,9 @@ test("a time box no candidate fits is refused before Jev is asked", async () => 
 test("blinding retains grammatical comparisons and compound meanings", async () => {
   await isolateState();
   const loaded = await loadRoster();
-  expect(loaded.ok).toBe(true);
-  if (!loaded.ok) return;
-  const rows = loaded.value.choice;
+  expect(loaded.isOk()).toBe(true);
+  if (loaded.isErr()) return;
+  const rows = loaded.value.roster.choice;
   expect(
     blindCriterion(
       "low-cost contained reasoning when luna-low's capability is insufficient",
@@ -1055,9 +1056,9 @@ test("blinding retains grammatical comparisons and compound meanings", async () 
 test("every shipped Jev option is readable and keeps its row measurements", async () => {
   await isolateState();
   const loaded = await loadRoster();
-  expect(loaded.ok).toBe(true);
-  if (!loaded.ok) return;
-  const rows = loaded.value.choice;
+  expect(loaded.isOk()).toBe(true);
+  if (loaded.isErr()) return;
+  const rows = loaded.value.roster.choice;
   const optionOrder = rows.toSorted(
     (a, b) =>
       ["low", "medium", "high", "xhigh", "max"].indexOf(a.effort) -
@@ -1075,7 +1076,7 @@ test("every shipped Jev option is readable and keeps its row measurements", asyn
     price_out: row.price_out,
   }));
   const texts = optionOrder.map((row) =>
-    blindCriterion(criterionFor(loaded.value, row), rows),
+    blindCriterion(criterionFor(loaded.value.roster, row), rows),
   );
 
   expect(texts).toHaveLength(rows.length);
@@ -1185,10 +1186,10 @@ test("local accepted and rejected history cannot change the Jev request", async 
   for (const decision of ["accept", "reject"] as const) {
     await isolateState();
     const loaded = await loadRoster();
-    if (!loaded.ok) return;
+    if (loaded.isErr()) return;
     const start = Temporal.Instant.from(now()).subtract({ seconds: 906 });
     const ended = start.add({ seconds: 306 });
-    const history = loaded.value.choice.flatMap((row) =>
+    const history = loaded.value.roster.choice.flatMap((row) =>
       Array.from({ length: 10 }, () => ({
         row: row.id,
         id: `history-${crypto.randomUUID()}`,
@@ -1470,7 +1471,7 @@ test("refusal and pre-start failure retain full audit fields without a started r
       [
         process.execPath,
         "--eval",
-        `import {route} from ${JSON.stringify(modulePath)}; import {loadRoster} from ${JSON.stringify(new URL("../../src/roster/index.ts", import.meta.url).pathname)}; const loaded = await loadRoster(); const masked = ${JSON.stringify(masked)}.length && loaded.ok ? loaded.value.choice.map(row => row.id) : []; await route("fixture", [], 600, masked, {}, {path:"/fixture/ticket.md", sha256:"fixture-hash", launch:true}); process.exit(1);`,
+        `import {route} from ${JSON.stringify(modulePath)}; import {loadRoster} from ${JSON.stringify(new URL("../../src/roster/index.ts", import.meta.url).pathname)}; const loaded = await loadRoster(); const masked = ${JSON.stringify(masked)}.length && loaded.isOk() ? loaded.value.roster.choice.map(row => row.id) : []; await route("fixture", [], 600, masked, {}, {path:"/fixture/ticket.md", sha256:"fixture-hash", launch:true}); process.exit(1);`,
       ],
       {
         env: {
@@ -1562,8 +1563,8 @@ test("route: unknown min_effort is rejected", async () => {
 test("route: no row at or above min_effort refuses", async () => {
   await isolateState();
   const roster = await loadRoster();
-  if (!roster.ok) expect.unreachable(roster.error);
-  const masked = roster.value.choice
+  if (roster.isErr()) expect.unreachable(roster.error.message);
+  const masked = roster.value.roster.choice
     .filter((row) => row.effort === "max")
     .map((row) => row.id);
   const result = await route(

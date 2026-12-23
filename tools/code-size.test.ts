@@ -34,7 +34,6 @@ test("live report reconciles and classifies every path", async () => {
   ]);
   expect(exit, stderr).toBe(0);
   const schema = z.object({
-    ok: z.boolean(),
     unclassified: z.array(z.unknown()),
     composition: z.object({
       total: z.number(),
@@ -47,7 +46,6 @@ test("live report reconciles and classifies every path", async () => {
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
   const result = parsed.data;
-  expect(result.ok).toBe(true);
   expect(result.unclassified).toEqual([]);
   expect(result.composition.reconciled).toBe(true);
   expect(

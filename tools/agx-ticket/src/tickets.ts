@@ -1,3 +1,13 @@
+import { type InferOk, Result, TaggedError } from "better-result";
+import {
+  CommandNotStarted,
+  errorMessage,
+  onPathAsync,
+  parseToml,
+  type PathError,
+  PathMissing,
+} from "@agx/shared/system.ts";
+import type { DoctorRowInvalid } from "@agx/shared/doctor-record.ts";
 import {
   lstat,
   mkdir,
@@ -16,13 +26,16 @@ import {
   resolve,
   sep,
 } from "node:path";
-import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
 import { requireJjTemplateVersion } from "@agx/shared/jj-version.ts";
-import { listAgxRepos, resolveAgxConfig } from "@agx/shared/agx-config.ts";
+import {
+  listAgxRepos,
+  resolveAgxConfig,
+  type ConfigFailure,
+} from "@agx/shared/agx-config.ts";
 import { resolveAgxBinary } from "@agx/shared/path-dispatch.ts";
-import { validateSlug } from "@agx/shared/slug.ts";
+import { validateSlug, type SlugInvalid } from "@agx/shared/slug.ts";
 
 for (const retired of ["AGX_DOCTOR_HOME", "AGX_DOCTOR_WORKSPACE"]) {
   if (process.env[retired] !== undefined) {
@@ -33,14 +46,24 @@ for (const retired of ["AGX_DOCTOR_HOME", "AGX_DOCTOR_WORKSPACE"]) {
   }
 }
 
-const bad = (error: string): Attempt<never> => ({ ok: false, error });
-const good = <T>(value: T): Attempt<T> => ({ ok: true, value });
-const absent = (error: unknown) =>
-  z.object({ code: z.literal("ENOENT") }).safeParse(error).success;
+/** The command changed nothing beyond what the message lists; it says what to repair. */
+export class TicketRefused extends TaggedError("TicketRefused")<{
+  message: string;
+}> {}
+
+export type TicketError =
+  | TicketRefused
+  | ConfigFailure
+  | CommandNotStarted
+  | PathError
+  | SlugInvalid
+  | DoctorRowInvalid;
+
+const refuse = (message: string) => Result.err(new TicketRefused({ message }));
 const exists = async (path: string) => {
-  const info = await attempt(() => lstat(path));
-  if (info.ok) return good(true);
-  return absent(info.error) ? good(false) : info;
+  const info = await onPathAsync(path, async () => lstat(path));
+  if (info.isOk()) return Result.ok(true);
+  return PathMissing.is(info.error) ? Result.ok(false) : Result.err(info.error);
 };
 const inside = (path: string, root: string) => {
   const rel = relative(root, path);
@@ -57,15 +80,15 @@ async function repository(
   let root = await realpath(path);
   while (true) {
     const marker = join(root, ".jj", "repo");
-    const info = await attempt(() => lstat(marker));
-    if (info.ok) {
+    const info = await onPathAsync(marker, async () => lstat(marker));
+    if (info.isOk()) {
       const store = info.value.isDirectory()
         ? marker
         : resolve(dirname(marker), (await readFile(marker, "utf8")).trim());
       return { root, store: await realpath(store) };
     }
     const git = await exists(join(root, ".git"));
-    if (git.ok && git.value) return { root, store: null };
+    if (git.isOk() && git.value) return { root, store: null };
     const parent = dirname(root);
     if (parent === root) return { root: await realpath(path), store: null };
     root = parent;
@@ -77,23 +100,20 @@ export async function context(path: string) {
   const config = await resolveAgxConfig(repo.root, {
     vcs: repo.store === null ? "git" : "jj",
   });
-  if (!config.ok) return config;
-  return good({
+  if (config.isErr()) return config;
+  return Result.ok({
     ...repo,
     root: config.value.root,
     directory: config.value.tickets,
   });
 }
-type Context = Extract<
-  Awaited<ReturnType<typeof context>>,
-  { ok: true }
->["value"];
+type Context = InferOk<Awaited<ReturnType<typeof context>>>;
 const DEFAULT_TEMPLATE = `+++\nschema = 2\nname = {{slug:json}}\noutcome = {{slug:json}}\nwrites = []\nverify = []\n\n[proposition]\nid = {{slug:json}}\nclaim = {{slug:json}}\nrefuted_by = "Describe the observation that refutes this claim"\n+++\n\n# {{slug}}\n`;
 
 function render(
   template: string,
   values: Map<string, string>,
-): Attempt<string> {
+): Result<string, TicketError> {
   const missing = new Set<string>();
   const text = template.replaceAll(
     /\{\{\s*([A-Za-z_]\w*)(:json)?\s*\}\}/gu,
@@ -104,8 +124,8 @@ function render(
     },
   );
   return missing.size === 0
-    ? good(text)
-    : bad(`missing template values: ${[...missing].join(", ")}`);
+    ? Result.ok(text)
+    : refuse(`missing template values: ${[...missing].join(", ")}`);
 }
 
 export async function create(options: {
@@ -114,19 +134,19 @@ export async function create(options: {
   from?: string | undefined;
   set: string[];
   each?: string | undefined;
-}): Promise<Attempt<string[]>> {
+}): Promise<Result<string[], TicketError>> {
   const checkedSlug = validateSlug(options.slug, "agx ticket new");
-  if (!checkedSlug.ok) return checkedSlug;
+  if (checkedSlug.isErr()) return checkedSlug;
   const ctx = await context(options.repo);
-  if (!ctx.ok) return ctx;
+  if (ctx.isErr()) return ctx;
   const values = new Map<string, string>();
   for (const pair of options.set) {
     const match = /^([A-Za-z_]\w*)=(.*)$/su.exec(pair);
-    if (match === null) return bad(`invalid --set '${pair}': expected k=v`);
+    if (match === null) return refuse(`invalid --set '${pair}': expected k=v`);
     const key = match[1];
     const value = match[2];
     if (key === undefined || value === undefined)
-      return bad(`invalid --set '${pair}': expected k=v`);
+      return refuse(`invalid --set '${pair}': expected k=v`);
     values.set(key, value);
   }
   const template =
@@ -139,7 +159,7 @@ export async function create(options: {
       : (await readFile(resolve(options.each), "utf8"))
           .split(/\r?\n/u)
           .filter((line) => line.trim() !== "");
-  if (inputs.length === 0) return bad("--each has no nonblank input lines");
+  if (inputs.length === 0) return refuse("--each has no nonblank input lines");
   const planned: { path: string; text: string }[] = [];
   for (const [i, input] of inputs.entries()) {
     const slug =
@@ -147,28 +167,28 @@ export async function create(options: {
     const row = new Map([...values, ["slug", slug], ["index", String(i + 1)]]);
     if (input !== undefined) row.set("input", input);
     const text = render(template, row);
-    if (!text.ok) return text;
+    if (text.isErr()) return text;
     const path = join(ctx.value.directory, `${slug}.md`);
     const present = await exists(path);
-    if (!present.ok) return present;
+    if (present.isErr()) return present;
     if (present.value)
-      return bad(`${path} already exists; refusing to overwrite`);
+      return refuse(`${path} already exists; refusing to overwrite`);
     planned.push({ path, text: text.value });
   }
   await mkdir(ctx.value.directory, { recursive: true });
   const written: string[] = [];
   for (const item of planned) {
-    const saved = await attempt(async () => {
+    const saved = await onPathAsync(item.path, async () => {
       await using file = await open(item.path, "wx");
       await file.writeFile(item.text);
     });
-    if (!saved.ok)
-      return bad(
-        `${item.path}: ${errorMessage(saved.error)}; created ${written.length} ticket(s): ${written.join(", ")}`,
+    if (saved.isErr())
+      return refuse(
+        `${item.path}: ${saved.error.message}; created ${written.length} ticket(s): ${written.join(", ")}`,
       );
     written.push(item.path);
   }
-  return good(written);
+  return Result.ok(written);
 }
 
 const Run = z.looseObject({
@@ -198,27 +218,35 @@ async function command(
   args: string[],
   cwd: string,
   quiet = false,
-): Promise<Attempt<string>> {
+): Promise<Result<string, TicketError>> {
   requireJjTemplateVersion(args);
   if (!quiet) process.stderr.write(`tkt: reading ${args[0]} ${args[1]}\n`);
-  const ran = await attempt(async () => {
-    const child = Bun.spawn(args, {
-      cwd,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const [out, err, code] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
-    return { out, err, code };
+  const ran = await Result.tryPromise({
+    try: async () => {
+      const child = Bun.spawn(args, {
+        cwd,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const [out, err, code] = await Promise.all([
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+        child.exited,
+      ]);
+      return { out, err, code };
+    },
+    catch: (cause) =>
+      new CommandNotStarted({
+        command: args.join(" "),
+        message: errorMessage(cause),
+        cause,
+      }),
   });
-  if (!ran.ok) return ran;
+  if (ran.isErr()) return ran;
   return ran.value.code === 0
-    ? good(ran.value.out)
-    : bad(
+    ? Result.ok(ran.value.out)
+    : refuse(
         `${args.join(" ")} failed (exit ${ran.value.code}): ${ran.value.err.trim()}`,
       );
 }
@@ -238,14 +266,16 @@ async function belongs(
   ctx: Context,
   readRepository = repository,
 ): Promise<boolean> {
-  const found = await attempt(() => readRepository(run.workspace));
-  if (found.ok && ctx.store !== null && found.value.store === ctx.store)
+  const found = await onPathAsync(run.workspace, async () =>
+    readRepository(run.workspace),
+  );
+  if (found.isOk() && ctx.store !== null && found.value.store === ctx.store)
     return true;
-  const cwd = await attempt(() => readRepository(run.cwd));
-  if (cwd.ok && cwd.value.root === ctx.root) return true;
+  const cwd = await onPathAsync(run.cwd, async () => readRepository(run.cwd));
+  if (cwd.isOk() && cwd.value.root === ctx.root) return true;
   // ws GC can remove the tree before ticket GC. Preserve run identity from ws
   // convention, but landing still fails closed when jj forgot the workspace.
-  if (found.ok || ctx.store === null) return false;
+  if (found.isOk() || ctx.store === null) return false;
   const backing = dirname(dirname(ctx.store));
   const workspaceRoot = join(dirname(backing), basename(backing) + ".ws");
   return inside(resolve(run.workspace), workspaceRoot);
@@ -289,7 +319,7 @@ async function landing(
     ctx.root,
     quiet,
   );
-  if (!out.ok) return { landed: null, reason: errorMessage(out.error) };
+  if (out.isErr()) return { landed: null, reason: out.error.message };
   return {
     landed: out.value.trim() === "",
     reason: out.value.trim() === "" ? "landed" : "unlanded commits",
@@ -301,8 +331,8 @@ async function ticketName(path: string): Promise<string> {
   if (front === null) return basename(path, ".md");
   const source = front[1];
   if (source === undefined) return basename(path, ".md");
-  const raw = await attempt(() => Bun.TOML.parse(source));
-  if (!raw.ok) return basename(path, ".md");
+  const raw = parseToml(source);
+  if (raw.isErr()) return basename(path, ".md");
   const name = z
     .object({ name: z.string().min(1).optional() })
     .safeParse(raw.value);
@@ -313,19 +343,19 @@ async function ticketName(path: string): Promise<string> {
 export async function list(
   repo: string,
   options: { quiet?: boolean } = {},
-): Promise<Attempt<TicketRow[]>> {
+): Promise<Result<TicketRow[], TicketError>> {
   const contextResult = await context(repo);
-  if (!contextResult.ok) return contextResult;
+  if (contextResult.isErr()) return contextResult;
   const ctx = contextResult.value;
   const records = await command(
     [await resolveAgxBinary(), "worker", "ls", "--json", "--all"],
     ctx.root,
     options.quiet,
   );
-  if (!records.ok) return records;
+  if (records.isErr()) return records;
   const runs = jsonOf(z.array(Run)).safeParse(records.value);
   if (!runs.success)
-    return bad(`invalid agx worker ls --json: ${runs.error.message}`);
+    return refuse(`invalid agx worker ls --json: ${runs.error.message}`);
   return listWithRuns(ctx, runs.data, options);
 }
 
@@ -337,7 +367,7 @@ async function listWithRuns(
   files = new Map<string, { name: string; ticket: string; path: string }[]>(),
   readRepository = repositoryReader(),
   readLanding = landing,
-): Promise<Attempt<TicketRow[]>> {
+): Promise<Result<TicketRow[], TicketError>> {
   const byTicket = new Map<string, Run[]>();
   for (const run of runs) {
     const group = byTicket.get(run.ticket) ?? [];
@@ -347,7 +377,7 @@ async function listWithRuns(
   let entries = files.get(ctx.directory);
   if (entries === undefined) {
     const inventory = await ticketFiles(ctx.directory);
-    if (!inventory.ok) return inventory;
+    if (inventory.isErr()) return inventory;
     entries = inventory.value;
     files.set(ctx.directory, entries);
   }
@@ -388,15 +418,17 @@ async function listWithRuns(
       volatile,
     });
   }
-  return good(rows);
+  return Result.ok(rows);
 }
 
 async function ticketFiles(
   directory: string,
-): Promise<Attempt<{ name: string; ticket: string; path: string }[]>> {
+): Promise<
+  Result<{ name: string; ticket: string; path: string }[], TicketError>
+> {
   const present = await exists(directory);
-  if (!present.ok) return present;
-  if (!present.value) return good([]);
+  if (present.isErr()) return present;
+  if (!present.value) return Result.ok([]);
   const entries = await readdir(directory, { withFileTypes: true });
   const files: { name: string; ticket: string; path: string }[] = [];
   for (const entry of entries.toSorted((a, b) =>
@@ -406,30 +438,28 @@ async function ticketFiles(
     const path = join(directory, entry.name);
     files.push({ name: entry.name, ticket: await ticketName(path), path });
   }
-  return good(files);
+  return Result.ok(files);
 }
 
 export async function collect(
   repo: string,
   dryRun: boolean,
-): Promise<Attempt<string[]>> {
+): Promise<Result<string[], TicketError>> {
   const rows = await list(repo);
-  if (!rows.ok) return rows;
+  if (rows.isErr()) return rows;
   const lines: string[] = [];
   for (const row of rows.value.filter(
     (r) => r.state === "accepted" && r.landed === true,
   )) {
-    const deleted = dryRun ? good(true) : await deleteEligible(repo, row);
-    if (!deleted.ok)
-      return bad(
-        errorMessage(deleted.error) + "; completed: " + lines.join("; "),
-      );
+    const deleted = dryRun ? Result.ok(true) : await deleteEligible(repo, row);
+    if (deleted.isErr())
+      return refuse(deleted.error.message + "; completed: " + lines.join("; "));
     if (!deleted.value) continue;
     lines.push(
       `${dryRun ? "would-collect" : "collected"}\t${row.path}${row.volatile ? "\tvolatile path (history may be unavailable)" : ""}`,
     );
   }
-  return good(lines);
+  return Result.ok(lines);
 }
 
 const doctorClean = (value: string) => value.replaceAll(/[\t\r\n]/gu, " ");
@@ -439,8 +469,8 @@ const isTicketFile = async (path: string): Promise<boolean> => {
   if (front === null) return false;
   const source = front[1];
   if (source === undefined) return false;
-  const parsed = await attempt(() => Bun.TOML.parse(source));
-  if (!parsed.ok) return false;
+  const parsed = parseToml(source);
+  if (parsed.isErr()) return false;
   return z
     .object({
       schema: z.literal(2),
@@ -450,23 +480,23 @@ const isTicketFile = async (path: string): Promise<boolean> => {
 };
 
 /** Read-only fleet check for ticket placement and accepted, landed tickets. */
-export async function doctor(): Promise<Attempt<string[]>> {
+export async function doctor(): Promise<Result<string[], TicketError>> {
   const registered = await listAgxRepos();
-  if (!registered.ok) return registered;
+  if (registered.isErr()) return registered;
   const findings: string[] = [];
   const seen = new Set<string>();
   const contexts: (Context & { backing: string })[] = [];
   for (const { root: candidate } of registered.value) {
     const git = await exists(join(candidate, ".git"));
-    if (!git.ok || !git.value) continue;
+    if (git.isErr() || !git.value) continue;
     const ctx = await context(candidate);
-    if (!ctx.ok) {
+    if (ctx.isErr()) {
       findings.push(
         [
           "agx-ticket",
           candidate,
           "agx.toml",
-          errorMessage(ctx.error),
+          ctx.error.message,
           "Correct the repository configuration and rerun doctor",
         ]
           .map((value) => doctorClean(value))
@@ -490,15 +520,15 @@ export async function doctor(): Promise<Attempt<string[]>> {
   const first = contexts[0];
   const records =
     first === undefined
-      ? good("[]")
+      ? Result.ok("[]")
       : await command(
           [await resolveAgxBinary(), "worker", "ls", "--json", "--all"],
           first.backing,
           true,
         );
-  if (!records.ok) return records;
+  if (records.isErr()) return records;
   const runs = jsonOf(z.array(Run)).safeParse(records.value);
-  if (!runs.success) return bad("invalid agx worker ls --json");
+  if (!runs.success) return refuse("invalid agx worker ls --json");
   const files = new Map<
     string,
     { name: string; ticket: string; path: string }[]
@@ -514,7 +544,7 @@ export async function doctor(): Promise<Attempt<string[]>> {
       readRepository,
       readLanding,
     );
-    if (!rows.ok) return rows;
+    if (rows.isErr()) return rows;
     findings.push(...acceptedLandedFindings(ctx.backing, rows.value));
   }
   const actionable = runs.data.filter(
@@ -554,13 +584,13 @@ export async function doctor(): Promise<Attempt<string[]>> {
         .map((value) => doctorClean(value))
         .join("\t"),
     );
-  return good(findings);
+  return Result.ok(findings);
 }
 
 /** Forgetting a workspace makes landing unknown. Discover missing names once,
  * rather than spawning jj for every historical ticket. Caches last one run. */
 function diagnosticLandingReader(): typeof landing {
-  const workspaces = new Map<string, Promise<Attempt<string>>>();
+  const workspaces = new Map<string, Promise<Result<string, TicketError>>>();
   const results = new Map<string, ReturnType<typeof landing>>();
   return async (run, ctx, quiet) => {
     if (ctx.store === null) return landing(run, ctx, quiet);
@@ -574,7 +604,7 @@ function diagnosticLandingReader(): typeof landing {
       workspaces.set(ctx.root, inventory);
     }
     const names = await inventory;
-    if (!names.ok) return { landed: null, reason: errorMessage(names.error) };
+    if (names.isErr()) return { landed: null, reason: names.error.message };
     const name = run.workspace_name ?? basename(run.workspace);
     if (!names.value.split("\n").includes(name))
       return { landed: null, reason: "workspace is no longer registered" };
@@ -627,21 +657,20 @@ async function outOfHomePaths(
 async function deleteEligible(
   repo: string,
   row: TicketRow,
-): Promise<Attempt<boolean>> {
+): Promise<Result<boolean, TicketError>> {
   const current = await list(repo);
-  if (!current.ok) return current;
+  if (current.isErr()) return current;
   const same = current.value.find((r) => r.path === row.path);
   if (
     same?.state !== "accepted" ||
     same.landed !== true ||
     same.run !== row.run
   )
-    return good(false);
-  const removed = await attempt(async () => {
+    return Result.ok(false);
+  return onPathAsync(row.path, async () => {
     const info = await lstat(row.path);
     if (!info.isFile() || info.isSymbolicLink()) return false;
     await unlink(row.path);
     return true;
   });
-  return removed;
 }

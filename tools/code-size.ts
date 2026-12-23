@@ -1,5 +1,6 @@
 // Human tables or a JSON envelope; live default-ignore Tokei scope, anchored to this repo.
 // Exit 0 reconciled / 2 invalid input, missing runtime or unreconciled accounting.
+import { type InferOk, Result, TaggedError } from "better-result";
 import { cli } from "cleye";
 import { resolve } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
@@ -183,10 +184,17 @@ export function classify(path: string) {
   return { category, sdk, role, isTest };
 }
 
+/** Tokei's numbers have no total, or the parts do not add up to it; no report is printed. */
+class TokeiOutputInvalid extends TaggedError("TokeiOutputInvalid")<{
+  message: string;
+}> {}
+
 export function breakdown(raw: Raw) {
   const total = raw["Total"];
   if (total === undefined)
-    return { ok: false, error: "Tokei JSON has no Total" } as const;
+    return Result.err(
+      new TokeiOutputInvalid({ message: "Tokei JSON has no Total" }),
+    );
   const files = collectFiles(raw);
   const totals = sum(files);
   const rawTotals = {
@@ -271,9 +279,9 @@ export function breakdown(raw: Raw) {
     error = "TS/TSX composition does not reconcile to its Tokei total";
   else if (!languageComposition.reconciled)
     error = "Language composition does not reconcile to Tokei Total";
-  return {
-    ok: reconciled && composition.reconciled && languageComposition.reconciled,
-    error,
+  if (error !== undefined)
+    return Result.err(new TokeiOutputInvalid({ message: error }));
+  return Result.ok({
     root: resolve(import.meta.dir, ".."),
     scope:
       "Current working tree; tokei . --output json; default ignore rules; hidden files excluded. Lines/code include recursive embedded blocks; Files counts physical reports once.",
@@ -287,7 +295,7 @@ export function breakdown(raw: Raw) {
     files,
     unclassified: files.filter((f) => f.category === "Other/unclassified"),
     rawLanguageSummary: raw,
-  };
+  });
 }
 const tableRow = (name: string, code: number, share = "") => ({
   区分: name,
@@ -314,9 +322,7 @@ function alignNumericColumns(rows: Record<string, string>[]) {
     ),
   );
 }
-export function render(
-  result: Extract<ReturnType<typeof breakdown>, { totals: Count }>,
-) {
+export function render(result: InferOk<ReturnType<typeof breakdown>>) {
   return `${Bun.inspect.table(
     alignNumericColumns([
       tableRow("TS/TSX 合計", result.composition.total),
@@ -409,13 +415,15 @@ async function main() {
     return;
   }
   const result = breakdown(parsed.data);
-  if (!result.ok) {
-    process.stderr.write(`FATAL: ${result.error}\n`);
+  if (result.isErr()) {
+    process.stderr.write(`FATAL: ${result.error.message}\n`);
     process.exitCode = 2;
     return;
   }
   process.stdout.write(
-    args.flags.json === true ? `${JSON.stringify(result)}\n` : render(result),
+    args.flags.json === true
+      ? `${JSON.stringify(result.value)}\n`
+      : render(result.value),
   );
 }
 if (import.meta.main)

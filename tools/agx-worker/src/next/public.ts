@@ -1,6 +1,6 @@
+import { onPathAsync } from "@agx/shared/system.ts";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 import { readFile } from "node:fs/promises";
 import { parseNextTicket } from "#src/next/ticket.ts";
 import { route, routingBrief } from "#src/next/route.ts";
@@ -17,11 +17,13 @@ export async function roster(ticketPath?: string): Promise<number> {
       process.stderr.write(`agx-worker roster: ${reference.contextError}\n`);
       return reference.contextExitCode ?? 2;
     }
-    const source = await attempt(() => readFile(reference.path));
-    if (!source.ok) {
+    const source = await onPathAsync(reference.path, async () =>
+      readFile(reference.path),
+    );
+    if (source.isErr()) {
       const searched =
         reference.searchedPaths.length === 0
-          ? errorMessage(source.error)
+          ? source.error.message
           : `no such ticket: ${reference.input}; searched: ${reference.searchedPaths.map((path) => JSON.stringify(path)).join(", ")}`;
       process.stderr.write(`agx-worker roster: ${searched}\n`);
       return 1;
@@ -53,12 +55,14 @@ export async function roster(ticketPath?: string): Promise<number> {
     return 0;
   }
   const loaded = await loadRoster();
-  if (!loaded.ok) {
-    process.stderr.write(`agx worker roster: ${oneLine(loaded.error)}\n`);
+  if (loaded.isErr()) {
+    process.stderr.write(
+      `agx worker roster: ${oneLine(loaded.error.message)}\n`,
+    );
     return 1;
   }
   process.stdout.write(
-    `${JSON.stringify({ ...loaded.value, objective: ROUTING_OBJECTIVE, policy: loaded.policy })}\n`,
+    `${JSON.stringify({ ...loaded.value.roster, objective: ROUTING_OBJECTIVE, policy: loaded.value.policy })}\n`,
   );
   return 0;
 }

@@ -40,8 +40,8 @@ test("agx worker roster --json prints the validated roster value", async () => {
     policyPath: new URL("../src/roster/policy.example.toml", import.meta.url)
       .pathname,
   });
-  expect(loaded.ok).toBe(true);
-  if (!loaded.ok) return;
+  expect(loaded.isOk()).toBe(true);
+  if (loaded.isErr()) return;
 
   const result = await invoke("roster", "--json");
   expect(result.exitCode, result.stderr).toBe(0);
@@ -50,12 +50,12 @@ test("agx worker roster --json prints the validated roster value", async () => {
   expect(parsed.success).toBe(true);
   if (parsed.success) {
     expect(parsed.data).toEqual({
-      ...loaded.value,
+      ...loaded.value.roster,
       objective: ROUTING_OBJECTIVE,
-      policy: loaded.policy,
+      policy: loaded.value.policy,
     });
     expect(parsed.data.objective).toBe(ROUTING_OBJECTIVE);
-    expect(parsed.data).toMatchObject(loaded.value);
+    expect(parsed.data).toMatchObject(loaded.value.roster);
   }
 });
 
@@ -64,9 +64,9 @@ test("roster TICKET emits one selected row without starting a worker or changing
     policyPath: new URL("../src/roster/policy.example.toml", import.meta.url)
       .pathname,
   });
-  expect(loaded.ok).toBe(true);
-  if (!loaded.ok) return;
-  expect(loaded.value.choice.length).toBeGreaterThan(0);
+  expect(loaded.isOk()).toBe(true);
+  if (loaded.isErr()) return;
+  expect(loaded.value.roster.choice.length).toBeGreaterThan(0);
   const root = await mkdtemp(join(tmpdir(), "agx-roster-filter-"));
   await using _cleanup = {
     [Symbol.asyncDispose]: () => rm(root, { recursive: true, force: true }),
@@ -113,7 +113,7 @@ test("roster TICKET emits one selected row without starting a worker or changing
   const parsed = SelectedRow.safeParse(out);
   expect(parsed.success).toBe(true);
   if (parsed.success) {
-    const selectedRow = loaded.value.choice.find(
+    const selectedRow = loaded.value.roster.choice.find(
       (row) => row.id === parsed.data.id,
     );
     expect(selectedRow).toBeDefined();

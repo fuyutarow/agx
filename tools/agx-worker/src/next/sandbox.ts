@@ -1,8 +1,9 @@
+import { Result, TaggedError } from "better-result";
+import { onPathAsync, PathMissing } from "@agx/shared/system.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { stateDir } from "#src/state.ts";
-import { attempt, type Attempt } from "@agx/shared/attempt.ts";
 
 export const Sandbox = z.enum(["none", "read-only", "workspace-write"]);
 export const SandboxSource = z.enum([
@@ -13,37 +14,39 @@ export const SandboxSource = z.enum([
   "built-in default",
 ]);
 
+/** The continued run's record does not say which sandbox it had. */
+class SandboxRecordInvalid extends TaggedError("SandboxRecordInvalid")<{
+  message: string;
+}> {}
+
 /** Old started events omitted sandbox; the native worker receipt retained it. */
 export async function recordedSandbox(
   previous: { id: string; sandbox?: string | undefined } | undefined,
   env: NodeJS.ProcessEnv = process.env,
-): Promise<Attempt<string | undefined>> {
-  if (previous === undefined) return { ok: true, value: undefined };
+): Promise<Result<string | undefined, SandboxRecordInvalid>> {
+  const invalid = (message: string) =>
+    Result.err(new SandboxRecordInvalid({ message }));
+  if (previous === undefined) return Result.ok(undefined);
   if (previous.sandbox !== undefined) {
     const parsed = Sandbox.safeParse(previous.sandbox);
     return parsed.success
-      ? { ok: true, value: parsed.data }
-      : { ok: false, error: parsed.error };
+      ? Result.ok(parsed.data)
+      : invalid(parsed.error.message);
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/u.test(previous.id))
-    return { ok: false, error: new Error("invalid continued run id") };
+    return invalid("invalid continued run id");
   const path = join(stateDir(env), "runs", previous.id, `${previous.id}.json`);
-  const text = await attempt(() => readFile(path, "utf8"));
-  if (!text.ok)
-    return z.object({ code: z.literal("ENOENT") }).safeParse(text.error).success
-      ? { ok: true, value: undefined }
-      : text;
+  const text = await onPathAsync(path, async () => readFile(path, "utf8"));
+  if (text.isErr())
+    return PathMissing.is(text.error)
+      ? Result.ok(undefined)
+      : invalid(text.error.message);
   const parsed = jsonOf(
     z.looseObject({ sandbox: Sandbox.optional() }),
   ).safeParse(text.value);
   if (!parsed.success)
-    return {
-      ok: false,
-      error: new Error(
-        `invalid sandbox receipt ${path}: ${parsed.error.message}`,
-      ),
-    };
-  return { ok: true, value: parsed.data.sandbox };
+    return invalid(`invalid sandbox receipt ${path}: ${parsed.error.message}`);
+  return Result.ok(parsed.data.sandbox);
 }
 
 /**

@@ -1,7 +1,15 @@
 // Run-workspace lifecycle: add, rm, gc. Repository policy comes from shared agx.toml config.
 // Explicit GC observations publish the owner-written verdict inventory for small-file readers.
 // Store locks and foreground waiter markers are transient and removed on completion.
-import { onPath, parseInstant } from "@agx/shared/system.ts";
+import { Result } from "better-result";
+import {
+  onPath,
+  onPathAsync,
+  parseInstant,
+  type PathError,
+  PathMissing,
+} from "@agx/shared/system.ts";
+import { refuse, type WorkspaceError, LegacyConfigFound } from "#src/errors.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
@@ -34,7 +42,6 @@ import { homedir, hostname, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { listAgxRepos } from "@agx/shared/agx-config.ts";
 import { resolveAgxBinary } from "@agx/shared/path-dispatch.ts";
-import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
 import { acquire, pidAlive } from "@agx/shared/dir-lock.ts";
 import { stateDir } from "#src/state-dir.ts";
 import { xdgStateHome } from "@agx/shared/state-dir.ts";
@@ -52,7 +59,6 @@ import { runStep } from "#src/subprocess.ts";
 import { requireJjTemplateVersion } from "@agx/shared/jj-version.ts";
 import {
   CONFIG_FILE,
-  LegacyWorkspaceConfigError,
   readConfig,
   trunkSettingHint,
   type Config,
@@ -68,13 +74,6 @@ for (const retired of ["AGX_DOCTOR_HOME", "AGX_DOCTOR_WORKSPACE"]) {
   }
 }
 
-export const bad = (message: string): Attempt<never> => ({
-  ok: false,
-  error: message,
-});
-export const good = <T>(value: T): Attempt<T> => ({ ok: true, value });
-export const msg = (failed: { error: unknown }): string =>
-  errorMessage(failed.error);
 type MissingWorkspaceForget = {
   name: string;
   dir: string;
@@ -100,12 +99,14 @@ export async function exec(
   cwd: string,
   env?: Record<string, string>,
   timeoutMs?: number,
-): Promise<Attempt<Ran>> {
+): Promise<Result<Ran, WorkspaceError>> {
   const ran = await runStep(cmd, cwd, {
     env: { ...gcEnvironment.getStore(), ...env },
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
   });
-  return ran.ok ? good({ ...ran.value, out: ran.value.out.toString() }) : ran;
+  return ran.isOk()
+    ? Result.ok({ ...ran.value, out: ran.value.out.toString() })
+    : ran;
 }
 
 /** Every jj invocation has a named deadline, including reads after workspace creation. */
@@ -114,13 +115,13 @@ export async function jjOut(
   cwd: string,
   readonly: boolean,
   missingWorkspace?: MissingWorkspaceForget,
-): Promise<Attempt<string>> {
+): Promise<Result<string, WorkspaceError>> {
   // All forget callers, including readiness rollback, cross this boundary.
   if (args[0] === "workspace" && args[1] === "forget") {
     const name = args[2];
-    if (name === undefined) return bad("workspace forget requires a name");
+    if (name === undefined) return refuse("workspace forget requires a name");
     const repo = resolveRepo(cwd);
-    if (!repo.ok) return repo;
+    if (repo.isErr()) return repo;
     const root = await jjOut(["workspace", "root", "--name", name], cwd, true);
     const allowed = await guardWorkspaceForget(
       repo.value,
@@ -129,7 +130,7 @@ export async function jjOut(
       root,
       missingWorkspace,
     );
-    if (!allowed.ok) return allowed;
+    if (allowed.isErr()) return allowed;
   }
   const ran = await exec(
     [
@@ -141,10 +142,10 @@ export async function jjOut(
     ],
     cwd,
   );
-  if (!ran.ok) return bad(`jj ${args.join(" ")}: ${msg(ran)}`);
+  if (ran.isErr()) return refuse(`jj ${args.join(" ")}: ${ran.error.message}`);
   return ran.value.code === 0
-    ? good(ran.value.out)
-    : bad(
+    ? Result.ok(ran.value.out)
+    : refuse(
         `jj ${args.join(" ")} failed (exit ${ran.value.code}): ${ran.value.err.trim()}`,
       );
 }
@@ -153,19 +154,19 @@ export async function jjOut(
 export async function updateStale(
   dir: string,
   preserveUntracked = false,
-): Promise<Attempt<void>> {
+): Promise<Result<void, WorkspaceError>> {
   const flags = preserveUntracked
     ? ["--config", 'snapshot.auto-track="none()"']
     : [];
   const status = await jjOut([...flags, "status"], dir, false);
-  if (status.ok) return good(undefined);
-  if (!msg(status).includes("working copy is stale")) return status;
+  if (status.isOk()) return Result.ok(undefined);
+  if (!status.error.message.includes("working copy is stale")) return status;
   const updated = await jjOut(
     [...flags, "workspace", "update-stale"],
     dir,
     false,
   );
-  return updated.ok ? good(undefined) : updated;
+  return updated.isOk() ? Result.ok(undefined) : updated;
 }
 
 /**
@@ -181,26 +182,33 @@ export function isAgxWorkspaceOf(backing: string, path: string): boolean {
   );
 }
 
-export function resolveRepo(path: string): Attempt<Repo> {
+export function resolveRepo(path: string): Result<Repo, WorkspaceError> {
   const found = jjWorkspace(path);
-  if (!found.ok) return bad(msg(found));
+  if (found.isErr()) return refuse(found.error.message);
   const backing = found.value.backingRoot;
   const name = basename(backing);
   const parent = dirname(backing);
-  return good({ backing, name, parent, wsRoot: join(parent, `${name}.ws`) });
+  return Result.ok({
+    backing,
+    name,
+    parent,
+    wsRoot: join(parent, `${name}.ws`),
+  });
 }
 
-export function legacyWorkspaceName(slug: string): Attempt<string> {
+export function legacyWorkspaceName(
+  slug: string,
+): Result<string, WorkspaceError> {
   return LEGACY_NAME.test(slug)
-    ? good(`ws_${slug}`)
-    : bad(`invalid slug '${slug}': use letters, digits, '_' and '-'`);
+    ? Result.ok(`ws_${slug}`)
+    : refuse(`invalid slug '${slug}': use letters, digits, '_' and '-'`);
 }
 
 /** Filesystem type of the nearest existing ancestor; preserve named step failures. */
 export async function fsType(
   path: string,
   runCommand: typeof exec = exec,
-): Promise<Attempt<string>> {
+): Promise<Result<string, WorkspaceError>> {
   let probe = path;
   while (!existsSync(probe) && dirname(probe) !== probe) probe = dirname(probe);
   const forms = [
@@ -210,30 +218,33 @@ export async function fsType(
   const failures: string[] = [];
   for (const args of forms) {
     const ran = await runCommand(["stat", ...args], probe);
-    if (ran.ok && ran.value.code === 0) return good(ran.value.out.trim());
+    if (ran.isOk() && ran.value.code === 0)
+      return Result.ok(ran.value.out.trim());
     failures.push(
-      ran.ok
+      ran.isOk()
         ? `stat ${args.join(" ")} failed (exit ${ran.value.code}): ${ran.value.err.trim()}`
-        : `stat ${args.join(" ")} failed: ${msg(ran)}`,
+        : `stat ${args.join(" ")} failed: ${ran.error.message}`,
     );
   }
-  return bad(failures.join("; "));
+  return refuse(failures.join("; "));
 }
 
 export type Graveyard = { path: string };
 
 /** rip's graveyard, refused when RAM-backed: a buried workspace there vanishes on reboot. */
-export async function checkGraveyard(): Promise<Attempt<Graveyard>> {
+export async function checkGraveyard(): Promise<
+  Result<Graveyard, WorkspaceError>
+> {
   const env = gcEnvironment.getStore() ?? process.env;
   const data = env.XDG_DATA_HOME ?? join(homedir(), ".local", "share");
   const path = env.RIP_GRAVEYARD ?? env.GRAVEYARD ?? join(data, "graveyard");
   const type = await fsType(path);
-  if (!type.ok) return type;
+  if (type.isErr()) return type;
   if (type.value === "tmpfs" || type.value === "ramfs")
-    return bad(
+    return refuse(
       `graveyard ${path} is on ${type.value} (RAM-backed); set RIP_GRAVEYARD to a disk path`,
     );
-  return good({ path });
+  return Result.ok({ path });
 }
 
 function miseStateDir(): string {
@@ -246,20 +257,20 @@ async function guardWorkspaceForget(
   repo: Repo,
   cwd: string,
   name: string,
-  root: Attempt<string>,
+  root: Result<string, WorkspaceError>,
   missing?: MissingWorkspaceForget,
-): Promise<Attempt<void>> {
+): Promise<Result<void, WorkspaceError>> {
   if (missing === undefined) {
-    if (!root.ok) return root;
+    if (root.isErr()) return root;
     return removalGuard(repo, resolve(cwd, root.value.trim()));
   }
   if (missing.name !== name)
-    return bad("missing workspace proof does not match forget target");
+    return refuse("missing workspace proof does not match forget target");
   if (
-    root.ok &&
+    root.isOk() &&
     realOr(resolve(cwd, root.value.trim())) !== realOr(missing.dir)
   )
-    return bad("workspace registration changed before forgetting");
+    return refuse("workspace registration changed before forgetting");
   return verifyMissingWorkspaceForget(repo, missing);
 }
 
@@ -313,15 +324,18 @@ export async function untrackMiseWorkspace(
 }
 
 /** Preconditions common to every verb: checked before any work, each failure names its repair. */
-export function common(repo: Repo, readonly = false): Attempt<void> {
+export function common(
+  repo: Repo,
+  readonly = false,
+): Result<void, WorkspaceError> {
   if (Bun.which("jj") === null)
-    return bad("jj is not on PATH: mise run install:tools");
+    return refuse("jj is not on PATH: mise run install:tools");
   if (!readonly) {
     const writable = onPath(repo.parent, () => {
       accessSync(repo.parent, constants.W_OK);
     });
     if (writable.isErr())
-      return bad(
+      return refuse(
         `${repo.parent} is not writable: the store lock and ${repo.name}.ws live there`,
       );
   }
@@ -330,20 +344,20 @@ export function common(repo: Repo, readonly = false): Attempt<void> {
     repo: join(repo.backing, ".jj", "repo"),
     backingRoot: repo.backing,
   });
-  if (!locks.ok) return bad(msg(locks));
+  if (locks.isErr()) return refuse(locks.error.message);
   return locks.value.length > 0
-    ? bad(
+    ? refuse(
         `Git ref locks present (another process may be writing): ${locks.value.join(", ")}; they are never removed here`,
       )
-    : good(undefined);
+    : Result.ok(undefined);
 }
 
 export async function withLock<T>(
   repo: Repo,
   what: string,
-  fn: () => Promise<Attempt<T>>,
-  skipBusy?: (reason: string) => Attempt<T>,
-): Promise<Attempt<T>> {
+  fn: () => Promise<Result<T, WorkspaceError>>,
+  skipBusy?: (reason: string) => Result<T, WorkspaceError>,
+): Promise<Result<T, WorkspaceError>> {
   return withWorkspaceLock(
     join(repo.parent, `${repo.name}.ws.lock`),
     what,
@@ -352,13 +366,15 @@ export async function withLock<T>(
   );
 }
 
-export async function workspaceNames(repo: Repo): Promise<Attempt<string[]>> {
+export async function workspaceNames(
+  repo: Repo,
+): Promise<Result<string[], WorkspaceError>> {
   const out = await jjOut(
     ["workspace", "list", "-T", 'name ++ "\\n"'],
     repo.backing,
     true,
   );
-  return out.ok ? good(out.value.split("\n").filter(Boolean)) : out;
+  return out.isOk() ? Result.ok(out.value.split("\n").filter(Boolean)) : out;
 }
 
 /** Non-empty changes reachable from tip but neither trunk nor a remote bookmark. */
@@ -367,7 +383,7 @@ async function unlandedFrom(
   tip: string,
   trunk: string,
   readonly: boolean,
-): Promise<Attempt<string[]>> {
+): Promise<Result<string[], WorkspaceError>> {
   const out = await jjOut(
     [
       "log",
@@ -380,14 +396,14 @@ async function unlandedFrom(
     cwd,
     readonly,
   );
-  return out.ok ? good(out.value.split("\n").filter(Boolean)) : out;
+  return out.isOk() ? Result.ok(out.value.split("\n").filter(Boolean)) : out;
 }
 
 async function pushedBookmarks(
   cwd: string,
   tip: string,
   trunk: string,
-): Promise<Attempt<string[]>> {
+): Promise<Result<string[], WorkspaceError>> {
   const out = await jjOut(
     [
       "log",
@@ -400,8 +416,10 @@ async function pushedBookmarks(
     cwd,
     true,
   );
-  if (!out.ok) return out;
-  return good([...new Set(out.value.split("\n").filter(Boolean))].toSorted());
+  if (out.isErr()) return out;
+  return Result.ok(
+    [...new Set(out.value.split("\n").filter(Boolean))].toSorted(),
+  );
 }
 
 /**
@@ -416,9 +434,9 @@ export async function unlanded(
   name: string,
   endCommits: string[],
   registeredOnly = false,
-): Promise<Attempt<string[]>> {
+): Promise<Result<string[], WorkspaceError>> {
   const landing = await landingTrunk(repo, cfg);
-  if (!landing.ok) return landing;
+  if (landing.isErr()) return landing;
   const trunkRev = landing.value.commit ?? cfg.trunk;
   const here =
     existsSync(dir) && !registeredOnly
@@ -428,28 +446,31 @@ export async function unlanded(
   // directory (for example, an old layout or a damaged working-copy pointer).
   // In that case, try the registered workspace commit from the backing checkout
   // before reporting an unknown result.
-  const retried = !here.ok && existsSync(dir) && !registeredOnly;
+  const retried = here.isErr() && existsSync(dir) && !registeredOnly;
   const resolved = retried
     ? await unlandedFrom(repo.backing, `${name}@`, trunkRev, true)
     : here;
-  if (!resolved.ok) return bad(`cannot judge ${dir}: ${msg(resolved)}`);
+  if (resolved.isErr())
+    return refuse(`cannot judge ${dir}: ${resolved.error.message}`);
   if (retried) {
     const differences = await trackedDiskDifferences(repo, cfg, dir);
-    if (!differences.ok) return differences;
+    if (differences.isErr()) return differences;
     if (differences.value.length > 0)
-      return bad(
+      return refuse(
         `cannot judge ${dir}: disk files differ from ${cfg.trunk}: ${differences.value.join(", ")}`,
       );
   }
   const found = [...resolved.value];
   for (const id of endCommits) {
     const past = await unlandedFrom(repo.backing, id, trunkRev, true);
-    if (!past.ok)
-      return bad(`cannot judge run-end commit ${id} of ${dir}: ${msg(past)}`);
+    if (past.isErr())
+      return refuse(
+        `cannot judge run-end commit ${id} of ${dir}: ${past.error.message}`,
+      );
     found.push(...past.value.filter((line) => !found.includes(line)));
   }
-  if (found.length === 0 || endCommits.length > 0) return good(found);
-  if (landing.value.commit === null) return good(found);
+  if (found.length === 0 || endCommits.length > 0) return Result.ok(found);
+  if (landing.value.commit === null) return Result.ok(found);
   const tipRepo =
     registeredOnly || retried || !existsSync(dir) ? repo.backing : dir;
   const tipRevision = tipRepo === repo.backing ? `${name}@` : "@";
@@ -458,16 +479,16 @@ export async function unlanded(
     tipRepo,
     tipRepo === repo.backing,
   );
-  if (!tip.ok) return bad(`cannot judge ${dir}: ${msg(tip)}`);
+  if (tip.isErr()) return refuse(`cannot judge ${dir}: ${tip.error.message}`);
   const content = await outstanding(
     repo,
     tip.value.trim(),
     landing.value.commit,
   );
-  if (!content.ok)
-    return bad(`cannot compare ${dir} with trunk: ${msg(content)}`);
-  if (content.value.differing.length === 0) return good([]);
-  return good(found);
+  if (content.isErr())
+    return refuse(`cannot compare ${dir} with trunk: ${content.error.message}`);
+  if (content.value.differing.length === 0) return Result.ok([]);
+  return Result.ok(found);
 }
 
 /** Linux: pids whose cwd lies inside `dir` (a process may work there with no agx record). */
@@ -493,15 +514,11 @@ function busy(dir: string): string | undefined {
     : `processes are working inside ${dir} (pid ${pids.join(", ")})`;
 }
 
-const isMissingPath = (error: unknown): boolean =>
-  z.object({ code: z.literal("ENOENT") }).safeParse(error).success;
-
 /** Recognize local metadata/revision loss without relabeling conflicts or ordinary query errors. */
-function brokenWorkspaceReason(error: unknown): string | undefined {
-  const reason = errorMessage(error);
+function brokenWorkspaceReason(error: WorkspaceError): string | undefined {
+  const reason = error.message;
   if (reason.includes("is not a valid local jj workspace")) return reason;
-  const missing = z.object({ code: z.literal("ENOENT") }).safeParse(error);
-  if (missing.success) return reason;
+  if (PathMissing.is(error)) return reason;
   return /no working copy|working copy (?:commit|revision).*(?:missing|not found|does not exist)|(?:revision|commit).*(?:doesn't exist|does not exist|not found|unknown)|failed to read checkout state|failed to decode protobuf message/iu.test(
     reason,
   )
@@ -516,9 +533,9 @@ async function forgetAndTombstone(
   name: string,
   dir: string,
   abandon = false,
-): Promise<Attempt<TombstonedWorkspace>> {
+): Promise<Result<TombstonedWorkspace, WorkspaceError>> {
   if (Bun.which("rip") === null)
-    return bad("rip is not on PATH: mise run install:tools");
+    return refuse("rip is not on PATH: mise run install:tools");
   const tip = await jjOut(
     [
       "log",
@@ -531,38 +548,40 @@ async function forgetAndTombstone(
     repo.backing,
     true,
   );
-  if (!tip.ok) return tip;
+  if (tip.isErr()) return tip;
   const [tipId, immutableValue] = tip.value.trim().split("\t");
   if (
     abandon &&
     (tipId === undefined ||
       (immutableValue !== "true" && immutableValue !== "false"))
   )
-    return bad(`cannot determine whether ${name}@ is immutable`);
+    return refuse(`cannot determine whether ${name}@ is immutable`);
   let immutable = immutableValue === "true";
-  const mise = await attempt(() => untrackMiseWorkspace(dir, repo.backing));
-  if (!mise.ok) return bad(`mise cleanup ${dir}: ${msg(mise)}`);
+  const mise = await onPathAsync(dir, async () =>
+    untrackMiseWorkspace(dir, repo.backing),
+  );
+  if (mise.isErr()) return refuse(`mise cleanup ${dir}: ${mise.error.message}`);
   const forgot = await jjOut(
     ["workspace", "forget", name],
     repo.backing,
     false,
   );
-  if (!forgot.ok) return forgot;
+  if (forgot.isErr()) return forgot;
   if (abandon && !immutable && tipId !== undefined) {
     const abandoned = await jjOut(["abandon", tipId], repo.backing, false);
-    if (!abandoned.ok && !msg(abandoned).includes("immutable"))
+    if (abandoned.isErr() && !abandoned.error.message.includes("immutable"))
       return abandoned;
-    immutable = !abandoned.ok;
+    immutable = abandoned.isErr();
   }
   const tombstone = join(
     dirname(dir),
     `.agx-ws-tombstone-${crypto.randomUUID()}`,
   );
-  const moved = await attempt(() => rename(dir, tombstone));
-  return moved.ok
-    ? good({ tombstone, immutable })
-    : bad(
-        `workspace ${name} was forgotten but could not be tombstoned: ${msg(moved)}`,
+  const moved = await onPathAsync(dir, async () => rename(dir, tombstone));
+  return moved.isOk()
+    ? Result.ok({ tombstone, immutable })
+    : refuse(
+        `workspace ${name} was forgotten but could not be tombstoned: ${moved.error.message}`,
       );
 }
 
@@ -570,17 +589,17 @@ async function forgetAndTombstone(
 async function deleteTombstone(
   graveyard: Graveyard,
   tombstone: string,
-): Promise<Attempt<void>> {
+): Promise<Result<void, WorkspaceError>> {
   if (Bun.which("rip") === null)
-    return bad("rip is not on PATH: mise run install:tools");
+    return refuse("rip is not on PATH: mise run install:tools");
   const ran = await exec(["rip", tombstone], dirname(tombstone), {
     GRAVEYARD: graveyard.path,
     RIP_GRAVEYARD: graveyard.path,
   });
-  if (!ran.ok) return bad(`rip ${tombstone}: ${msg(ran)}`);
+  if (ran.isErr()) return refuse(`rip ${tombstone}: ${ran.error.message}`);
   return ran.value.code === 0
-    ? good(undefined)
-    : bad(`rip ${tombstone} failed: ${ran.value.err.trim()}`);
+    ? Result.ok(undefined)
+    : refuse(`rip ${tombstone} failed: ${ran.value.err.trim()}`);
 }
 
 /** Hold land's own lock through the forget and tombstone rename. */
@@ -588,7 +607,7 @@ async function collectWorkspace(
   repo: Repo,
   ws: Workspace,
   abandon = false,
-): Promise<Attempt<TombstonedWorkspace>> {
+): Promise<Result<TombstonedWorkspace, WorkspaceError>> {
   const state = landState(ws);
   if (state === undefined)
     return forgetAndTombstone(repo, ws.name, ws.dir, abandon);
@@ -603,10 +622,12 @@ async function collectWorkspace(
     { waitMs: 0 },
   );
   if (typeof release !== "function")
-    return bad("land lock acquired by another process; checkout retained");
-  const result = await attempt(() => forgetAndTombstone(repo, ws.name, ws.dir));
+    return refuse("land lock acquired by another process; checkout retained");
+  const result = await onPathAsync(ws.dir, async () =>
+    forgetAndTombstone(repo, ws.name, ws.dir),
+  );
   release();
-  return result.ok ? result.value : bad(msg(result));
+  return result.isOk() ? result.value : refuse(result.error.message);
 }
 
 const LandRecord = z.object({
@@ -628,7 +649,7 @@ async function reachableFromTrunk(
   repo: Repo,
   commit: string,
   trunk: string,
-): Promise<Attempt<boolean>> {
+): Promise<Result<boolean, WorkspaceError>> {
   const found = await jjOut(
     [
       "log",
@@ -641,24 +662,24 @@ async function reachableFromTrunk(
     repo.backing,
     true,
   );
-  return found.ok ? good(found.value.trim() === commit) : found;
+  return found.isOk() ? Result.ok(found.value.trim() === commit) : found;
 }
 
 export async function recordLanded(options: {
   slug: string;
   commit: string;
   repo: string;
-}): Promise<Attempt<string>> {
+}): Promise<Result<string, WorkspaceError>> {
   const name = legacyWorkspaceName(options.slug);
-  if (!name.ok) return name;
+  if (name.isErr()) return name;
   const repo = resolveRepo(options.repo);
-  if (!repo.ok) return repo;
+  if (repo.isErr()) return repo;
   const cfg = await readConfig(repo.value);
-  if (!cfg.ok) return cfg;
+  if (cfg.isErr()) return cfg;
   return withLock(repo.value, `agx ws landed ${options.slug}`, async () => {
     const dir = join(repo.value.wsRoot, name.value);
     const listed = await workspaces(repo.value);
-    if (!listed.ok) return listed;
+    if (listed.isErr()) return listed;
     const ws = listed.value.find(
       (row) =>
         row.name === name.value &&
@@ -666,44 +687,44 @@ export async function recordLanded(options: {
         realOr(row.dir) === realOr(dir),
     );
     if (ws === undefined || !existsSync(dir))
-      return bad(`cannot verify workspace ${name.value}`);
+      return refuse(`cannot verify workspace ${name.value}`);
     const owner = jjWorkspace(dir);
     if (
-      !owner.ok ||
+      owner.isErr() ||
       owner.value.root !== realOr(dir) ||
       owner.value.backingRoot !== repo.value.backing
     )
-      return bad(`workspace unavailable or foreign: ${dir}`);
+      return refuse(`workspace unavailable or foreign: ${dir}`);
     const trunk = await landingTrunk(repo.value, cfg.value);
-    if (!trunk.ok) return trunk;
+    if (trunk.isErr()) return trunk;
     if (trunk.value.commit === null)
-      return bad("cannot record landing without trunk");
+      return refuse("cannot record landing without trunk");
     const resolved = await jjOut(
       ["log", "--no-graph", "-r", options.commit, "-T", 'commit_id ++ "\\n"'],
       repo.value.backing,
       true,
     );
-    if (!resolved.ok) return resolved;
+    if (resolved.isErr()) return resolved;
     const ids = resolved.value.trim().split("\n").filter(Boolean);
     if (ids.length !== 1 || !/^[0-9a-f]+$/u.test(ids[0] ?? ""))
-      return bad("landing revision must resolve to one commit");
+      return refuse("landing revision must resolve to one commit");
     const landedCommit = ids[0] ?? "";
     const reachable = await reachableFromTrunk(
       repo.value,
       landedCommit,
       trunk.value.commit,
     );
-    if (!reachable.ok) return reachable;
+    if (reachable.isErr()) return reachable;
     if (!reachable.value)
-      return bad(`commit ${landedCommit} is not reachable from trunk`);
+      return refuse(`commit ${landedCommit} is not reachable from trunk`);
     const change = await jjOut(
       ["log", "--no-graph", "-r", ws.target, "-T", "change_id"],
       repo.value.backing,
       true,
     );
-    if (!change.ok) return change;
+    if (change.isErr()) return change;
     const path = landRecordPath(repo.value, dir);
-    const saved = await attempt(async () => {
+    const saved = await onPathAsync(path, async () => {
       await mkdir(dirname(path), { recursive: true });
       const temp = path + "." + randomUUID() + ".tmp";
       await writeFile(
@@ -719,7 +740,7 @@ export async function recordLanded(options: {
       );
       await rename(temp, path);
     });
-    return saved.ok ? good(path) : saved;
+    return saved.isOk() ? Result.ok(path) : saved;
   });
 }
 
@@ -742,14 +763,14 @@ async function matchingLandRecord(
     repo.backing,
     true,
   );
-  if (!change.ok || change.value.trim() !== parsed.data.change)
+  if (change.isErr() || change.value.trim() !== parsed.data.change)
     return undefined;
   const reachable = await reachableFromTrunk(
     repo,
     parsed.data.landedCommit,
     trunk,
   );
-  return reachable.ok && reachable.value
+  return reachable.isOk() && reachable.value
     ? { path, commit: parsed.data.landedCommit }
     : undefined;
 }
@@ -758,20 +779,20 @@ export async function remove(options: {
   slug: string;
   repo: string;
   discardBroken?: boolean;
-}): Promise<Attempt<string>> {
+}): Promise<Result<string, WorkspaceError>> {
   const name = legacyWorkspaceName(options.slug);
-  if (!name.ok) return name;
+  if (name.isErr()) return name;
   const repo = resolveRepo(options.repo);
-  if (!repo.ok) return repo;
+  if (repo.isErr()) return repo;
   const cfg = await readConfig(repo.value);
-  if (!cfg.ok) return cfg;
+  if (cfg.isErr()) return cfg;
   const pre = common(repo.value);
-  if (!pre.ok) return pre;
+  if (pre.isErr()) return pre;
   const graveyard = await checkGraveyard();
-  if (!graveyard.ok) return graveyard;
+  if (graveyard.isErr()) return graveyard;
   const dir = join(repo.value.wsRoot, name.value);
   if (protectedWorkspace(repo.value, cfg.value, { name: name.value, dir }))
-    return bad(
+    return refuse(
       `${dir} is kept by [ws].keep in agx.toml or L2 repository config`,
     );
   const result = await withLock<string | TombstonedWorkspace>(
@@ -779,10 +800,12 @@ export async function remove(options: {
     `agx ws rm ${options.slug}`,
     async () => {
       const names = await workspaceNames(repo.value);
-      if (!names.ok) return names;
+      if (names.isErr()) return names;
       const registered = names.value.includes(name.value);
       if (!registered && !existsSync(dir))
-        return bad(`${name.value} is not registered and ${dir} does not exist`);
+        return refuse(
+          `${name.value} is not registered and ${dir} does not exist`,
+        );
       if (registered && !existsSync(dir)) {
         const work = await unlanded(
           repo.value,
@@ -792,22 +815,22 @@ export async function remove(options: {
           [],
           true,
         );
-        if (!work.ok) return work;
+        if (work.isErr()) return work;
         if (work.value.length > 0)
-          return bad(
+          return refuse(
             `${dir} has unlanded changes; land or abandon them first:\n${work.value.map((line) => `  ${line}`).join("\n")}`,
           );
       }
       if (!existsSync(dir)) {
         const listed = await workspaces(repo.value);
-        if (!listed.ok) return listed;
+        if (listed.isErr()) return listed;
         const entry = listed.value.find(
           (workspace) => workspace.name === name.value,
         );
         if (entry?.commit === undefined || realOr(entry.dir) !== realOr(dir))
-          return bad("cannot verify missing workspace registration");
+          return refuse("cannot verify missing workspace registration");
         const trunk = await trunkCommit(repo.value, cfg.value);
-        if (!trunk.ok) return trunk;
+        if (trunk.isErr()) return trunk;
         const forgot = await jjOut(
           ["workspace", "forget", name.value],
           repo.value.backing,
@@ -820,21 +843,21 @@ export async function remove(options: {
             rm: true,
           },
         );
-        return forgot.ok ? good(dir) : forgot;
+        return forgot.isOk() ? Result.ok(dir) : forgot;
       }
       const occupied = busy(realOr(dir));
-      if (occupied !== undefined) return bad(occupied);
+      if (occupied !== undefined) return refuse(occupied);
       const owner = jjWorkspace(dir);
-      const brokenMetadata = owner.ok
+      const brokenMetadata = owner.isOk()
         ? undefined
         : brokenWorkspaceReason(owner.error);
       if (brokenMetadata !== undefined) {
         const work = registered
           ? await unlanded(repo.value, cfg.value, dir, name.value, [], true)
-          : good<string[]>([]);
-        if (!work.ok) return work;
+          : Result.ok<string[]>([]);
+        if (work.isErr()) return work;
         if (work.value.length > 0)
-          return bad(
+          return refuse(
             `${dir} has unlanded changes; land or abandon them first:\n${work.value.join("\n")}`,
           );
         const removed = await removeBrokenWorkspace(
@@ -846,32 +869,37 @@ export async function remove(options: {
           registered,
           options.discardBroken === true,
         );
-        return removed.ok ? good(dir) : removed;
+        return removed.isOk() ? Result.ok(dir) : removed;
       }
       if (
-        owner.ok &&
+        owner.isOk() &&
         (owner.value.root !== realOr(dir) ||
           owner.value.backingRoot !== repo.value.backing)
       )
-        return bad(`${dir} is not a local workspace of ${repo.value.backing}`);
+        return refuse(
+          `${dir} is not a local workspace of ${repo.value.backing}`,
+        );
       const localRevision = await jjOut(
         ["log", "--no-graph", "-r", "@", "-T", "commit_id"],
         dir,
         true,
       );
-      if (!localRevision.ok || !registered) {
+      if (localRevision.isErr() || !registered) {
         const recorded = registered
           ? await unlanded(repo.value, cfg.value, dir, name.value, [], true)
-          : good<string[]>([]);
-        if (!recorded.ok) return recorded;
+          : Result.ok<string[]>([]);
+        if (recorded.isErr()) return recorded;
         if (recorded.value.length > 0)
-          return bad(
+          return refuse(
             `${dir} has unlanded changes; land or abandon them first:\n${recorded.value.join("\n")}`,
           );
         const work = await unlanded(repo.value, cfg.value, dir, name.value, []);
-        if (!work.ok && !msg(work).startsWith(`cannot judge ${dir}:`))
+        if (
+          work.isErr() &&
+          !work.error.message.startsWith(`cannot judge ${dir}:`)
+        )
           return work;
-        if (!work.ok) {
+        if (work.isErr()) {
           const broken = await removeBrokenWorkspace(
             repo.value,
             cfg.value,
@@ -881,29 +909,31 @@ export async function remove(options: {
             registered,
             options.discardBroken === true,
           );
-          return broken.ok ? good(dir) : bad(`${msg(broken)}; ${msg(work)}`);
+          return broken.isOk()
+            ? Result.ok(dir)
+            : refuse(`${broken.error.message}; ${work.error.message}`);
         }
         if (work.value.length > 0)
-          return bad(
+          return refuse(
             `${dir} has unlanded changes; land or abandon them first:\n${work.value.join("\n")}`,
           );
         if (!registered) return forgetAndTombstone(repo.value, name.value, dir);
       }
       const listed = await workspaces(repo.value);
-      if (!listed.ok) return listed;
+      if (listed.isErr()) return listed;
       const current = listed.value.find(
         (workspace) => workspace.name === name.value,
       );
       if (current === undefined)
-        return bad(`cannot verify workspace registration: ${name.value}`);
+        return refuse(`cannot verify workspace registration: ${name.value}`);
       const records = await agxRecords(repo.value.backing);
-      if (!records.ok) return records;
+      if (records.isErr()) return records;
       const removalCheck = await removalGuard(repo.value, dir, current.target);
-      if (!removalCheck.ok) return removalCheck;
+      if (removalCheck.isErr()) return removalCheck;
       const trunk = await landingTrunk(repo.value, cfg.value);
-      if (!trunk.ok) return trunk;
+      if (trunk.isErr()) return trunk;
       const graph = await gcCommitGraph(repo.value, trunk.value.commit);
-      if (!graph.ok) return graph;
+      if (graph.isErr()) return graph;
       const decision = await classifyGc(
         repo.value,
         cfg.value,
@@ -926,12 +956,12 @@ export async function remove(options: {
       );
       if (!decision.collect && decision.reason.startsWith("unlanded change ")) {
         const pending = unlandedWorkspaceChange(current, graph.value);
-        return bad(
+        return refuse(
           `${dir} has unlanded changes; land or abandon them first:\n${pending.changes.map((change) => `  ${change.change} ${change.description}`).join("\n")}`,
         );
       }
       if (!decision.collect && decision.reason.includes("inventory timed out:"))
-        return bad(
+        return refuse(
           `${dir}: nothing found unlanded; untracked-content check did not finish (${decision.reason}); retry ws rm`,
         );
       if (
@@ -949,17 +979,19 @@ export async function remove(options: {
           [],
           true,
         );
-        const same = work.ok
-          ? good(undefined)
+        const same = work.isOk()
+          ? Result.ok(undefined)
           : await unreadableTreeMatchesTrunk(
               repo.value,
               cfg.value,
               name.value,
               work,
             );
-        if (!same.ok) return same;
-        if (work.ok && work.value.length > 0)
-          return bad(`${dir} has unlanded changes: ${work.value.join(", ")}`);
+        if (same.isErr()) return same;
+        if (work.isOk() && work.value.length > 0)
+          return refuse(
+            `${dir} has unlanded changes: ${work.value.join(", ")}`,
+          );
         const removed = await removeIncompleteCheckout(
           repo.value,
           cfg.value,
@@ -968,42 +1000,44 @@ export async function remove(options: {
           dir,
           decision.reason,
         );
-        return removed.ok ? good(dir) : removed;
+        return removed.isOk() ? Result.ok(dir) : removed;
       }
       if (!decision.collect)
-        return bad(`${dir}: unlanded or protected content: ${decision.reason}`);
+        return refuse(
+          `${dir}: unlanded or protected content: ${decision.reason}`,
+        );
       const done = await forgetAndTombstone(repo.value, name.value, dir);
       return done;
     },
   );
-  if (!result.ok) return result;
-  if (typeof result.value === "string") return good(result.value);
+  if (result.isErr()) return result;
+  if (typeof result.value === "string") return Result.ok(result.value);
   const tombstoned = await deleteTombstone(
     graveyard.value,
     result.value.tombstone,
   );
-  if (!tombstoned.ok)
+  if (tombstoned.isErr())
     process.stderr.write(
-      `ws: workspace removed; tombstone cleanup failed: ${msg(tombstoned)}\n`,
+      `ws: workspace removed; tombstone cleanup failed: ${tombstoned.error.message}\n`,
     );
-  return good(dir);
+  return Result.ok(dir);
 }
 
 async function unreadableTreeMatchesTrunk(
   repo: Repo,
   cfg: Config,
   name: string,
-  failure: { error: unknown },
-): Promise<Attempt<void>> {
+  failure: { error: WorkspaceError },
+): Promise<Result<void, WorkspaceError>> {
   if (
     !/error when reading object|entry too large to fit in memory/iu.test(
-      msg(failure),
+      failure.error.message,
     )
   )
-    return bad(msg(failure));
+    return refuse(failure.error.message);
   const trunk = await trunkCommit(repo, cfg);
-  if (!trunk.ok) return trunk;
-  if (trunk.value === null) return bad(msg(failure));
+  if (trunk.isErr()) return trunk;
+  if (trunk.value === null) return refuse(failure.error.message);
   const tree = (revision: string) =>
     jjOut(
       [
@@ -1021,9 +1055,9 @@ async function unreadableTreeMatchesTrunk(
     tree(`${name}@`),
     tree(trunk.value),
   ]);
-  if (!saved.ok || !baseline.ok || saved.value !== baseline.value)
-    return bad(msg(failure));
-  return good(undefined);
+  if (saved.isErr() || baseline.isErr() || saved.value !== baseline.value)
+    return refuse(failure.error.message);
+  return Result.ok(undefined);
 }
 
 /** Only missing files may be discarded without a complete, readable patch. */
@@ -1034,11 +1068,11 @@ async function removeIncompleteCheckout(
   name: string,
   dir: string,
   reason: string,
-): Promise<Attempt<void>> {
+): Promise<Result<void, WorkspaceError>> {
   const trunk = await trunkCommit(repo, cfg);
-  if (!trunk.ok) return trunk;
+  if (trunk.isErr()) return trunk;
   if (trunk.value === null)
-    return bad("cannot compare incomplete checkout without trunk");
+    return refuse("cannot compare incomplete checkout without trunk");
   const files = await jjOut(
     [
       "file",
@@ -1051,7 +1085,7 @@ async function removeIncompleteCheckout(
     repo.backing,
     true,
   );
-  if (!files.ok) return files;
+  if (files.isErr()) return files;
   const tracked = new Set<string>();
   let missing = 0;
   for (const line of files.value.split("\n").filter(Boolean)) {
@@ -1062,10 +1096,10 @@ async function removeIncompleteCheckout(
       id === undefined ||
       !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(id)
     )
-      return bad(`cannot compare tracked entry: ${line}`);
+      return refuse(`cannot compare tracked entry: ${line}`);
     tracked.add(path.data);
     const disk = await readDiskFile(join(dir, path.data));
-    if (!disk.ok) return disk;
+    if (disk.isErr()) return disk;
     if (disk.value === undefined) {
       missing++;
       continue;
@@ -1081,23 +1115,23 @@ async function removeIncompleteCheckout(
       (type === "executable") !==
         (!disk.value.symlink && (info.mode & 0o111) !== 0)
     )
-      return bad(`unsaved real edit: ${path.data}`);
+      return refuse(`unsaved real edit: ${path.data}`);
   }
   if (missing === 0 && !/object|entry too large/iu.test(reason))
-    return bad(`cannot establish incomplete checkout: ${reason}`);
+    return refuse(`cannot establish incomplete checkout: ${reason}`);
   const inventory = await untrackedContent(dir, [], 60_000, [], tracked);
-  if (!inventory.ok) return inventory;
+  if (inventory.isErr()) return inventory;
   if (inventory.value.count > 0)
-    return bad(
+    return refuse(
       `unsaved untracked content: ${inventory.value.paths.join(", ")}`,
     );
   const guard = await removalGuard(repo, dir);
-  if (!guard.ok) return guard;
+  if (guard.isErr()) return guard;
   const saved = await saveBrokenPatch(repo, cfg, name, dir);
-  if (saved.ok) process.stderr.write(`ws: saved patch ${saved.value}\n`);
+  if (saved.isOk()) process.stderr.write(`ws: saved patch ${saved.value}\n`);
   else {
     const destination = join(stateDir(gcEnvironment.getStore()), "ws-rm");
-    const note = await attempt(async () => {
+    const note = await onPathAsync(destination, async () => {
       await mkdir(destination, { recursive: true });
       const path = join(
         destination,
@@ -1105,16 +1139,16 @@ async function removeIncompleteCheckout(
       );
       await writeFile(
         path,
-        `No complete diff could be computed. ${reason}\n${msg(saved)}\n`,
+        `No complete diff could be computed. ${reason}\n${saved.error.message}\n`,
         { flag: "wx" },
       );
       return path;
     });
-    if (!note.ok) return note;
+    if (note.isErr()) return note;
     process.stderr.write(`ws: saved patch note ${note.value}\n`);
   }
   const done = await forgetAndTombstone(repo, name, dir);
-  if (!done.ok) return done;
+  if (done.isErr()) return done;
   return deleteTombstone(graveyard, done.value.tombstone);
 }
 
@@ -1123,11 +1157,11 @@ async function trackedDiskDifferences(
   repo: Repo,
   cfg: Config,
   dir: string,
-): Promise<Attempt<string[]>> {
+): Promise<Result<string[], WorkspaceError>> {
   const trunk = await trunkCommit(repo, cfg);
-  if (!trunk.ok) return trunk;
+  if (trunk.isErr()) return trunk;
   if (trunk.value === null)
-    return bad("cannot compare broken workspace without trunk");
+    return refuse("cannot compare broken workspace without trunk");
   const files = await jjOut(
     [
       "file",
@@ -1140,20 +1174,22 @@ async function trackedDiskDifferences(
     repo.backing,
     true,
   );
-  if (!files.ok) return files;
+  if (files.isErr()) return files;
   const paths: { path: string; type: string; id: string }[] = [];
   for (const line of files.value.split("\n").filter(Boolean)) {
     const [encoded, type, id] = line.split("\t");
     const parsed = jsonOf(z.string().min(1)).safeParse(encoded);
-    if (!parsed.success) return bad(`invalid tracked path from trunk: ${line}`);
+    if (!parsed.success)
+      return refuse(`invalid tracked path from trunk: ${line}`);
     if (type === undefined || id === undefined)
-      return bad(`invalid trunk entry: ${line}`);
+      return refuse(`invalid trunk entry: ${line}`);
     paths.push({ path: parsed.data, type, id });
   }
   const differing: string[] = [];
   for (const { path, type, id } of paths) {
     const disk = await readDiskFile(join(dir, path));
-    if (!disk.ok) return bad(`cannot read tracked file ${path}: ${msg(disk)}`);
+    if (disk.isErr())
+      return refuse(`cannot read tracked file ${path}: ${disk.error.message}`);
     if (disk.value === undefined) {
       differing.push(path);
       continue;
@@ -1186,18 +1222,23 @@ async function trackedDiskDifferences(
       ],
       repo.backing,
     );
-    if (!saved.ok) return bad(`cannot read trunk file ${path}: ${msg(saved)}`);
+    if (saved.isErr())
+      return refuse(`cannot read trunk file ${path}: ${saved.error.message}`);
     if (saved.value.code !== 0)
-      return bad(`cannot read trunk file ${path}: ${saved.value.err.trim()}`);
+      return refuse(
+        `cannot read trunk file ${path}: ${saved.value.err.trim()}`,
+      );
     if (!disk.value.content.equals(saved.value.out)) differing.push(path);
   }
-  return good(differing);
+  return Result.ok(differing);
 }
 
 async function readDiskFile(
   path: string,
-): Promise<Attempt<{ content: Buffer; symlink: boolean } | undefined>> {
-  const result = await attempt(async () => {
+): Promise<
+  Result<{ content: Buffer; symlink: boolean } | undefined, WorkspaceError>
+> {
+  const result = await onPathAsync(path, async () => {
     const info = await lstat(path);
     const symlink = info.isSymbolicLink();
     const content = symlink
@@ -1205,11 +1246,10 @@ async function readDiskFile(
       : await readFile(path);
     return { content, symlink };
   });
-  if (result.ok) return good(result.value);
-  const missing = z
-    .object({ code: z.literal("ENOENT") })
-    .safeParse(result.error);
-  return missing.success ? good(undefined) : bad(msg(result));
+  if (result.isOk()) return Result.ok(result.value);
+  return PathMissing.is(result.error)
+    ? Result.ok(undefined)
+    : refuse(result.error.message);
 }
 
 /** Materialize trunk and the disk tree separately so broken jj metadata is never read. */
@@ -1218,10 +1258,10 @@ async function saveBrokenPatch(
   cfg: Config,
   name: string,
   dir: string,
-): Promise<Attempt<string>> {
+): Promise<Result<string, WorkspaceError>> {
   const trunk = await trunkCommit(repo, cfg);
-  if (!trunk.ok) return trunk;
-  if (trunk.value === null) return bad("cannot save patch without trunk");
+  if (trunk.isErr()) return trunk;
+  if (trunk.value === null) return refuse("cannot save patch without trunk");
   const trunkId = trunk.value;
   const files = await jjOut(
     [
@@ -1235,9 +1275,12 @@ async function saveBrokenPatch(
     repo.backing,
     true,
   );
-  if (!files.ok) return files;
-  const temp = await attempt(() => mkdtemp(join(tmpdir(), "agx-ws-patch-")));
-  if (!temp.ok) return bad(`cannot save broken workspace patch: ${msg(temp)}`);
+  if (files.isErr()) return files;
+  const temp = await onPathAsync(join(tmpdir(), "agx-ws-patch-"), async () =>
+    mkdtemp(join(tmpdir(), "agx-ws-patch-")),
+  );
+  if (temp.isErr())
+    return refuse(`cannot save broken workspace patch: ${temp.error.message}`);
   const result = await buildBrokenPatch(
     repo,
     trunkId,
@@ -1246,14 +1289,16 @@ async function saveBrokenPatch(
     dir,
     temp.value,
   );
-  const cleanup = await attempt(() =>
+  const cleanup = await onPathAsync(temp.value, async () =>
     rm(temp.value, { recursive: true, force: true }),
   );
-  if (!cleanup.ok)
-    return bad(`cannot clean patch staging directory: ${msg(cleanup)}`);
-  return result.ok
-    ? good(result.value)
-    : bad(`cannot save broken workspace patch: ${msg(result)}`);
+  if (cleanup.isErr())
+    return refuse(
+      `cannot clean patch staging directory: ${cleanup.error.message}`,
+    );
+  return result.isOk()
+    ? Result.ok(result.value)
+    : refuse(`cannot save broken workspace patch: ${result.error.message}`);
 }
 
 async function buildBrokenPatch(
@@ -1263,16 +1308,16 @@ async function buildBrokenPatch(
   name: string,
   dir: string,
   temp: string,
-): Promise<Attempt<string>> {
+): Promise<Result<string, WorkspaceError>> {
   const before = join(temp, "before");
   const after = join(temp, "after");
-  const made = await attempt(() => mkdir(before));
-  if (!made.ok) return made;
+  const made = await onPathAsync(before, async () => mkdir(before));
+  if (made.isErr()) return made;
   for (const line of files.split("\n").filter(Boolean)) {
     const saved = await materializeTrunkFile(repo, trunk, before, line);
-    if (!saved.ok) return saved;
+    if (saved.isErr()) return saved;
   }
-  const copied = await attempt(() =>
+  const copied = await onPathAsync(dir, async () =>
     cp(dir, after, {
       recursive: true,
       dereference: false,
@@ -1281,15 +1326,15 @@ async function buildBrokenPatch(
         source !== join(dir, ".jj") && source !== join(dir, ".git"),
     }),
   );
-  if (!copied.ok) return copied;
+  if (copied.isErr()) return copied;
   const diff = await runStep(
     ["git", "diff", "--no-index", "--binary", "--", "before", "after"],
     temp,
   );
-  if (!diff.ok) return diff;
+  if (diff.isErr()) return diff;
   if (diff.value.code !== 0 && diff.value.code !== 1)
-    return bad(diff.value.err);
-  return attempt(async () => {
+    return refuse(diff.value.err);
+  return onPathAsync(dir, async () => {
     const destination = join(stateDir(gcEnvironment.getStore()), "ws-rm");
     await mkdir(destination, { recursive: true });
     const path = join(
@@ -1306,20 +1351,22 @@ async function materializeTrunkFile(
   trunk: string,
   before: string,
   line: string,
-): Promise<Attempt<void>> {
+): Promise<Result<void, WorkspaceError>> {
   const [encoded, type] = line.split("\t");
   const parsed = jsonOf(z.string().min(1)).safeParse(encoded);
   if (!parsed.success || type === undefined)
-    return bad(`invalid trunk entry: ${line}`);
+    return refuse(`invalid trunk entry: ${line}`);
   const target = join(before, parsed.data);
   const gitStore = join(repo.backing, ".jj", "repo", "store");
   const gitTarget =
     type === "symlink"
-      ? await attempt(() => readFile(join(gitStore, "git_target"), "utf8"))
+      ? await onPathAsync(join(gitStore, "git_target"), async () =>
+          readFile(join(gitStore, "git_target"), "utf8"),
+        )
       : undefined;
-  if (gitTarget !== undefined && !gitTarget.ok) return gitTarget;
+  if (gitTarget !== undefined && gitTarget.isErr()) return gitTarget;
   const content = await runStep(
-    gitTarget?.ok
+    gitTarget !== undefined
       ? [
           "git",
           "--git-dir",
@@ -1341,9 +1388,9 @@ async function materializeTrunkFile(
         ],
     repo.backing,
   );
-  if (!content.ok) return content;
-  if (content.value.code !== 0) return bad(content.value.err);
-  return attempt(async () => {
+  if (content.isErr()) return content;
+  if (content.value.code !== 0) return refuse(content.value.err);
+  return onPathAsync(target, async () => {
     await mkdir(dirname(target), { recursive: true });
     if (type === "symlink") {
       await createSymlink(content.value.out.toString(), target);
@@ -1362,20 +1409,20 @@ async function removeBrokenWorkspace(
   dir: string,
   registered: boolean,
   discardBroken: boolean,
-): Promise<Attempt<void>> {
+): Promise<Result<void, WorkspaceError>> {
   const differences = await trackedDiskDifferences(repo, cfg, dir);
-  if (!differences.ok) return differences;
+  if (differences.isErr()) return differences;
   if (differences.value.length > 0 && !discardBroken)
-    return bad(
+    return refuse(
       `${dir} is broken; tracked files differ from ${cfg.trunk}: ${differences.value.join(", ")}; use --discard-broken to save a patch and remove it`,
     );
   const guarded = await removalGuard(repo, dir);
-  if (!guarded.ok) return guarded;
+  if (guarded.isErr()) return guarded;
   if (Bun.which("rip") === null)
-    return bad("rip is not on PATH: mise run install:tools");
+    return refuse("rip is not on PATH: mise run install:tools");
   if (discardBroken) {
     const saved = await saveBrokenPatch(repo, cfg, name, dir);
-    if (!saved.ok) return saved;
+    if (saved.isErr()) return saved;
     process.stderr.write(`ws: saved patch ${saved.value}\n`);
   }
   if (registered) {
@@ -1384,16 +1431,16 @@ async function removeBrokenWorkspace(
       repo.backing,
       false,
     );
-    if (!forgotten.ok) return forgotten;
+    if (forgotten.isErr()) return forgotten;
   }
   const moved = await exec(["rip", dir], dirname(dir), {
     GRAVEYARD: graveyard.path,
     RIP_GRAVEYARD: graveyard.path,
   });
-  if (!moved.ok) return bad(`rip ${dir}: ${msg(moved)}`);
+  if (moved.isErr()) return refuse(`rip ${dir}: ${moved.error.message}`);
   return moved.value.code === 0
-    ? good(undefined)
-    : bad(`rip ${dir} failed: ${moved.value.err.trim()}`);
+    ? Result.ok(undefined)
+    : refuse(`rip ${dir} failed: ${moved.value.err.trim()}`);
 }
 
 const RunRecord = z.looseObject({
@@ -1450,23 +1497,23 @@ export async function removalGuard(
   repo: Repo,
   dir: string,
   forgottenCommit?: string,
-): Promise<Attempt<void>> {
+): Promise<Result<void, WorkspaceError>> {
   const records = await agxRecords(repo.backing);
-  if (!records.ok) return records;
+  if (records.isErr()) return records;
   const reason = runRemovalReason(dir, records.value);
-  if (reason !== undefined) return bad(reason);
+  if (reason !== undefined) return refuse(reason);
   if (
     !lineageOf(records.value, realOr(dir)).some(
       (r) => r.judgment?.decision === "accept",
     )
   )
-    return good(undefined);
+    return Result.ok(undefined);
   const cfg = await readConfig(repo);
-  if (!cfg.ok) return cfg;
+  if (cfg.isErr()) return cfg;
   const trunk = await landingTrunk(repo, cfg.value);
-  if (!trunk.ok) return trunk;
+  if (trunk.isErr()) return trunk;
   if (trunk.value.commit === null)
-    return bad("cannot judge accepted work without trunk");
+    return refuse("cannot judge accepted work without trunk");
   const tip =
     forgottenCommit === undefined
       ? await jjOut(
@@ -1474,18 +1521,18 @@ export async function removalGuard(
           dir,
           true,
         )
-      : good(forgottenCommit);
-  const resolvedTip = tip.ok
+      : Result.ok(forgottenCommit);
+  const resolvedTip = tip.isOk()
     ? tip
     : await jjOut(
         ["log", "--no-graph", "-r", `${basename(dir)}@`, "-T", "commit_id"],
         repo.backing,
         true,
       );
-  if (!resolvedTip.ok) return resolvedTip;
+  if (resolvedTip.isErr()) return resolvedTip;
   const tipCommit = resolvedTip.value.trim();
   const listed = await workspaces(repo);
-  if (!listed.ok) return listed;
+  if (listed.isErr()) return listed;
   const workspace = listed.value.find((row) => realOr(row.dir) === realOr(dir));
   const landedRecord =
     workspace === undefined
@@ -1493,16 +1540,18 @@ export async function removalGuard(
       : await matchingLandRecord(repo, workspace, trunk.value.commit);
   const baseline = landedRecord?.commit ?? trunk.value.commit;
   const work = await outstanding(repo, tipCommit, baseline);
-  if (!work.ok) return work;
-  if (work.value.differing.length === 0) return good(undefined);
+  if (work.isErr()) return work;
+  if (work.value.differing.length === 0) return Result.ok(undefined);
   const pathReason =
     landedRecord === undefined
       ? `accepted work has unlanded paths: ${work.value.differing.join(", ")}; land or reject it first`
       : `accepted work has unlanded paths: ${work.value.differing.join(", ")}; recorded landed commit ${baseline}`;
-  return bad(pathReason);
+  return refuse(pathReason);
 }
 
-export async function agxRecords(cwd: string): Promise<Attempt<RunRecord[]>> {
+export async function agxRecords(
+  cwd: string,
+): Promise<Result<RunRecord[], WorkspaceError>> {
   const agx = await resolveAgxBinary();
   if (
     agx === "agx" &&
@@ -1510,17 +1559,17 @@ export async function agxRecords(cwd: string): Promise<Attempt<RunRecord[]>> {
       PATH: gcEnvironment.getStore()?.PATH ?? process.env.PATH ?? "",
     }) === null
   )
-    return bad("agx is not on PATH: mise run deps");
+    return refuse("agx is not on PATH: mise run deps");
   const ran = await exec([agx, "worker", "ls", "--all", "--json"], cwd);
-  if (!ran.ok) return bad(`agx worker ls --json: ${msg(ran)}`);
+  if (ran.isErr()) return refuse(`agx worker ls --json: ${ran.error.message}`);
   if (ran.value.code !== 0)
-    return bad(
+    return refuse(
       `agx worker ls --json failed (exit ${ran.value.code}): ${ran.value.err.trim()}`,
     );
   const json = jsonOf(z.array(RunRecord)).safeParse(ran.value.out);
   return json.success
-    ? good(json.data)
-    : bad(`agx worker ls --json: unexpected output: ${json.error.message}`);
+    ? Result.ok(json.data)
+    : refuse(`agx worker ls --json: unexpected output: ${json.error.message}`);
 }
 
 const realCache = new Map<string, string>();
@@ -1660,20 +1709,22 @@ async function landLockStatus(
   state: string,
 ): Promise<{ held: boolean; reason: string }> {
   const lock = join(state, "land.lock");
-  const present = await attempt(() => stat(lock));
-  if (!present.ok) {
-    const error = z
-      .object({ code: z.literal("ENOENT") })
-      .safeParse(present.error);
-    return error.success
+  const present = await onPathAsync(lock, async () => stat(lock));
+  if (present.isErr()) {
+    return PathMissing.is(present.error)
       ? { held: false, reason: "no live land lock" }
-      : { held: true, reason: `land lock state is uncertain: ${msg(present)}` };
+      : {
+          held: true,
+          reason: `land lock state is uncertain: ${present.error.message}`,
+        };
   }
-  const owner = await attempt(() => Bun.file(join(lock, "owner.json")).text());
-  if (!owner.ok)
+  const owner = await onPathAsync(join(lock, "owner.json"), async () =>
+    Bun.file(join(lock, "owner.json")).text(),
+  );
+  if (owner.isErr())
     return {
       held: true,
-      reason: `land lock ownership is uncertain: ${msg(owner)}`,
+      reason: `land lock ownership is uncertain: ${owner.error.message}`,
     };
   const holder = jsonOf(
     z.object({
@@ -1724,7 +1775,7 @@ function workspaceAge(timestamp: string): string {
 export async function workspaces(
   repo: Repo,
   includeMain = false,
-): Promise<Attempt<Workspace[]>> {
+): Promise<Result<Workspace[], WorkspaceError>> {
   const listed = await jjOut(
     [
       "-R",
@@ -1737,8 +1788,8 @@ export async function workspaces(
     repo.backing,
     true,
   );
-  if (!listed.ok) return listed;
-  return good(parseWorkspaceList(repo, listed.value, includeMain));
+  if (listed.isErr()) return listed;
+  return Result.ok(parseWorkspaceList(repo, listed.value, includeMain));
 }
 
 export function parseWorkspaceList(
@@ -1793,18 +1844,20 @@ export function parseWorkspaceList(
 }
 
 /** One aggregate revset supplies ancestry, reachability, and tracked paths for all workspaces. */
-function parseJjTreeFiles(encoded: string): Attempt<Map<string, JjTreeFile>> {
+function parseJjTreeFiles(
+  encoded: string,
+): Result<Map<string, JjTreeFile>, WorkspaceError> {
   const files = new Map<string, JjTreeFile>();
   for (const fileRow of encoded.split("\0").filter(Boolean)) {
     const parsed = jsonOf(JjTreeFileSchema).safeParse(fileRow);
     if (!parsed.success)
-      return bad(
+      return refuse(
         "invalid aggregate workspace file row: " + parsed.error.message,
       );
     const { path, ...file } = parsed.data;
     files.set(path, file);
   }
-  return good(files);
+  return Result.ok(files);
 }
 
 type GcTrace = {
@@ -1817,7 +1870,7 @@ type GcTrace = {
 export type CommitGraph = Map<string, JjCommit> & {
   unreadable: Map<string, string>;
   /** Tracked files per commit, read with `jj file list` the first time a classification needs them. */
-  trees: Map<string, Promise<Attempt<Map<string, JjTreeFile>>>>;
+  trees: Map<string, Promise<Result<Map<string, JjTreeFile>, WorkspaceError>>>;
 };
 
 const UNREADABLE_MESSAGE_LIMIT = 300;
@@ -1825,7 +1878,10 @@ const UNREADABLE_MESSAGE_LIMIT = 300;
 export function emptyCommitGraph(): CommitGraph {
   return Object.assign(new Map<string, JjCommit>(), {
     unreadable: new Map<string, string>(),
-    trees: new Map<string, Promise<Attempt<Map<string, JjTreeFile>>>>(),
+    trees: new Map<
+      string,
+      Promise<Result<Map<string, JjTreeFile>, WorkspaceError>>
+    >(),
   });
 }
 
@@ -1838,7 +1894,7 @@ function commitFiles(
   repo: Repo,
   graph: CommitGraph,
   commit: string,
-): Promise<Attempt<Map<string, JjTreeFile>>> {
+): Promise<Result<Map<string, JjTreeFile>, WorkspaceError>> {
   const cached = graph.trees.get(commit);
   if (cached !== undefined) return cached;
   const read = (async () => {
@@ -1856,7 +1912,7 @@ function commitFiles(
       repo.backing,
       true,
     );
-    return out.ok ? parseJjTreeFiles(out.value) : out;
+    return out.isOk() ? parseJjTreeFiles(out.value) : out;
   })();
   graph.trees.set(commit, read);
   return read;
@@ -1866,12 +1922,14 @@ function commitFiles(
  * Parses one `commit_id<TAB>json` row per line. jj renders `<Error: ...>` in place of the json
  * value when a commit cannot be read; that marks only this commit unreadable, not the whole graph.
  */
-export function parseGcCommitRows(output: string): Attempt<CommitGraph> {
+export function parseGcCommitRows(
+  output: string,
+): Result<CommitGraph, WorkspaceError> {
   const graph = emptyCommitGraph();
   for (const line of output.trim().split("\n").filter(Boolean)) {
     const tab = line.indexOf("\t");
     if (tab <= 0)
-      return bad(
+      return refuse(
         "invalid aggregate workspace commit row: missing commit id: " +
           line.slice(0, UNREADABLE_MESSAGE_LIMIT),
       );
@@ -1884,7 +1942,7 @@ export function parseGcCommitRows(output: string): Attempt<CommitGraph> {
     }
     const parsed = JjCommitSchema.safeParse(decoded.data);
     if (!parsed.success)
-      return bad(
+      return refuse(
         "invalid aggregate workspace commit row: " + parsed.error.message,
       );
     const row = parsed.data;
@@ -1899,14 +1957,14 @@ export function parseGcCommitRows(output: string): Attempt<CommitGraph> {
       changedPaths: row.changedPaths.split("\0").filter(Boolean),
     });
   }
-  return good(graph);
+  return Result.ok(graph);
 }
 
 async function gcCommitGraph(
   repo: Repo,
   trunk: string | null,
   trace?: (step: string, ms: number) => void,
-): Promise<Attempt<CommitGraph>> {
+): Promise<Result<CommitGraph, WorkspaceError>> {
   const trunkTest =
     trunk === null
       ? "false"
@@ -1927,7 +1985,7 @@ async function gcCommitGraph(
     true,
   );
   trace?.("aggregate jj graph generation", performance.now() - graphStart);
-  if (!output.ok) return output;
+  if (output.isErr()) return output;
   const parseStart = performance.now();
   const commits = parseGcCommitRows(output.value);
   trace?.("graph parsing", performance.now() - parseStart);
@@ -1938,7 +1996,7 @@ async function workspaceCommitReachable(
   repo: Repo,
   commit: string,
   trunk: string | null,
-): Promise<Attempt<boolean>> {
+): Promise<Result<boolean, WorkspaceError>> {
   const reachableFrom = [
     ...(trunk === null ? [] : ["::(" + trunk + ")"]),
     "::remote_bookmarks()",
@@ -1955,22 +2013,26 @@ async function workspaceCommitReachable(
     repo.backing,
     true,
   );
-  if (!found.ok) return found;
-  return good(found.value.trim() === commit);
+  if (found.isErr()) return found;
+  return Result.ok(found.value.trim() === commit);
 }
 
 async function verifyMissingWorkspaceForget(
   repo: Repo,
   missing: MissingWorkspaceForget,
-): Promise<Attempt<void>> {
-  const directory = await attempt(() => lstat(missing.dir));
-  if (directory.ok)
-    return bad("workspace directory reappeared before forgetting");
-  if (!isMissingPath(directory.error))
-    return bad("cannot confirm missing workspace directory: " + msg(directory));
+): Promise<Result<void, WorkspaceError>> {
+  const directory = await onPathAsync(missing.dir, async () =>
+    lstat(missing.dir),
+  );
+  if (directory.isOk())
+    return refuse("workspace directory reappeared before forgetting");
+  if (!PathMissing.is(directory.error))
+    return refuse(
+      "cannot confirm missing workspace directory: " + directory.error.message,
+    );
 
   const current = await workspaces(repo);
-  if (!current.ok) return current;
+  if (current.isErr()) return current;
   const record = current.value.find(
     (workspace) => workspace.name === missing.name,
   );
@@ -1979,25 +2041,25 @@ async function verifyMissingWorkspaceForget(
     realOr(record.dir) !== realOr(missing.dir) ||
     record.commit !== missing.commit
   )
-    return bad("workspace registration changed before forgetting");
+    return refuse("workspace registration changed before forgetting");
 
   if (missing.rm === true) {
     const cfg = await readConfig(repo);
-    if (!cfg.ok) return cfg;
+    if (cfg.isErr()) return cfg;
     if (
       protectedWorkspace(repo, cfg.value, {
         name: missing.name,
         dir: missing.dir,
       })
     )
-      return bad("workspace is kept by [ws].keep");
+      return refuse("workspace is kept by [ws].keep");
     const guard = await removalGuard(repo, missing.dir, missing.commit);
-    if (!guard.ok) return guard;
+    if (guard.isErr()) return guard;
     const work = await unlanded(repo, cfg.value, missing.dir, missing.name, []);
-    if (!work.ok) return work;
+    if (work.isErr()) return work;
     return work.value.length === 0
-      ? good(undefined)
-      : bad(`workspace has unlanded changes: ${work.value.join(", ")}`);
+      ? Result.ok(undefined)
+      : refuse(`workspace has unlanded changes: ${work.value.join(", ")}`);
   }
 
   const reachable = await workspaceCommitReachable(
@@ -2005,10 +2067,12 @@ async function verifyMissingWorkspaceForget(
     missing.commit,
     missing.trunk,
   );
-  if (!reachable.ok) return reachable;
+  if (reachable.isErr()) return reachable;
   return reachable.value || missing.owner === "land"
-    ? good(undefined)
-    : bad("workspace commit is not reachable from trunk or a remote bookmark");
+    ? Result.ok(undefined)
+    : refuse(
+        "workspace commit is not reachable from trunk or a remote bookmark",
+      );
 }
 
 function keepEntries(
@@ -2040,16 +2104,15 @@ async function orphanFileDifference(
   path: string,
 ): Promise<string | undefined> {
   const disk = join(dir, path);
-  const info = await attempt(() => lstat(disk));
-  if (!info.ok) {
-    const missing = z
-      .object({ code: z.literal("ENOENT") })
-      .safeParse(info.error);
-    return missing.success ? `yes: missing ${path}` : `unknown: ${msg(info)}`;
+  const info = await onPathAsync(disk, async () => lstat(disk));
+  if (info.isErr()) {
+    return PathMissing.is(info.error)
+      ? `yes: missing ${path}`
+      : `unknown: ${info.error.message}`;
   }
   if (!info.value.isFile() && !info.value.isSymbolicLink())
     return `yes: file type differs at ${path}`;
-  const compared = await attempt(async () => {
+  const compared = await onPathAsync(disk, async () => {
     const ran = await runStep(
       [
         "jj",
@@ -2063,7 +2126,7 @@ async function orphanFileDifference(
       ],
       dir,
     );
-    if (!ran.ok) return `unknown: ${msg(ran)}`;
+    if (ran.isErr()) return `unknown: ${ran.error.message}`;
     const { out: expected, err, code } = ran.value;
     if (code !== 0) return `unknown: ${err.trim()}`;
     const actual = info.value.isSymbolicLink()
@@ -2073,7 +2136,9 @@ async function orphanFileDifference(
       ? undefined
       : `yes: bytes differ at ${path}`;
   });
-  return compared.ok ? compared.value : `unknown: ${msg(compared)}`;
+  return compared.isOk()
+    ? compared.value
+    : `unknown: ${compared.error.message}`;
 }
 
 /** Compare tracked disk bytes with the saved working-copy tree without taking a jj snapshot. */
@@ -2083,8 +2148,8 @@ async function workingCopyDifference(dir: string): Promise<string | undefined> {
     dir,
     true,
   );
-  if (!listed.ok)
-    return `unknown: cannot list working-copy files: ${msg(listed)}`;
+  if (listed.isErr())
+    return `unknown: cannot list working-copy files: ${listed.error.message}`;
   for (const line of listed.value.split("\n").filter(Boolean)) {
     const path = jsonOf(z.string()).safeParse(line);
     if (!path.success) return "unknown: invalid working-copy file list";
@@ -2098,9 +2163,9 @@ async function workingCopyDifference(dir: string): Promise<string | undefined> {
 export async function trunkCommit(
   repo: Repo,
   cfg: Config,
-): Promise<Attempt<string | null>> {
+): Promise<Result<string | null, WorkspaceError>> {
   const resolved = await resolveTrunk(repo, cfg);
-  return resolved.ok ? good(resolved.value.commit) : resolved;
+  return resolved.isOk() ? Result.ok(resolved.value.commit) : resolved;
 }
 
 /** Freeze the remote copy of the trunk bookmark when one exists. */
@@ -2108,13 +2173,16 @@ async function landingTrunk(
   repo: Repo,
   cfg: Config,
 ): Promise<
-  Attempt<{ commit: string | null; ref: string; unresolved?: string }>
+  Result<
+    { commit: string | null; ref: string; unresolved?: string },
+    WorkspaceError
+  >
 > {
   const local = await resolveTrunk(repo, cfg);
-  if (!local.ok) return local;
+  if (local.isErr()) return local;
   // Unconfigured root with zero or several local candidates: carry resolveTrunk's diagnostic (names the candidates and the missing [ws].trunk setting) for the dry-run reason.
   if (local.value.commit === null)
-    return good({
+    return Result.ok({
       commit: null,
       ref: cfg.trunk,
       ...(cfg.trunkConfigured ? {} : { unresolved: local.value.source }),
@@ -2131,14 +2199,14 @@ async function landingTrunk(
     repo.backing,
     true,
   );
-  if (!names.ok) return names;
+  if (names.isErr()) return names;
   const localNames = names.value.split("\n").filter(Boolean);
   const configuredName = cfg.trunk.split("@")[0] ?? cfg.trunk;
   let name: string | undefined;
   if (localNames.includes(configuredName)) name = configuredName;
   else if (localNames.length === 1) name = localNames[0];
   if (name === undefined)
-    return good({ commit: local.value.commit, ref: cfg.trunk });
+    return Result.ok({ commit: local.value.commit, ref: cfg.trunk });
   const remote = await jjOut(
     [
       "log",
@@ -2151,7 +2219,7 @@ async function landingTrunk(
     repo.backing,
     true,
   );
-  if (!remote.ok) return remote;
+  if (remote.isErr()) return remote;
   const rows = remote.value
     .split("\n")
     .filter(Boolean)
@@ -2159,55 +2227,56 @@ async function landingTrunk(
       jsonOf(z.object({ ref: z.string(), id: z.string() })).safeParse(line),
     );
   if (rows.some((row) => !row.success))
-    return bad("cannot parse remote trunk bookmarks");
+    return refuse("cannot parse remote trunk bookmarks");
   const candidates = rows.flatMap((row) =>
     row.success && row.data.ref.startsWith(name + "@") ? [row.data] : [],
   );
   const origin = candidates.filter((row) => row.ref === name + "@origin");
   const selected = origin.length > 0 ? origin : candidates;
   if (selected.length === 0)
-    return good({ commit: local.value.commit, ref: name });
+    return Result.ok({ commit: local.value.commit, ref: name });
   if (selected.length !== 1)
-    return bad(
+    return refuse(
       "remote trunk " + name + " must resolve to exactly one ref and commit",
     );
   const target = selected[0];
-  if (target === undefined) return bad("remote trunk disappeared");
-  return good({ commit: target.id, ref: target.ref });
+  if (target === undefined) return refuse("remote trunk disappeared");
+  return Result.ok({ commit: target.id, ref: target.ref });
 }
 
 async function resolveTrunk(
   repo: Repo,
   cfg: Config,
-): Promise<Attempt<{ commit: string | null; source: string }>> {
+): Promise<Result<{ commit: string | null; source: string }, WorkspaceError>> {
   const out = await jjOut(
     ["log", "--no-graph", "-r", cfg.trunk, "-T", 'commit_id ++ "\\n"'],
     repo.backing,
     true,
   );
-  if (!out.ok) return out;
+  if (out.isErr()) return out;
   const ids = out.value.trim().split("\n").filter(Boolean);
   if (ids.length !== 1)
-    return bad(`trunk ${cfg.trunk} must resolve to exactly one commit`);
+    return refuse(`trunk ${cfg.trunk} must resolve to exactly one commit`);
   const commit = ids[0] ?? null;
   const source = cfg.trunkConfigured
     ? `${CONFIG_FILE} [ws].trunk = ${JSON.stringify(cfg.trunk)}`
     : "jj trunk()";
-  if (commit !== null && !/^0+$/u.test(commit)) return good({ commit, source });
+  if (commit !== null && !/^0+$/u.test(commit))
+    return Result.ok({ commit, source });
   if (cfg.trunkConfigured)
-    return good({ commit: null, source: `${source} resolves to root` });
+    return Result.ok({ commit: null, source: `${source} resolves to root` });
   const bookmarks = await jjOut(
     ["bookmark", "list", "-T", 'if(!remote, name ++ "\\n")'],
     repo.backing,
     true,
   );
-  if (!bookmarks.ok) return bookmarks;
+  if (bookmarks.isErr()) return bookmarks;
   const local = new Set(bookmarks.value.trim().split("\n"));
   const candidates = ["alpha", "main", "master", "trunk"].filter((name) =>
     local.has(name),
   );
   if (candidates.length !== 1)
-    return good({
+    return Result.ok({
       commit: null,
       source: `jj trunk() resolves to root; ${candidates.length} local candidate bookmarks${candidates.length > 0 ? ` (${candidates.join(", ")})` : ""}; missing trunk setting; ${trunkSettingHint(candidates[0] ?? "alpha")}`,
     });
@@ -2224,14 +2293,14 @@ async function resolveTrunk(
     repo.backing,
     true,
   );
-  if (!fallback.ok) return fallback;
+  if (fallback.isErr()) return fallback;
   const targets = fallback.value.trim().split("\n").filter(Boolean);
   if (targets.length !== 1 || /^0+$/u.test(targets[0] ?? ""))
-    return good({
+    return Result.ok({
       commit: null,
       source: `local bookmark ${bookmark} has no single real commit; ${trunkSettingHint(bookmark)}`,
     });
-  return good({
+  return Result.ok({
     commit: targets[0] ?? null,
     source: `local bookmark ${bookmark} (jj trunk() resolves to root)`,
   });
@@ -2310,7 +2379,7 @@ async function consumedChangesets(
   tip: string,
   trunk: string,
   changed: string[],
-): Promise<Attempt<string[]>> {
+): Promise<Result<string[], WorkspaceError>> {
   const consumed: string[] = [];
   for (const path of changed) {
     const tool = /^tools\/([^/]+)\/\.changes\/[^/]+\.md$/u.exec(path)?.[1];
@@ -2320,14 +2389,14 @@ async function consumedChangesets(
       repo.backing,
       true,
     );
-    if (!present.ok) return present;
+    if (present.isErr()) return present;
     if (present.value.trim() !== "") continue;
     const note = await jjOut(
       ["file", "show", "-r", tip, rootFileFileset(path)],
       repo.backing,
       true,
     );
-    if (!note.ok) continue; // A deletion made by the workspace is handled by the tree comparison.
+    if (note.isErr()) continue; // A deletion made by the workspace is handled by the tree comparison.
     const match =
       /^(?:---\n)?bump: (?:patch|minor|major)\n(?:---\n)?\n?([^\n]+)\n?$/u.exec(
         note.value.replaceAll("\r\n", "\n"),
@@ -2344,10 +2413,10 @@ async function consumedChangesets(
       repo.backing,
       true,
     );
-    if (log.ok && log.value.split("\n").includes(`- ${match[1].trim()}`))
+    if (log.isOk() && log.value.split("\n").includes(`- ${match[1].trim()}`))
       consumed.push(path);
   }
-  return good(consumed);
+  return Result.ok(consumed);
 }
 
 async function releaseMetadata(
@@ -2368,7 +2437,7 @@ async function releaseMetadata(
     repo.backing,
     true,
   );
-  if (!before.ok || !after.ok) return false;
+  if (before.isErr() || after.isErr()) return false;
   if (
     kind === "CHANGELOG.md" &&
     before.value.startsWith("# Changelog\n") &&
@@ -2406,13 +2475,13 @@ async function compareContent(
   trunk: string,
   base: string,
   changed: string[],
-): Promise<Attempt<ContentResult>> {
+): Promise<Result<ContentResult, WorkspaceError>> {
   const notes = await consumedChangesets(repo, tip, trunk, changed);
-  if (!notes.ok) return notes;
+  if (notes.isErr()) return notes;
   const consumed = notes.value;
   const releasedTools = new Set(consumed.map((path) => path.split("/")[1]));
   const differing: string[] = [];
-  if (changed.length === 0) return good({ differing, total: 0, consumed });
+  if (changed.length === 0) return Result.ok({ differing, total: 0, consumed });
   const summary = await jjOut(
     [
       "diff",
@@ -2427,7 +2496,7 @@ async function compareContent(
     repo.backing,
     true,
   );
-  if (!summary.ok) return summary;
+  if (summary.isErr()) return summary;
   const entries = summary.value.split("\n").filter(Boolean);
   // Rename displays and unknown formats fall back to the individual tree comparison.
   const delta = entries.every((line) => /^[AMD] /u.test(line))
@@ -2438,7 +2507,7 @@ async function compareContent(
       !consumed.includes(path) && (delta === undefined || delta.has(path)),
   );
   if (pending.length === 0)
-    return good({ differing, total: changed.length, consumed });
+    return Result.ok({ differing, total: changed.length, consumed });
   const batch = await Promise.all(
     [tip, trunk].map((revision) =>
       jjOut(
@@ -2461,9 +2530,9 @@ async function compareContent(
   );
   const [workBatch, integratedBatch] = batch;
   if (workBatch === undefined || integratedBatch === undefined)
-    return bad("missing diff comparison");
-  if (!workBatch.ok) return workBatch;
-  if (!integratedBatch.ok) return integratedBatch;
+    return refuse("missing diff comparison");
+  if (workBatch.isErr()) return workBatch;
+  if (integratedBatch.isErr()) return integratedBatch;
   const byRevision = [
     patchesByFile(workBatch.value),
     patchesByFile(integratedBatch.value),
@@ -2481,9 +2550,9 @@ async function compareContent(
             repo.backing,
             true,
           )
-        : undefined;
-    if (diff?.ok === false) return diff;
-    if (diff?.value.trim() === "") continue;
+        : Result.ok("differs");
+    if (diff.isErr()) return Result.err(diff.error);
+    if (diff.value.trim() === "") continue;
     const releaseFile = /^tools\/([^/]+)\/(package\.json|CHANGELOG\.md)$/u.exec(
       path,
     );
@@ -2500,7 +2569,7 @@ async function compareContent(
         // path quoting keeps the existing individual-file fallback.
         /^[A-Za-z0-9_./-]+$/u.test(path)
           ? Promise.resolve(
-              good(byRevision[index]?.get(`a/${path} b/${path}`) ?? ""),
+              Result.ok(byRevision[index]?.get(`a/${path} b/${path}`) ?? ""),
             )
           : jjOut(
               [
@@ -2522,9 +2591,9 @@ async function compareContent(
     );
     const [work, integrated] = patches;
     if (work === undefined || integrated === undefined)
-      return bad("missing diff comparison");
-    if (!work.ok) return work;
-    if (!integrated.ok) return integrated;
+      return refuse("missing diff comparison");
+    if (work.isErr()) return work;
+    if (integrated.isErr()) return integrated;
     const wanted = patchEdits(work.value);
     const present = patchEdits(integrated.value);
     if (
@@ -2534,7 +2603,7 @@ async function compareContent(
     )
       differing.push(path);
   }
-  return good({ differing, total: changed.length, consumed });
+  return Result.ok({ differing, total: changed.length, consumed });
 }
 
 /** Recognize a release snapshot on trunk even if later trunk edits changed the same paths. */
@@ -2542,20 +2611,21 @@ export async function outstanding(
   repo: Repo,
   tip: string,
   trunk: string,
-): Promise<Attempt<ContentResult>> {
+): Promise<Result<ContentResult, WorkspaceError>> {
   const conflicted = await jjOut(
     ["log", "--no-graph", "-r", tip, "-T", "conflict"],
     repo.backing,
     true,
   );
-  if (!conflicted.ok) return conflicted;
-  if (conflicted.value.trim() === "true") return bad("workspace has conflicts");
+  if (conflicted.isErr()) return conflicted;
+  if (conflicted.value.trim() === "true")
+    return refuse("workspace has conflicts");
   const pending = await unlandedFrom(repo.backing, tip, trunk, true);
-  if (!pending.ok) return pending;
+  if (pending.isErr()) return pending;
   if (pending.value.length === 0) {
     const pushed = await pushedBookmarks(repo.backing, tip, trunk);
-    if (!pushed.ok) return pushed;
-    return good({
+    if (pushed.isErr()) return pushed;
+    return Result.ok({
       differing: [],
       total: 0,
       consumed: [],
@@ -2568,11 +2638,11 @@ export async function outstanding(
     repo.backing,
     true,
   );
-  if (!paths.ok) return paths;
+  if (paths.isErr()) return paths;
   const changed = paths.value.split("\n").filter(Boolean);
   const current = await compareContent(repo, tip, trunk, base, changed);
   if (
-    !current.ok ||
+    current.isErr() ||
     current.value.differing.length === 0 ||
     current.value.consumed.length === 0
   )
@@ -2597,13 +2667,13 @@ export async function outstanding(
     repo.backing,
     true,
   );
-  if (!releases.ok) return releases;
+  if (releases.isErr()) return releases;
   for (const release of releases.value.trim().split("\n").filter(Boolean)) {
     if (release === trunk) continue;
     const landed = await compareContent(repo, tip, release, base, changed);
-    if (!landed.ok) return landed;
+    if (landed.isErr()) return landed;
     if (landed.value.differing.length === 0)
-      return good({
+      return Result.ok({
         ...landed.value,
         integratedAt: release,
         trunkDifferences: current.value.differing,
@@ -2698,7 +2768,7 @@ async function classifyGc(
   if (ws.rootMissing === true)
     return verdict("broken", `workspace ${ws.name} has no recorded root path`);
   const owner = jjWorkspace(ws.dir);
-  if (!owner.ok) {
+  if (owner.isErr()) {
     const metadata = brokenWorkspaceReason(owner.error);
     if (metadata !== undefined)
       return verdict("broken", `workspace metadata is invalid: ${metadata}`);
@@ -2709,11 +2779,15 @@ async function classifyGc(
     owner.value.backingRoot !== repo.backing
   )
     return verdict("broken", `workspace unavailable or foreign: ${ws.dir}`);
-  const checkout = await attempt(() =>
-    readFile(join(ws.dir, ".jj", "working_copy", "checkout")),
+  const checkout = await onPathAsync(
+    join(ws.dir, ".jj", "working_copy", "checkout"),
+    async () => readFile(join(ws.dir, ".jj", "working_copy", "checkout")),
   );
-  if (!checkout.ok)
-    return verdict("broken", `workspace metadata is invalid: ${msg(checkout)}`);
+  if (checkout.isErr())
+    return verdict(
+      "broken",
+      `workspace metadata is invalid: ${checkout.error.message}`,
+    );
   if (!checkout.value.includes(Buffer.from(ws.name)))
     return verdict(
       "broken",
@@ -2800,9 +2874,9 @@ async function classifyGc(
     const targetFiles = await commitFiles(repo, commits, ws.target);
     const trunkFiles = await commitFiles(repo, commits, trunk);
     let treeFailure: string | undefined;
-    if (!trunkFiles.ok) treeFailure = msg(trunkFiles);
-    if (!targetFiles.ok) treeFailure = msg(targetFiles);
-    if (!targetFiles.ok || !trunkFiles.ok)
+    if (trunkFiles.isErr()) treeFailure = trunkFiles.error.message;
+    if (targetFiles.isErr()) treeFailure = targetFiles.error.message;
+    if (targetFiles.isErr() || trunkFiles.isErr())
       return verdict(
         "broken",
         commits.unreadable.has(trunk)
@@ -2825,13 +2899,13 @@ async function classifyGc(
     const consumed =
       matchingContent && !unrecordedModern
         ? await consumedChangesets(repo, ws.target, trunk, [...changedPaths])
-        : good<string[]>([]);
+        : Result.ok<string[]>([]);
     if (trace !== undefined)
       trace.comparisonMs += performance.now() - comparisonStart;
-    if (!consumed.ok)
+    if (consumed.isErr())
       return verdict(
         "broken",
-        `cannot judge consumed changesets: ${msg(consumed)}`,
+        `cannot judge consumed changesets: ${consumed.error.message}`,
       );
     landedByContent =
       matchingContent &&
@@ -2848,9 +2922,12 @@ async function classifyGc(
   }
   const graceMinutes = gcGraceMinutes(options);
   if (graceMinutes > 0) {
-    const created = await attempt(() => stat(ws.dir));
-    if (!created.ok)
-      return verdict("broken", `cannot read workspace age: ${msg(created)}`);
+    const created = await onPathAsync(ws.dir, async () => stat(ws.dir));
+    if (created.isErr())
+      return verdict(
+        "broken",
+        `cannot read workspace age: ${created.error.message}`,
+      );
     const ageMs =
       Temporal.Now.instant().epochMilliseconds - created.value.birthtimeMs;
     if (ageMs < graceMinutes * 60_000)
@@ -2872,10 +2949,10 @@ async function classifyGc(
   }
   const inventoryStart = performance.now();
   const trackedFiles = await commitFiles(repo, commits, ws.target);
-  if (!trackedFiles.ok)
+  if (trackedFiles.isErr())
     return verdict(
       "broken",
-      `cannot list tracked files of ${ws.target}: ${msg(trackedFiles)}`,
+      `cannot list tracked files of ${ws.target}: ${trackedFiles.error.message}`,
     );
   const inventory = await untrackedContent(
     ws.dir,
@@ -2890,10 +2967,13 @@ async function classifyGc(
     trace.inventoryMs += inventoryElapsed;
     trace.inventoryCount++;
   }
-  if (!inventory.ok) {
+  if (inventory.isErr()) {
     const broken = brokenWorkspaceReason(inventory.error);
     return broken === undefined
-      ? verdict("unknown", `untracked inventory failed: ${msg(inventory)}`)
+      ? verdict(
+          "unknown",
+          `untracked inventory failed: ${inventory.error.message}`,
+        )
       : verdict("broken", `working-copy inventory is unavailable: ${broken}`);
   }
   if (inventory.value.trackedDifference !== undefined)
@@ -2933,14 +3013,16 @@ async function classifyGc(
 async function classifyGcSafely(
   ...args: Parameters<typeof classifyGc>
 ): Promise<Classification> {
-  const result = await attempt(() => classifyGc(...args));
-  if (result.ok) return result.value;
+  const result = await onPathAsync(args[2].dir, async () =>
+    classifyGc(...args),
+  );
+  if (result.isOk()) return result.value;
   const ws = args[2];
   return {
     verdict: "unknown",
     change: ws.change.length > 0 ? ws.change : "?",
     age: ws.age.length > 0 ? ws.age : "?",
-    reason: msg(result),
+    reason: result.error.message,
     collect: false,
   };
 }
@@ -2966,7 +3048,7 @@ export async function classify(
   if (protectedWorkspace(repo, cfg, ws))
     return verdict("kept", "declared in [ws].keep");
   const owner = jjWorkspace(ws.dir);
-  if (!owner.ok) {
+  if (owner.isErr()) {
     const broken = existsSync(ws.dir)
       ? brokenWorkspaceReason(owner.error)
       : undefined;
@@ -3007,10 +3089,13 @@ export async function classify(
     inventoryTimeoutMs,
     resultDirs,
   );
-  if (!inventory.ok) {
+  if (inventory.isErr()) {
     const broken = brokenWorkspaceReason(inventory.error);
     return broken === undefined
-      ? verdict("unknown", `untracked inventory failed: ${msg(inventory)}`)
+      ? verdict(
+          "unknown",
+          `untracked inventory failed: ${inventory.error.message}`,
+        )
       : verdict("broken", `working-copy inventory is unavailable: ${broken}`);
   }
   if (inventory.value.count > 0)
@@ -3029,23 +3114,23 @@ export async function classify(
           true,
         );
   }
-  let fresh: Attempt<unknown>;
-  if (!checkStatus) fresh = good(undefined);
+  let fresh: Result<unknown, WorkspaceError>;
+  if (!checkStatus) fresh = Result.ok(undefined);
   else if (readOnly) fresh = await jjOut(["status"], ws.dir, true);
   else fresh = await updateStale(ws.dir, allRejected);
-  if (!fresh.ok) {
+  if (fresh.isErr()) {
     const broken = brokenWorkspaceReason(fresh.error);
     if (broken !== undefined)
       return verdict("broken", `working-copy state is unavailable: ${broken}`);
-    if (readOnly && msg(fresh).includes("working copy is stale"))
-      return verdict("stale", msg(fresh));
-    return verdict("keep", msg(fresh));
+    if (readOnly && fresh.error.message.includes("working copy is stale"))
+      return verdict("stale", fresh.error.message);
+    return verdict("keep", fresh.error.message);
   }
   const sparse = await jjOut(["sparse", "list"], ws.dir, true);
-  if (!sparse.ok) {
+  if (sparse.isErr()) {
     const broken = brokenWorkspaceReason(sparse.error);
     return broken === undefined
-      ? verdict("keep", msg(sparse))
+      ? verdict("keep", sparse.error.message)
       : verdict("broken", `working-copy metadata is invalid: ${broken}`);
   }
   if (sparse.value.trim() !== ".")
@@ -3071,10 +3156,10 @@ export async function classify(
     ws.dir,
     true,
   );
-  if (!info.ok) {
+  if (info.isErr()) {
     const broken = brokenWorkspaceReason(info.error);
     return broken === undefined
-      ? verdict("keep", msg(info))
+      ? verdict("keep", info.error.message)
       : verdict("broken", `working-copy revision is unavailable: ${broken}`);
   }
   const [id, since, empty] = info.value.split("\t");
@@ -3129,10 +3214,10 @@ export async function classify(
     ws.dir,
     true,
   );
-  if (!tip.ok) {
+  if (tip.isErr()) {
     const broken = brokenWorkspaceReason(tip.error);
     return broken === undefined
-      ? verdict("keep", msg(tip))
+      ? verdict("keep", tip.error.message)
       : verdict("broken", `working-copy revision is unavailable: ${broken}`);
   }
   // The current working-copy chain owns content. Recorded commits can be obsolete
@@ -3142,10 +3227,10 @@ export async function classify(
   const releases = new Set<string>();
   for (const candidate of new Set(tips)) {
     const work = await outstanding(repo, candidate, trunk);
-    if (!work.ok) {
+    if (work.isErr()) {
       const broken = brokenWorkspaceReason(work.error);
       return broken === undefined
-        ? verdict("keep", `landing comparison failed: ${msg(work)}`)
+        ? verdict("keep", `landing comparison failed: ${work.error.message}`)
         : verdict("broken", `landing revision is unavailable: ${broken}`);
     }
     if (work.value.pushed !== undefined)
@@ -3263,7 +3348,7 @@ async function preservedResult(
   resultDirs: string[],
   deadline: number,
 ): Promise<boolean> {
-  const preserved = await attempt(async () => {
+  const preserved = await onPathAsync(join(dir, path), async () => {
     const source = join(dir, path);
     const sourceInfo = await lstat(source);
     if (
@@ -3289,7 +3374,7 @@ async function preservedResult(
     }
     return false;
   });
-  return preserved.ok && preserved.value;
+  return preserved.isOk() && preserved.value;
 }
 
 function* preservationDirectories(resultDirs: string[]): Generator<string> {
@@ -3309,7 +3394,7 @@ async function preservedResultCopy(
 ): Promise<boolean> {
   const root = resolve(runDir);
   const copy = join(root, path);
-  const equal = await attempt(async () => {
+  const equal = await onPathAsync(copy, async () => {
     const target = await realpath(copy);
     if (!target.startsWith(root + sep) || target.startsWith(realOr(dir) + sep))
       return false;
@@ -3318,7 +3403,7 @@ async function preservedResultCopy(
     if (performance.now() >= deadline) return false;
     return bytes.equals(await readFile(copy));
   });
-  return equal.ok && equal.value;
+  return equal.isOk() && equal.value;
 }
 
 /** Inventory disk entries against the saved snapshot; never follow directory symlinks. */
@@ -3331,20 +3416,23 @@ export async function untrackedContent(
   resultDirs: string[] = [],
   trackedFiles?: Set<string> | Map<string, JjTreeFile>,
 ): Promise<
-  Attempt<{
-    count: number;
-    paths: string[];
-    entries: number;
-    trackedDifference?: string;
-  }>
+  Result<
+    {
+      count: number;
+      paths: string[];
+      entries: number;
+      trackedDifference?: string;
+    },
+    WorkspaceError
+  >
 > {
   const startedAt = performance.now();
   const deadline = startedAt + timeoutMs;
   let count = 0;
   let entriesInventoried = 0;
   let trackedDifference: string | undefined;
-  const timeoutFailure = (): Attempt<never> =>
-    bad(
+  const timeoutFailure = (): Result<never, WorkspaceError> =>
+    refuse(
       `inventory timed out: limit ${timeoutMs}ms, elapsed ${Math.floor(performance.now() - startedAt)}ms, entries inventoried ${entriesInventoried}`,
     );
   let files: Set<string>;
@@ -3364,14 +3452,14 @@ export async function untrackedContent(
       dir,
       { timeoutMs: Math.max(1, Math.ceil(deadline - performance.now())) },
     );
-    if (!tracked.ok)
+    if (tracked.isErr())
       return performance.now() >= deadline ||
-        msg(tracked).includes("deadline exceeded")
+        tracked.error.message.includes("deadline exceeded")
         ? timeoutFailure()
         : tracked;
     if (performance.now() >= deadline) return timeoutFailure();
     if (tracked.value.code !== 0)
-      return bad(`jj file list failed: ${tracked.value.err.trim()}`);
+      return refuse(`jj file list failed: ${tracked.value.err.trim()}`);
     files = new Set(tracked.value.out.toString().split("\0").filter(Boolean));
   } else if (trackedFiles instanceof Map) {
     files = new Set(trackedFiles.keys());
@@ -3380,13 +3468,13 @@ export async function untrackedContent(
   }
   const roots = regenerable.map((path) => path.replace(/\/$/u, ""));
   const owner = jjWorkspace(dir);
-  if (!owner.ok) return owner;
+  if (owner.isErr()) return owner;
   const store = join(owner.value.backingRoot, ".jj", "repo", "store");
-  const gitTarget = await attempt(() =>
+  const gitTarget = await onPathAsync(join(store, "git_target"), async () =>
     readFile(join(store, "git_target"), "utf8"),
   );
-  if (!gitTarget.ok)
-    return bad(`cannot locate ignore rules: ${msg(gitTarget)}`);
+  if (gitTarget.isErr())
+    return refuse(`cannot locate ignore rules: ${gitTarget.error.message}`);
   const gitDir = resolve(store, gitTarget.value.trim());
   const isRegenerable = (path: string): boolean =>
     roots.some((root) => path === root || path.startsWith(`${root}/`));
@@ -3415,13 +3503,13 @@ export async function untrackedContent(
       timeoutMs: Math.max(1, Math.ceil(deadline - performance.now())),
     },
   );
-  if (!listing.ok)
+  if (listing.isErr())
     return performance.now() >= deadline ||
-      msg(listing).includes("deadline exceeded")
+      listing.error.message.includes("deadline exceeded")
       ? timeoutFailure()
       : listing;
   if (listing.value.code !== 0)
-    return bad(`ignore inventory failed: ${listing.value.err.trim()}`);
+    return refuse(`ignore inventory failed: ${listing.value.err.trim()}`);
   const visible = new Set(
     listing.value.out.toString().split("\0").filter(Boolean),
   );
@@ -3440,31 +3528,28 @@ export async function untrackedContent(
   const comparisons: [string, JjTreeFile][] = [];
   const pending = [""];
   const timedOut = () => expired || performance.now() >= deadline;
-  const timeoutDiagnostic = (): Attempt<never> => timeoutFailure();
+  const timeoutDiagnostic = (): Result<never, WorkspaceError> =>
+    timeoutFailure();
   const compareTracked = async (
     path: string,
     expected: JjTreeFile,
   ): Promise<string | undefined> => {
     if (expected.object === "") return `cannot compare tracked file: ${path}`;
     const target = join(dir, path);
-    const actual = await attempt(() => lstat(target));
-    const inspectionError = (failed: { error: unknown }): string => {
-      const missing = z
-        .object({ code: z.literal("ENOENT") })
-        .safeParse(failed.error);
-      return missing.success
+    const actual = await onPathAsync(target, async () => lstat(target));
+    const inspectionError = (failed: { error: PathError }): string =>
+      PathMissing.is(failed.error)
         ? `sparse or missing tracked file: ${path}`
-        : `cannot inspect tracked file ${path}: ${msg(failed)}`;
-    };
-    if (!actual.ok) return inspectionError(actual);
+        : `cannot inspect tracked file ${path}: ${failed.error.message}`;
+    if (actual.isErr()) return inspectionError(actual);
     let content: Uint8Array;
     if (expected.type === "file" && actual.value.isFile()) {
-      const read = await attempt(() => readFile(target));
-      if (!read.ok) return inspectionError(read);
+      const read = await onPathAsync(target, async () => readFile(target));
+      if (read.isErr()) return inspectionError(read);
       content = read.value;
     } else if (expected.type === "symlink" && actual.value.isSymbolicLink()) {
-      const read = await attempt(() => readlink(target));
-      if (!read.ok) return inspectionError(read);
+      const read = await onPathAsync(target, async () => readlink(target));
+      if (read.isErr()) return inspectionError(read);
       content = Buffer.from(read.value);
     } else if (
       expected.type === "git-submodule" &&
@@ -3493,11 +3578,13 @@ export async function untrackedContent(
       return `mode differs at ${path}`;
     return undefined;
   };
-  const visit = async (parent: string): Promise<Attempt<void>> => {
-    const entries = await attempt(() =>
+  const visit = async (
+    parent: string,
+  ): Promise<Result<void, WorkspaceError>> => {
+    const entries = await onPathAsync(join(dir, parent), async () =>
       readdir(join(dir, parent), { withFileTypes: true }),
     );
-    if (!entries.ok) return entries;
+    if (entries.isErr()) return entries;
     for (const entry of entries.value) {
       if (timedOut()) return timeoutDiagnostic();
       entriesInventoried++;
@@ -3525,20 +3612,23 @@ export async function untrackedContent(
       count++;
       if (paths.length < 5) paths.push(path);
     }
-    return good(undefined);
+    return Result.ok(undefined);
   };
   const walk = async (): Promise<
-    Attempt<{
-      count: number;
-      paths: string[];
-      entries: number;
-      trackedDifference?: string;
-    }>
+    Result<
+      {
+        count: number;
+        paths: string[];
+        entries: number;
+        trackedDifference?: string;
+      },
+      WorkspaceError
+    >
   > => {
     while (pending.length > 0) {
       if (timedOut()) return timeoutDiagnostic();
       const result = await visit(pending.pop() ?? "");
-      if (!result.ok) return result;
+      if (result.isErr()) return result;
     }
     for (const [path, expected] of trackedDetails ?? [])
       if (!isRegenerable(path) && !seenTracked.has(path))
@@ -3558,44 +3648,46 @@ export async function untrackedContent(
       Array.from({ length: TRACKED_COMPARISON_CONCURRENCY }, worker),
     );
     if (timedOut()) return timeoutDiagnostic();
-    return good({
+    return Result.ok({
       count,
       paths,
       entries: entriesInventoried,
       ...(trackedDifference === undefined ? {} : { trackedDifference }),
     });
   };
-  const timeout = new Promise<Attempt<never>>((resolveTimeout) => {
-    timer = setTimeout(
-      () => {
-        expired = true;
-        resolveTimeout(timeoutDiagnostic());
-      },
-      Math.max(0, deadline - performance.now()),
-    );
-  });
+  const timeout = new Promise<Result<never, WorkspaceError>>(
+    (resolveTimeout) => {
+      timer = setTimeout(
+        () => {
+          expired = true;
+          resolveTimeout(timeoutDiagnostic());
+        },
+        Math.max(0, deadline - performance.now()),
+      );
+    },
+  );
   const result = await Promise.race([walk(), timeout]);
   clearTimeout(timer);
   return result;
 }
 
 async function finishGcRemoval(
-  result: Attempt<GcRemovalResult>,
+  result: Result<GcRemovalResult, WorkspaceError>,
   graveyard: Graveyard,
   fallback: Classification,
 ): Promise<Classification> {
-  if (!result.ok)
+  if (result.isErr())
     return {
       ...fallback,
       verdict: "broken",
       collect: false,
-      reason: msg(result),
+      reason: result.error.message,
     };
   const classification = result.value.classification;
   const tombstone = result.value.tombstone;
   if (tombstone === undefined) return classification;
   const deleted = await deleteTombstone(graveyard, tombstone);
-  if (deleted.ok)
+  if (deleted.isOk())
     return { ...classification, reason: classification.reason + "; removed" };
   return {
     ...classification,
@@ -3605,27 +3697,27 @@ async function finishGcRemoval(
       "tombstone cleanup failed at " +
       tombstone +
       ": " +
-      msg(deleted) +
+      deleted.error.message +
       "; removed",
   };
 }
 
 async function accountForMissingWorkspaceForget(
   classification: Classification,
-  forgotten: Attempt<string>,
+  forgotten: Result<string, WorkspaceError>,
   land: string | undefined,
 ): Promise<{ classification: Classification; reason: string }> {
   if (land === undefined) {
-    const detail = forgotten.ok
+    const detail = forgotten.isOk()
       ? forgotten.value
-      : "record retained: " + msg(forgotten);
+      : "record retained: " + forgotten.error.message;
     return {
       classification,
       reason: classification.reason + "; " + detail,
     };
   }
   if (
-    forgotten.ok &&
+    forgotten.isOk() &&
     forgotten.value === "workspace record forgotten after reachability check"
   ) {
     const updated = {
@@ -3637,9 +3729,9 @@ async function accountForMissingWorkspaceForget(
     return { classification: updated, reason: updated.reason };
   }
   const lock = await landLockStatus(land);
-  const detail = forgotten.ok
+  const detail = forgotten.isOk()
     ? forgotten.value
-    : "record retained: " + msg(forgotten);
+    : "record retained: " + forgotten.error.message;
   const updated = {
     ...classification,
     verdict: "keep",
@@ -3694,13 +3786,15 @@ function deferredGcRow(ws: Workspace, repo: Repo): string {
   return [ws.dir, kind, "keep", ws.change, ws.age, reason].join("\t");
 }
 
-export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
+export async function gc(
+  options: GcOptions,
+): Promise<Result<GcResult, WorkspaceError>> {
   if (options.env !== undefined && gcEnvironment.getStore() === undefined)
     return gcEnvironment.run({ ...process.env, ...options.env }, () =>
       gc(options),
     );
   const resolved = resolveRepo(options.repo);
-  if (!resolved.ok) return resolved;
+  if (resolved.isErr()) return resolved;
   const repo = resolved.value;
   const storeSize = await opStoreSize(repo.backing);
   if (storeSize > 1024 ** 3)
@@ -3710,18 +3804,18 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
     );
   const repoStarted = performance.now();
   const initialConfig = await readConfig(repo);
-  if (!initialConfig.ok) return initialConfig;
+  if (initialConfig.isErr()) return initialConfig;
   const pre = common(repo, options.dryRun);
-  if (!pre.ok) return pre;
+  if (pre.isErr()) return pre;
   const graveyard = await checkGraveyard();
-  if (!graveyard.ok) return graveyard;
+  if (graveyard.isErr()) return graveyard;
   // Inventory and initial classification are read-only, including in a real collection pass.
   // A dry run never enters withLock (and therefore never creates waiter metadata either).
-  const run = async (): Promise<Attempt<GcResult>> => {
+  const run = async (): Promise<Result<GcResult, WorkspaceError>> => {
     const cfg = await readConfig(repo);
-    if (!cfg.ok) return cfg;
+    if (cfg.isErr()) return cfg;
     const trunk = await landingTrunk(repo, cfg.value);
-    if (!trunk.ok) return trunk;
+    if (trunk.isErr()) return trunk;
     const tracing = process.env.AGX_WS_GC_TRACE === "1";
     const report = (step: string, ms: number, count?: number) => {
       if (tracing)
@@ -3733,15 +3827,15 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
     let stepStart = performance.now();
     const candidates = await workspaces(repo, options.includeMain ?? true);
     report("workspace list", performance.now() - stepStart);
-    if (!candidates.ok) return candidates;
+    if (candidates.isErr()) return candidates;
     if (options.journal !== undefined)
       options.journal.remaining += candidates.value.length;
     stepStart = performance.now();
     const recordsResult = await agxRecords(repo.backing);
     report("run records", performance.now() - stepStart);
-    const records = recordsResult.ok ? recordsResult.value : [];
+    const records = recordsResult.isOk() ? recordsResult.value : [];
     const graphResult = await gcCommitGraph(repo, trunk.value.commit, report);
-    const commits = graphResult.ok ? graphResult.value : emptyCommitGraph();
+    const commits = graphResult.isOk() ? graphResult.value : emptyCommitGraph();
     const lines: string[] = [];
     const failed: string[] = [];
     const broken: string[] = [];
@@ -3792,17 +3886,17 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
       const directoryInfo =
         ws.rootMissing === true
           ? undefined
-          : await attempt(() => lstat(ws.dir));
+          : await onPathAsync(ws.dir, async () => lstat(ws.dir));
       const missingDirectory =
         directoryInfo !== undefined &&
-        !directoryInfo.ok &&
-        isMissingPath(directoryInfo.error);
+        directoryInfo.isErr() &&
+        PathMissing.is(directoryInfo.error);
       const landLock =
         missingDirectory && land !== undefined
           ? await landLockStatus(land)
           : undefined;
       let c: Classification;
-      if (kind === "outside" && directoryInfo?.ok === true) {
+      if (kind === "outside" && directoryInfo?.isOk() === true) {
         c = {
           verdict: "keep",
           change: ws.change,
@@ -3844,20 +3938,21 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
           reason: "directory missing: " + ws.dir,
           collect: false,
         };
-      } else if (!recordsResult.ok) {
+      } else if (recordsResult.isErr()) {
         c = {
           verdict: "broken",
           change: ws.change,
           age: ws.age,
-          reason: "run records unavailable: " + msg(recordsResult),
+          reason: "run records unavailable: " + recordsResult.error.message,
           collect: false,
         };
-      } else if (!graphResult.ok) {
+      } else if (graphResult.isErr()) {
         c = {
           verdict: "broken",
           change: ws.change,
           age: ws.age,
-          reason: "aggregate jj classification failed: " + msg(graphResult),
+          reason:
+            "aggregate jj classification failed: " + graphResult.error.message,
           collect: false,
         };
       } else {
@@ -3920,29 +4015,37 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
                   );
             if (land !== undefined && typeof releaseLand !== "function") {
               const lock = await landLockStatus(land);
-              return good(`record retained: ${lock.reason}`);
+              return Result.ok(`record retained: ${lock.reason}`);
             }
             using _landLock =
               typeof releaseLand === "function"
                 ? { [Symbol.dispose]: releaseLand }
                 : undefined;
             const currentConfig = await readConfig(repo);
-            if (!currentConfig.ok)
-              return good("record retained: " + msg(currentConfig));
+            if (currentConfig.isErr())
+              return Result.ok(
+                "record retained: " + currentConfig.error.message,
+              );
             if (protectedWorkspace(repo, currentConfig.value, ws))
-              return good("workspace is kept by [ws].keep; record retained");
+              return Result.ok(
+                "workspace is kept by [ws].keep; record retained",
+              );
             const currentTrunk = await landingTrunk(repo, currentConfig.value);
-            if (!currentTrunk.ok)
-              return good("record retained: " + msg(currentTrunk));
+            if (currentTrunk.isErr())
+              return Result.ok(
+                "record retained: " + currentTrunk.error.message,
+              );
             const currentRecords = await agxRecords(repo.backing);
-            if (!currentRecords.ok)
-              return good("record retained: " + msg(currentRecords));
+            if (currentRecords.isErr())
+              return Result.ok(
+                "record retained: " + currentRecords.error.message,
+              );
             const blocked = runRemovalReason(ws.dir, currentRecords.value);
             if (blocked !== undefined)
-              return good("record retained: " + blocked);
+              return Result.ok("record retained: " + blocked);
             const occupied = busy(realOr(ws.dir));
             if (occupied !== undefined)
-              return good("record retained: " + occupied);
+              return Result.ok("record retained: " + occupied);
             const forgetResult = await jjOut(
               ["workspace", "forget", ws.name],
               repo.backing,
@@ -3955,12 +4058,12 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
                 ...(land === undefined ? {} : { owner: "land" }),
               },
             );
-            return forgetResult.ok
-              ? good("workspace record forgotten after reachability check")
-              : good("record retained: " + msg(forgetResult));
+            return forgetResult.isOk()
+              ? Result.ok("workspace record forgotten after reachability check")
+              : Result.ok("record retained: " + forgetResult.error.message);
           },
           (busyReason) =>
-            good("record retained: collection skipped: " + busyReason),
+            Result.ok("record retained: collection skipped: " + busyReason),
         );
         const outcome = await accountForMissingWorkspaceForget(
           c,
@@ -3982,33 +4085,33 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
           `agx ws gc ${ws.name}`,
           async () => {
             const currentConfig = await readConfig(repo);
-            if (!currentConfig.ok)
-              return good({
+            if (currentConfig.isErr())
+              return Result.ok({
                 classification: {
                   ...c,
                   verdict: "broken",
                   collect: false,
-                  reason: msg(currentConfig),
+                  reason: currentConfig.error.message,
                 },
               });
             const currentTrunk = await landingTrunk(repo, currentConfig.value);
-            if (!currentTrunk.ok)
-              return good({
+            if (currentTrunk.isErr())
+              return Result.ok({
                 classification: {
                   ...c,
                   verdict: "broken",
                   collect: false,
-                  reason: msg(currentTrunk),
+                  reason: currentTrunk.error.message,
                 },
               });
             const currentWorkspaces = await workspaces(repo);
-            if (!currentWorkspaces.ok)
-              return good({
+            if (currentWorkspaces.isErr())
+              return Result.ok({
                 classification: {
                   ...c,
                   verdict: "broken",
                   collect: false,
-                  reason: msg(currentWorkspaces),
+                  reason: currentWorkspaces.error.message,
                 },
               });
             const currentWs = currentWorkspaces.value.find(
@@ -4019,7 +4122,7 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
               currentWs.rootMissing === true ||
               realOr(currentWs.dir) !== realOr(ws.dir)
             )
-              return good({
+              return Result.ok({
                 classification: {
                   ...c,
                   verdict: "broken",
@@ -4028,26 +4131,26 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
                 },
               });
             const currentRecords = await agxRecords(repo.backing);
-            if (!currentRecords.ok)
-              return good({
+            if (currentRecords.isErr())
+              return Result.ok({
                 classification: {
                   ...c,
                   verdict: "broken",
                   collect: false,
-                  reason: msg(currentRecords),
+                  reason: currentRecords.error.message,
                 },
               });
             const currentGraph = await gcCommitGraph(
               repo,
               currentTrunk.value.commit,
             );
-            if (!currentGraph.ok)
-              return good({
+            if (currentGraph.isErr())
+              return Result.ok({
                 classification: {
                   ...c,
                   verdict: "broken",
                   collect: false,
-                  reason: msg(currentGraph),
+                  reason: currentGraph.error.message,
                 },
               });
             const checked = await classifyGcSafely(
@@ -4064,25 +4167,26 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
               budget,
               currentTrunk.value.ref,
             );
-            if (!checked.collect) return good({ classification: checked });
+            if (!checked.collect) return Result.ok({ classification: checked });
             if (options.journal?.signal !== undefined)
-              return good({ classification: checked });
-            const preserved = await attempt(() =>
+              return Result.ok({ classification: checked });
+            const preserved = await onPathAsync(currentWs.dir, async () =>
               harvestWorkspace(currentWs.dir, currentRecords.value, false),
             );
-            if (!preserved.ok) {
-              return good({
+            if (preserved.isErr()) {
+              return Result.ok({
                 classification: {
                   ...checked,
                   verdict: "keep",
                   collect: false,
-                  reason: "result preservation failed: " + msg(preserved),
+                  reason:
+                    "result preservation failed: " + preserved.error.message,
                 },
               });
             }
-            if (!preserved.value.ok) {
-              const failure = msg(preserved.value);
-              return good({
+            if (preserved.value.isErr()) {
+              const failure = preserved.value.error.message;
+              return Result.ok({
                 classification: {
                   ...checked,
                   verdict: "keep",
@@ -4110,9 +4214,9 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
               currentWs,
               checked.abandon === true,
             );
-            if (removed.ok) {
+            if (removed.isOk()) {
               recordGcRemoval(ws.dir, checked.reason, options.journal);
-              return good({
+              return Result.ok({
                 classification: checked,
                 tombstone: removed.value.tombstone,
               });
@@ -4120,10 +4224,12 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
             const currentLand = landState(currentWs);
             if (
               currentLand !== undefined &&
-              msg(removed).includes("land lock acquired by another process")
+              removed.error.message.includes(
+                "land lock acquired by another process",
+              )
             ) {
               const lock = await landLockStatus(currentLand);
-              return good({
+              return Result.ok({
                 classification: {
                   ...checked,
                   verdict: "keep",
@@ -4132,17 +4238,17 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
                 },
               });
             }
-            return good({
+            return Result.ok({
               classification: {
                 ...checked,
                 verdict: "broken",
                 collect: false,
-                reason: msg(removed),
+                reason: removed.error.message,
               },
             });
           },
           (busyReason) =>
-            good({
+            Result.ok({
               classification: {
                 ...c,
                 verdict: "keep",
@@ -4203,25 +4309,27 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
       options.journal?.signal === undefined
     )
       await publishVerdicts(repo.backing, result);
-    return good(result);
+    return Result.ok(result);
   };
   return run();
 }
 
-export async function registeredRepoPaths(): Promise<Attempt<string[]>> {
+export async function registeredRepoPaths(): Promise<
+  Result<string[], WorkspaceError>
+> {
   const repos = await listAgxRepos();
-  if (!repos.ok) return repos;
-  return good(repos.value.map((repo) => repo.root));
+  if (repos.isErr()) return repos;
+  return Result.ok(repos.value.map((repo) => repo.root));
 }
 
 /** Discover from creation history, every run and optional machine policy. */
 export async function gcAll(
   options: Omit<GcOptions, "repo">,
   _root?: string,
-): Promise<Attempt<GcResult>> {
+): Promise<Result<GcResult, WorkspaceError>> {
   const allStarted = performance.now();
   const discovered = await discoverRepos();
-  if (!discovered.ok) return discovered;
+  if (discovered.isErr()) return discovered;
   const roots = discovered.value;
   const startsDir = join(stateDir(), "ws-gc-starts");
   const startPath = (path: string) =>
@@ -4267,13 +4375,13 @@ export async function gcAll(
     }
     const started = performance.now();
     const repo = resolveRepo(path);
-    if (repo.ok) requireJjTemplateVersion(["jj", "-T"]);
+    if (repo.isOk()) requireJjTemplateVersion(["jj", "-T"]);
     writeSync(2, `gc --all start ${path}\n`);
     const report = (outcome: string) => {
       const seconds = ((performance.now() - started) / 1000).toFixed(3);
       writeSync(2, `gc --all end ${path} elapsed=${seconds}s ${outcome}\n`);
     };
-    if (!repo.ok) {
+    if (repo.isErr()) {
       report("failure=unreachable");
       failed.push(path);
       repositories.push({
@@ -4290,7 +4398,7 @@ export async function gcAll(
       includeMain: false,
       repo: repo.value.backing,
     });
-    if (done.ok) {
+    if (done.isOk()) {
       report(
         `rows=${done.value.lines.length}${done.value.complete ? "" : " failure=incomplete"}`,
       );
@@ -4305,7 +4413,7 @@ export async function gcAll(
       broken.push(...done.value.broken);
       continue;
     }
-    if (done.error instanceof LegacyWorkspaceConfigError) {
+    if (LegacyConfigFound.is(done.error)) {
       report("failure=refused");
       refused.push(path);
       repositories.push({
@@ -4314,7 +4422,7 @@ export async function gcAll(
         status: "refused",
         counts: gcCounts([]),
       });
-      lines.push(`${path}\trepo\trefused\t?\t?\t${msg(done)}`);
+      lines.push(`${path}\trepo\trefused\t?\t?\t${done.error.message}`);
       continue;
     }
     failed.push(path);
@@ -4325,7 +4433,7 @@ export async function gcAll(
       status: "FAILED",
       counts: gcCounts([]),
     });
-    lines.push(`${path}\trepo\tFAILED\t?\t?\t${msg(done)}`);
+    lines.push(`${path}\trepo\tFAILED\t?\t?\t${done.error.message}`);
   }
   const discovery = {
     state: repositories.filter((repo) => repo.sources.includes("state")).length,
@@ -4359,7 +4467,7 @@ export async function gcAll(
     options.journal?.signal === undefined
   )
     await publishVerdicts(undefined, result, seen);
-  return good(result);
+  return Result.ok(result);
 }
 
 const Counts = z.object({
@@ -4398,7 +4506,7 @@ async function publishVerdicts(
     { pollMs: 5, waitMs: 10_000 },
   );
   if (typeof release !== "function") return;
-  const done = await attempt(async () => {
+  const done = await onPathAsync(path, async () => {
     const text = await Bun.file(path)
       .text()
       .catch(() => "");
@@ -4439,21 +4547,23 @@ async function publishVerdicts(
     await rename(temp, path);
   });
   release();
-  if (!done.ok)
-    writeSync(2, "ws: cannot publish verdicts: " + msg(done) + "\n");
+  if (done.isErr())
+    writeSync(2, "ws: cannot publish verdicts: " + done.error.message + "\n");
 }
 
-async function discoverRepos(): Promise<Attempt<Map<string, Set<string>>>> {
+async function discoverRepos(): Promise<
+  Result<Map<string, Set<string>>, WorkspaceError>
+> {
   const index = await indexedWorkspaces();
-  if (!index.ok) return index;
+  if (index.isErr()) return index;
   const registered = await registeredRepoPaths();
-  if (!registered.ok) return registered;
+  if (registered.isErr()) return registered;
   const records = await agxRecords(process.cwd());
-  if (!records.ok) return records;
+  if (records.isErr()) return records;
   const roots = new Map<string, Set<string>>();
   const addRoot = (path: string, source: string) => {
     const repo = resolveRepo(path);
-    const root = repo.ok ? repo.value.backing : resolve(path);
+    const root = repo.isOk() ? repo.value.backing : resolve(path);
     const sources = roots.get(root) ?? new Set<string>();
     sources.add(source);
     roots.set(root, sources);
@@ -4465,10 +4575,10 @@ async function discoverRepos(): Promise<Attempt<Map<string, Set<string>>>> {
   ])) {
     if (path === undefined || path === null || path === "") continue;
     const repo = resolveRepo(path);
-    if (repo.ok) addRoot(repo.value.backing, "record");
+    if (repo.isOk()) addRoot(repo.value.backing, "record");
   }
   for (const root of registered.value) addRoot(root, "L2");
-  return good(roots);
+  return Result.ok(roots);
 }
 
 export type HarvestFile = { path: string; bytes: number };
@@ -4484,33 +4594,36 @@ async function harvestWorkspace(
   dir: string,
   records: RunRecord[],
   dryRun: boolean,
-): Promise<Attempt<HarvestRun[]>> {
-  if (!existsSync(dir)) return good([]);
+): Promise<Result<HarvestRun[], WorkspaceError>> {
+  if (!existsSync(dir)) return Result.ok([]);
   const lineage = lineageOf(records, realOr(dir));
-  if (lineage.some((run) => !TERMINAL_STATES.has(run.state))) return good([]);
-  if (!lineage.some((run) => run.state === "ended")) return good([]);
+  if (lineage.some((run) => !TERMINAL_STATES.has(run.state)))
+    return Result.ok([]);
+  if (!lineage.some((run) => run.state === "ended")) return Result.ok([]);
   const tracked = await jjOut(
     ["file", "list", "-T", 'path ++ "\\0"'],
     dir,
     true,
   );
-  if (!tracked.ok) return tracked;
+  if (tracked.isErr()) return tracked;
   const trackedPaths = new Set(tracked.value.split("\0").filter(Boolean));
   const rows: HarvestRun[] = [];
   for (const run of lineage) {
     if (run.state !== "ended") continue;
     if (!/^[a-zA-Z0-9_-]+$/u.test(run.id))
-      return bad(`unsafe run id for result preservation: ${run.id}`);
-    const collected = await attempt(() => harvestPaths(dir, run, trackedPaths));
-    if (!collected.ok) return collected;
-    const copied = await attempt(() =>
+      return refuse(`unsafe run id for result preservation: ${run.id}`);
+    const collected = await onPathAsync(dir, async () =>
+      harvestPaths(dir, run, trackedPaths),
+    );
+    if (collected.isErr()) return collected;
+    const copied = await onPathAsync(dir, async () =>
       harvestRun(dir, run, collected.value, dryRun),
     );
-    if (!copied.ok) return copied;
-    if (!copied.value.ok) return copied.value;
+    if (copied.isErr()) return copied;
+    if (copied.value.isErr()) return copied.value;
     rows.push(copied.value.value);
   }
-  return good(rows);
+  return Result.ok(rows);
 }
 
 async function harvestPaths(
@@ -4567,7 +4680,7 @@ async function harvestRun(
   run: RunRecord,
   paths: Set<string>,
   dryRun: boolean,
-): Promise<Attempt<HarvestRun>> {
+): Promise<Result<HarvestRun, WorkspaceError>> {
   const row: HarvestRun = {
     id: run.id,
     workspace: dir,
@@ -4583,13 +4696,13 @@ async function harvestRun(
   );
   for (const path of [...paths].toSorted()) {
     const copied = await copyHarvestFile(dir, destination, path, dryRun);
-    if (!copied.ok) return copied;
+    if (copied.isErr()) return copied;
     if (copied.value === "skipped") row.skipped++;
     if (typeof copied.value !== "number") continue;
     row.files.push({ path, bytes: copied.value });
     row.bytes += copied.value;
   }
-  return good(row);
+  return Result.ok(row);
 }
 
 async function copyHarvestFile(
@@ -4597,12 +4710,12 @@ async function copyHarvestFile(
   destination: string,
   path: string,
   dryRun: boolean,
-): Promise<Attempt<number | "ignored" | "skipped">> {
+): Promise<Result<number | "ignored" | "skipped", WorkspaceError>> {
   const source = join(dir, path);
-  if (!existsSync(source)) return good("ignored");
+  if (!existsSync(source)) return Result.ok("ignored");
   const info = await lstat(source);
   if (!info.isFile() || (await realpath(source)) !== resolve(source))
-    return good("ignored");
+    return Result.ok("ignored");
   const bytes = await readFile(source);
   const target = join(destination, path);
   if (existsSync(target)) {
@@ -4610,16 +4723,16 @@ async function copyHarvestFile(
       !(await lstat(target)).isFile() ||
       (await realpath(target)) !== resolve(target)
     )
-      return bad(`unsafe harvest target: ${target}`);
+      return refuse(`unsafe harvest target: ${target}`);
     if (!bytes.equals(await readFile(target)))
-      return bad(`harvest conflict: ${target}`);
-    return good("skipped");
+      return refuse(`harvest conflict: ${target}`);
+    return Result.ok("skipped");
   }
   // Check every existing ancestor before mkdir/open; never write through a symlink.
   let parent = dirname(target);
   while (parent !== dirname(parent)) {
     if (existsSync(parent) && (await lstat(parent)).isSymbolicLink())
-      return bad(`unsafe harvest parent: ${parent}`);
+      return refuse(`unsafe harvest parent: ${parent}`);
     parent = dirname(parent);
   }
   if (!dryRun) {
@@ -4627,7 +4740,7 @@ async function copyHarvestFile(
     await using file = await open(target, "wx", 0o600);
     await file.writeFile(bytes);
     if (!bytes.equals(await readFile(target)))
-      return bad(`harvest read-back failed: ${target}`);
+      return refuse(`harvest read-back failed: ${target}`);
   }
-  return good(bytes.length);
+  return Result.ok(bytes.length);
 }

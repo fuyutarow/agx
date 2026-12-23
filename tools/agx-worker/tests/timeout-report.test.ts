@@ -57,11 +57,11 @@ const dispatch = async (mode: "hang" | "kill" | "report") => {
     import.meta.url,
   ).pathname;
   const loaded = await loadRoster({ policyPath: policyExample });
-  if (!loaded.ok) expect.unreachable(loaded.error);
+  if (loaded.isErr()) expect.unreachable(loaded.error.message);
   // A 60 s box refuses rows whose published duration exceeds 60% of it (sol-medium: 231 s), so the
   // fixture keeps the one codex row that fits (luna-low: 28 s) and the fake Jev answers with a class.
   // The ticket declares no capability: long-tool-loop would demand TB4 >= 30, which no codex row under 36 s meets.
-  const excluded = loaded.value.choice
+  const excluded = loaded.value.roster.choice
     .filter((row) => row.id !== "luna-low")
     .map((row) => row.id);
   const policyPath = join(root, "policy.toml");

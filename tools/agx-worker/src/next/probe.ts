@@ -1,7 +1,11 @@
 import { Result, TaggedError } from "better-result";
-import { onPath, sendSignal, startCommand } from "@agx/shared/system.ts";
+import {
+  errorMessage,
+  onPath,
+  sendSignal,
+  startCommand,
+} from "@agx/shared/system.ts";
 import { realpathSync, statSync } from "node:fs";
-import { errorMessage } from "@agx/shared/attempt.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   codexHostDeclarationPath,

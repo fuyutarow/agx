@@ -13,8 +13,8 @@ export async function doctor(quiet = false): Promise<number> {
 
   await publishCurrentRuns();
   const output = doctorOutput(findings);
-  if (!output.ok) {
-    process.stderr.write(`agx-worker doctor: ${String(output.error)}\n`);
+  if (output.isErr()) {
+    process.stderr.write(`agx-worker doctor: ${output.error.message}\n`);
     return 2;
   }
   process.stdout.write(output.value);

@@ -375,11 +375,11 @@ describe("AGX-GC-UNTRACKED-KEEP-1024", () => {
       await Bun.write(join(path, `.state/plan-${index}.json`), "live\n");
     await symlink("missing-target", join(path, "live-link"));
     const result = await untrackedContent(path, []);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    expect(result.isOk()).toBe(true);
+    if (result.isErr()) return;
     expect(result.value.count).toBe(8);
     expect(result.value.paths).toHaveLength(5);
-    expect((await untrackedContent(path, [], 0)).ok).toBe(false);
+    expect((await untrackedContent(path, [], 0)).isOk()).toBe(false);
   });
 
   // Since 1.22.32 ignored and declared regenerable paths do not retain a workspace.
@@ -534,14 +534,13 @@ describe("ws contract: shared agx.toml [ws] policy", () => {
 
       const safeGit = join(safe, ".git");
       await Bun.write(safeGit, `gitdir: ${join(path, ".git")}\n`);
-      const inventory = `import { doctorInventory } from ${JSON.stringify(join(import.meta.dir, "../src/doctor.ts"))}; console.log(JSON.stringify(await doctorInventory()));`;
+      const inventory = `import { doctorInventory } from ${JSON.stringify(join(import.meta.dir, "../src/doctor.ts"))}; console.log(JSON.stringify((await doctorInventory()).unwrapOr(null)));`;
       const doctor = await run(
         ["bun", "-e", inventory],
         safe,
         baseEnv({ AGX_REPOS_ROOT: join(path, "..", "proj.ws") }),
       );
       expect(doctor.code, doctor.err).toBe(0);
-      expect(doctor.out).toContain('"ok":true');
       expect(doctor.out).toContain('"name":"ws_safe"');
       expect(doctor.out).toContain('"verdict":"kept"');
       await unlink(safeGit);

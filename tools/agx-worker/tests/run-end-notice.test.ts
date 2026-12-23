@@ -1,3 +1,4 @@
+import { Result } from "better-result";
 import { afterEach, expect, test } from "bun:test";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -371,12 +372,10 @@ test("a bare Claude dispatcher is qualified for a real run end notice", async ()
     expect(records).toContain('"dispatcher_session":"bare-claude-session"');
     expect(records).toContain('"ack_lookup_kind":"accepted"');
   };
-  const result = await run().then(
-    () => ({ ok: true as const }),
-    (error: unknown) => ({ ok: false as const, error }),
-  );
+  const result = await Result.tryPromise(run);
   await server.stop(true);
-  expect(result, result.ok ? undefined : String(result.error)).toMatchObject({
-    ok: true,
-  });
+  expect(
+    result.isOk(),
+    result.isOk() ? undefined : String(result.error.cause),
+  ).toBe(true);
 });

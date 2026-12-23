@@ -693,8 +693,8 @@ test("ws contract: untracked inventory ignores ignored and regenerable paths but
     untrackedContent(workspace, ["generated/"]),
     gc(f),
   ]);
-  expect(inventory.ok).toBe(true);
-  if (!inventory.ok) return;
+  expect(inventory.isOk()).toBe(true);
+  if (inventory.isErr()) return;
   expect(inventory.value.count).toBe(1);
   expect(inventory.value.paths).toEqual(["real.txt"]);
   expect(
@@ -721,23 +721,20 @@ const original = Bun.spawn;
 const commands = [];
 Bun.spawn = (...args) => { commands.push(args[0]); return original(...args); };
 const result = await untrackedContent(${JSON.stringify(workspace)}, [], 10000, [], new Set(["tracked.txt", "agx.toml"]));
-console.log(JSON.stringify({ result, commands }));
+console.log(JSON.stringify({ found: result.unwrapOr(null), commands }));
 `,
   );
   const result = await run(["bun", wrapper], workspace, f.baseEnv);
   expect(result.code, result.err).toBe(0);
   const parsed = jsonOf(
     z.object({
-      result: z.object({
-        ok: z.literal(true),
-        value: z.object({ paths: z.array(z.string()) }),
-      }),
+      found: z.object({ paths: z.array(z.string()) }),
       commands: z.array(z.array(z.string())),
     }),
   ).safeParse(result.out);
   expect(parsed.success, result.out).toBe(true);
   if (!parsed.success) return;
-  expect(parsed.data.result.value.paths).toContain("one/two/real.txt");
+  expect(parsed.data.found.paths).toContain("one/two/real.txt");
   expect(parsed.data.commands).toHaveLength(1);
   expect(parsed.data.commands[0]).toContain("ls-files");
 });
@@ -814,8 +811,11 @@ test("gc usecase: an idle land workspace is collected, not broken", async () => 
     inventorySeconds: 1,
     env: f.baseEnv,
   });
-  expect(collected.ok, collected.ok ? "" : String(collected.error)).toBe(true);
-  if (!collected.ok) return;
+  expect(
+    collected.isOk(),
+    collected.isOk() ? "" : collected.error.message,
+  ).toBe(true);
+  if (collected.isErr()) return;
   const row = collected.value.lines
     .map((line) => line.split("\t"))
     .find((candidate) => candidate[0] === land.dir);
@@ -971,8 +971,8 @@ test.concurrent(
       [],
       new Set(["tracked.txt", "agx.toml"]),
     );
-    expect(inventory.ok).toBe(true);
-    if (!inventory.ok) return;
+    expect(inventory.isOk()).toBe(true);
+    if (inventory.isErr()) return;
     expect(inventory.value.count).toBe(0);
     expect(inventory.value.entries).toBe(rootEntries + generatedParentEntries);
   },

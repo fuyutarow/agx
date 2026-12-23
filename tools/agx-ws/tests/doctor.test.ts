@@ -13,7 +13,7 @@ test("unset repository override reads strict L2 config; an override bypasses it"
   const configHome = join(scratch, "config");
   await mkdir(join(configHome, "agx/repos"), { recursive: true });
   await writeFile(join(configHome, "agx/repos/example.toml"), "schema = 42\n");
-  const source = `import { doctorInventory } from ${JSON.stringify(join(import.meta.dir, "../src/doctor.ts"))}; const result = await doctorInventory(process.argv[1]); console.log(JSON.stringify(result.ok ? result : { ok: false, error: String(result.error) }));`;
+  const source = `import { doctorInventory } from ${JSON.stringify(join(import.meta.dir, "../src/doctor.ts"))}; const result = await doctorInventory(process.argv[1]); console.log(JSON.stringify(result.isOk() ? { ok: true, value: result.value } : { ok: false, error: result.error.message }));`;
   for (const root of [undefined, join(scratch, "empty")]) {
     const child = Bun.spawn([process.execPath, "-e", source, scratch], {
       env: {
@@ -147,7 +147,7 @@ test("registered paths contain exactly L2 roots, independent of cwd and retired 
   const directory = join(configHome, "agx/repos");
   await mkdir(directory, { recursive: true });
   const roots = [join(scratch, "alpha"), join(scratch, "beta")];
-  const source = `import { registeredRepoPaths } from ${JSON.stringify(join(import.meta.dir, "../src/workspace.ts"))}; console.log(JSON.stringify(await registeredRepoPaths()));`;
+  const source = `import { registeredRepoPaths } from ${JSON.stringify(join(import.meta.dir, "../src/workspace.ts"))}; console.log(JSON.stringify((await registeredRepoPaths()).unwrapOr(null)));`;
   const read = async () => {
     const child = Bun.spawn([process.execPath, "-e", source], {
       cwd: scratch,
@@ -175,11 +175,11 @@ test("registered paths contain exactly L2 roots, independent of cwd and retired 
     join(scratch, "presets/consumers.toml"),
     "invalid legacy registry",
   );
-  expect(await read()).toBe(JSON.stringify({ ok: true, value: [] }));
+  expect(await read()).toBe("[]");
   for (const [index, root] of roots.entries())
     await writeFile(
       join(directory, `repo-${index}.toml`),
       `schema = 1\nroot = ${JSON.stringify(root)}\n`,
     );
-  expect(await read()).toBe(JSON.stringify({ ok: true, value: roots }));
+  expect(await read()).toBe(JSON.stringify(roots));
 });

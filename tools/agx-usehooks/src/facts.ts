@@ -1,7 +1,7 @@
+import { Result } from "better-result";
+import { parseInstant } from "@agx/shared/system.ts";
 import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { attemptOr } from "@agx/shared/attempt.ts";
-import { parseInstant } from "@agx/shared/system.ts";
 import {
   DEFAULT_JSONL_TAIL_BYTES,
   jsonlLines,
@@ -69,7 +69,12 @@ async function bounded<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
       done(fallback);
     }, LEDGER_BUDGET_MS);
   });
-  const value = await Promise.race([attemptOr(fn, fallback), timeout]);
+  const value = await Promise.race([
+    Result.tryPromise(async () => fn()).then((result) =>
+      result.unwrapOr(fallback),
+    ),
+    timeout,
+  ]);
   if (timer !== undefined) clearTimeout(timer);
   return value;
 }

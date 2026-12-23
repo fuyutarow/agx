@@ -109,9 +109,9 @@ test("API without a key is filtered and old route is rejected", async () => {
     example.replace(/^allow = .*$/mu, 'allow = ["claude"]'),
   );
   const loaded = await loadRoster({ repoRoot: root });
-  expect(loaded.ok).toBe(false);
-  if (!loaded.ok)
-    expect(loaded.error).toContain(
+  expect(loaded.isOk()).toBe(false);
+  if (loaded.isErr())
+    expect(loaded.error.message).toContain(
       'route "claude" was split: write "claude-api" or "claude-session"',
     );
 });

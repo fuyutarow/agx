@@ -1,15 +1,16 @@
 #!/usr/bin/env bun
+import { Result } from "better-result";
+import { errorMessage } from "@agx/shared/system.ts";
 import { cli as cleyeCli } from "cleye";
 import packageJson from "#package.json" with { type: "json" };
 import { standardCli } from "@agx/shared/cli.ts";
 import { classify } from "#src/classify.ts";
-import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 
 const cliArgv = () => process.argv.slice(2);
 const cli = standardCli(cleyeCli, packageJson, cliArgv);
 
 async function main(): Promise<void> {
-  const parsed = await attempt(() =>
+  const parsed = Result.try(() =>
     cli({
       name: "jex",
       parameters: ["[questions]", "[files...]"],
@@ -26,8 +27,8 @@ async function main(): Promise<void> {
       },
     }),
   );
-  if (!parsed.ok) {
-    process.stderr.write(`jex: ${errorMessage(parsed.error)}\n`);
+  if (parsed.isErr()) {
+    process.stderr.write(`jex: ${errorMessage(parsed.error.cause)}\n`);
     process.exitCode = 2;
     return;
   }

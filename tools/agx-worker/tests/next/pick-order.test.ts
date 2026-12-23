@@ -7,9 +7,9 @@ test("real roster picks are deterministic, credit-aware and cheapest within a cr
     policyPath: new URL("../../src/roster/policy.example.toml", import.meta.url)
       .pathname,
   });
-  expect(loaded.ok).toBe(true);
-  if (!loaded.ok) return;
-  const rows = loaded.catalogRows.filter((candidate) =>
+  expect(loaded.isOk()).toBe(true);
+  if (loaded.isErr()) return;
+  const rows = loaded.value.catalogRows.filter((candidate) =>
     fitsPublishedTimeBox(candidate, 600),
   );
   const cases: [RequirementClass, string, string][] = [
@@ -41,15 +41,15 @@ test("expensive credit rows cannot overtake cheaper qualifying rows, including e
     policyPath: new URL("../../src/roster/policy.example.toml", import.meta.url)
       .pathname,
   });
-  expect(loaded.ok).toBe(true);
-  if (!loaded.ok) return;
+  expect(loaded.isOk()).toBe(true);
+  if (loaded.isErr()) return;
   for (const requirement of [
     "mechanical",
     "localized",
     "cross_module",
   ] as const) {
     const ordered = orderCandidates(
-      loaded.catalogRows,
+      loaded.value.catalogRows,
       requirement,
       (row) => row.route === "claude-session",
     );
@@ -74,13 +74,13 @@ test("expensive credit rows cannot overtake cheaper qualifying rows, including e
     ).toBe(true);
     expect(
       orderCandidates(
-        loaded.catalogRows.toReversed(),
+        loaded.value.catalogRows.toReversed(),
         requirement,
         (row) => row.route === "claude-session",
       ).map((row) => row.id),
     ).toEqual(ordered.map((row) => row.id));
   }
-  const base = loaded.catalogRows[0];
+  const base = loaded.value.catalogRows[0];
   expect(base).toBeDefined();
   if (base === undefined) return;
   const ties = [

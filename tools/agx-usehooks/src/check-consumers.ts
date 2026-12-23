@@ -3,32 +3,30 @@
 // base revision's agx-usehooks and against the workspace's, and only diagnostics the workspace
 // adds fail. A consumer already broken on the base is PRE-EXISTING, never a land failure.
 // A compiler failure without diagnostics cannot establish this comparison and fails the check.
+import { type InferOk, Result } from "better-result";
+import { errorMessage } from "@agx/shared/system.ts";
 import { stat, mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
 import { stripVTControlCharacters } from "node:util";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { cli } from "cleye";
-import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
-import { listAgxRepos } from "@agx/shared/agx-config.ts";
+import { listAgxRepos, type ConfigFailure } from "@agx/shared/agx-config.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
-type RegisteredRepo = Extract<
-  Awaited<ReturnType<typeof listAgxRepos>>,
-  { ok: true }
->["value"][number];
+type RegisteredRepo = InferOk<Awaited<ReturnType<typeof listAgxRepos>>>[number];
 export type Consumer = { name: string; root: string } & NonNullable<
   RegisteredRepo["config"]["usehooks"]
 >;
 
 /** Only repositories declaring a usehooks table participate in the consumer check. */
-export async function resolveUsehooksConsumers(): Promise<Attempt<Consumer[]>> {
+export async function resolveUsehooksConsumers(): Promise<
+  Result<Consumer[], ConfigFailure>
+> {
   const repos = await listAgxRepos();
-  if (!repos.ok) return repos;
-  return {
-    ok: true,
-    value: repos.value.flatMap(({ name, root, config }) =>
+  return repos.map((found) =>
+    found.flatMap(({ name, root, config }) =>
       config.usehooks === undefined ? [] : [{ name, root, ...config.usehooks }],
     ),
-  };
+  );
 }
 type Write = (text: string) => void;
 const stdout: Write = (text) => void process.stdout.write(text);
@@ -172,7 +170,7 @@ export async function checkConsumer(
     return 0;
   }
   const argv = consumer.command.map((part) => part.replaceAll("{root}", root));
-  const checked = await attempt(async () => {
+  const checked = await Result.tryPromise(async () => {
     const shown = await typecheck(
       argv.map((arg) => (arg === "--noEmit" ? "--showConfig" : arg)),
       root,
@@ -269,8 +267,8 @@ export async function checkConsumer(
     ]);
     return { kind: "checked" as const, before, after };
   });
-  if (!checked.ok) {
-    write(`FAIL ${consumer.name}: ${errorMessage(checked.error)}\n`);
+  if (checked.isErr()) {
+    write(`FAIL ${consumer.name}: ${errorMessage(checked.error.cause)}\n`);
     return 1;
   }
   if (checked.value.kind === "error") {
@@ -434,7 +432,7 @@ export async function main(): Promise<number> {
     return 2;
   }
   const consumers = await resolveUsehooksConsumers();
-  if (!consumers.ok) {
+  if (consumers.isErr()) {
     process.stderr.write(
       `FAIL consumer registry: ${errorMessage(consumers.error)}\n`,
     );

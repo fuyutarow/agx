@@ -3,13 +3,16 @@ import { writeSync } from "node:fs";
 import { doctorOutput } from "@agx/shared/doctor-record.ts";
 import { cli as cleyeCli, command } from "cleye";
 import { standardCli } from "@agx/shared/cli.ts";
-import { StepFailure } from "#src/subprocess.ts";
 import { enterStep, runAddCommand } from "#src/deadline.ts";
-import { errorMessage } from "@agx/shared/attempt.ts";
 import packageJson from "#package.json" with { type: "json" };
 import { gc, gcAll, remove, recordLanded } from "#src/workspace.ts";
 import { add, refresh } from "#src/create.ts";
-import { LegacyWorkspaceConfigError } from "#src/config.ts";
+import {
+  LegacyConfigFound,
+  StepFailed,
+  type WorkspaceError,
+  WorkspaceRefused,
+} from "#src/errors.ts";
 import { doctor as doctorWorkspaces, doctorSummaries } from "#src/doctor.ts";
 
 import { checkState } from "#src/state-dir.ts";
@@ -36,10 +39,9 @@ await checkState();
 const cliArgv = () => process.argv.slice(2);
 const cli = standardCli(cleyeCli, packageJson, cliArgv);
 
-const failureExitCode = (error: unknown): number => {
-  if (error instanceof LegacyWorkspaceConfigError) return 2;
-  if (error instanceof StepFailure) return error.code;
-  return 1;
+const failureExitCode = (error: WorkspaceError): number => {
+  if (LegacyConfigFound.is(error)) return 2;
+  return StepFailed.is(error) ? error.code : 1;
 };
 
 const rejectPrototypeFlag = (type: string, flag: string): void => {
@@ -49,8 +51,12 @@ const rejectPrototypeFlag = (type: string, flag: string): void => {
   }
 };
 
-const fail = (error: unknown): void => {
-  writeSync(2, `ws: ${errorMessage(error)}\n`);
+/** A usage or outcome refusal that has no failure value behind it. */
+const refused = (message: string): void => {
+  fail(new WorkspaceRefused({ message }));
+};
+const fail = (error: WorkspaceError): void => {
+  writeSync(2, `ws: ${error.message}\n`);
   process.exitCode = failureExitCode(error);
 };
 
@@ -103,10 +109,10 @@ const addCommand = command(
         reuse: argv.flags.reuse === true,
         json: argv.flags.json === true,
       });
-      if (!done.ok) {
+      if (done.isErr()) {
         enterStep("write failure diagnostic");
         await new Promise<void>((resolve) => {
-          process.stderr.write(`ws: ${errorMessage(done.error)}\n`, () => {
+          process.stderr.write(`ws: ${done.error.message}\n`, () => {
             resolve();
           });
         });
@@ -150,7 +156,7 @@ const landedCommand = command(
       commit: argv._.commit,
       repo: argv.flags.repo ?? process.cwd(),
     });
-    if (!done.ok) {
+    if (done.isErr()) {
       fail(done.error);
       return;
     }
@@ -183,7 +189,7 @@ const rmCommand = command(
       repo: argv.flags.repo ?? process.cwd(),
       discardBroken: argv.flags.discardBroken === true,
     });
-    if (!done.ok) {
+    if (done.isErr()) {
       fail(done.error);
       return;
     }
@@ -208,7 +214,7 @@ const refreshCommand = command(
       slug: argv._.slug,
       repo: argv.flags.repo ?? process.cwd(),
     });
-    if (!done.ok) {
+    if (done.isErr()) {
       fail(done.error);
       return;
     }
@@ -280,7 +286,7 @@ const gcCommand = command(
     },
   },
   async (argv) => {
-    const failGc = (error: unknown) => {
+    const failGc = (error: WorkspaceError) => {
       fail(error);
       if (argv.flags.json === true)
         process.stdout.write(
@@ -298,7 +304,7 @@ const gcCommand = command(
       return;
     }
     if (argv.flags.all === true && argv.flags.repo !== undefined) {
-      fail("--all and --repo cannot be combined");
+      refused("--all and --repo cannot be combined");
       return;
     }
     if (
@@ -306,7 +312,7 @@ const gcCommand = command(
       (!Number.isSafeInteger(argv.flags.graceMinutes) ||
         argv.flags.graceMinutes < 0)
     ) {
-      fail("--grace-minutes must be a non-negative integer");
+      refused("--grace-minutes must be a non-negative integer");
       return;
     }
     if (
@@ -315,7 +321,7 @@ const gcCommand = command(
         argv.flags.inventorySeconds < 1 ||
         argv.flags.inventorySeconds > 2_147_483)
     ) {
-      fail("--inventory-seconds must be an integer from 1 to 2147483");
+      refused("--inventory-seconds must be an integer from 1 to 2147483");
       return;
     }
     if (
@@ -324,7 +330,7 @@ const gcCommand = command(
         argv.flags.inventoryBudgetSeconds < 1 ||
         argv.flags.inventoryBudgetSeconds > 86400)
     ) {
-      fail("--inventory-budget-seconds must be an integer from 1 to 86400");
+      refused("--inventory-budget-seconds must be an integer from 1 to 86400");
       return;
     }
     for (const [name, value] of [
@@ -335,7 +341,7 @@ const gcCommand = command(
         value !== undefined &&
         (!Number.isSafeInteger(value) || value < 1 || value > 86400)
       ) {
-        fail(`--${name} must be an integer from 1 to 86400`);
+        refused(`--${name} must be an integer from 1 to 86400`);
         return;
       }
     }
@@ -371,7 +377,7 @@ const gcCommand = command(
       process.off("SIGTERM", onTerm);
       process.off("SIGINT", onInt);
     });
-    if (!done.ok) {
+    if (done.isErr()) {
       if (journal.signal === undefined) {
         failGc(done.error);
         return;
@@ -422,9 +428,9 @@ const gcCommand = command(
       for (const line of done.value.lines) process.stdout.write(`${line}\n`);
     }
     if (done.value.failed.length > 0)
-      fail(`could not collect: ${done.value.failed.join(", ")}`);
+      refused(`could not collect: ${done.value.failed.join(", ")}`);
     if (done.value.broken.length > 0)
-      fail(`broken workspaces: ${done.value.broken.join(", ")}`);
+      refused(`broken workspaces: ${done.value.broken.join(", ")}`);
     if ((done.value.refused?.length ?? 0) > 0) process.exitCode = 2;
     if (journal.signal !== undefined) {
       writeSync(
@@ -455,17 +461,14 @@ const doctorCommand = command(
       return;
     }
     const done = await doctorWorkspaces();
-    if (!done.ok) {
+    if (done.isErr()) {
       fail(done.error);
-      if (
-        argv.flags.quiet !== true &&
-        !(done.error instanceof LegacyWorkspaceConfigError)
-      )
+      if (argv.flags.quiet !== true && !LegacyConfigFound.is(done.error))
         process.stderr.write("agx ws doctor: error\n");
       return;
     }
     const summaries = await doctorSummaries();
-    if (!summaries.ok) {
+    if (summaries.isErr()) {
       fail(summaries.error);
       return;
     }
@@ -486,7 +489,7 @@ const doctorCommand = command(
         );
     }
     const output = doctorOutput(done.value);
-    if (!output.ok) {
+    if (output.isErr()) {
       fail(output.error);
       process.exitCode = 2;
       return;

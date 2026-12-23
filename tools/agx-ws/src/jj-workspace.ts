@@ -1,3 +1,6 @@
+import { type WorkspaceError, refuse } from "#src/errors.ts";
+import { Result } from "better-result";
+import { onPath } from "@agx/shared/system.ts";
 import {
   existsSync,
   lstatSync,
@@ -6,13 +9,11 @@ import {
   readdirSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { type Attempt } from "@agx/shared/attempt.ts";
-import { onPath } from "@agx/shared/system.ts";
 
 export type JjWorkspace = { root: string; repo: string; backingRoot: string };
 
 /** Resolve metadata without invoking jj: even a root probe must not snapshot a store. */
-export function jjWorkspace(cwd: string): Attempt<JjWorkspace> {
+export function jjWorkspace(cwd: string): Result<JjWorkspace, WorkspaceError> {
   const result = onPath(cwd, () => {
     let root = realpathSync(cwd);
     while (!existsSync(join(root, ".jj"))) {
@@ -39,14 +40,16 @@ export function jjWorkspace(cwd: string): Attempt<JjWorkspace> {
       return null;
     return { root, repo, backingRoot: dirname(dirname(repo)) };
   });
-  if (result.isErr()) return { ok: false, error: result.error };
+  if (result.isErr()) return Result.err(result.error);
   return result.value === null
-    ? { ok: false, error: `${cwd} is not a valid local jj workspace` }
-    : { ok: true, value: result.value };
+    ? refuse(`${cwd} is not a valid local jj workspace`)
+    : Result.ok(result.value);
 }
 
 /** Git lockfiles carry no PID. Detect and name them; never guess ownership or delete them. */
-export function refLocks(workspace: JjWorkspace): Attempt<string[]> {
+export function refLocks(
+  workspace: JjWorkspace,
+): Result<string[], WorkspaceError> {
   const result = onPath(workspace.repo, () => {
     const store = join(workspace.repo, "store");
     const target = join(store, "git_target");
@@ -81,8 +84,8 @@ export function refLocks(workspace: JjWorkspace): Attempt<string[]> {
     }
     return [...locks].toSorted();
   });
-  if (result.isErr()) return { ok: false, error: result.error };
+  if (result.isErr()) return Result.err(result.error);
   return result.value === null
-    ? { ok: false, error: "cannot safely inspect Git ref lock paths" }
-    : { ok: true, value: result.value };
+    ? refuse("cannot safely inspect Git ref lock paths")
+    : Result.ok(result.value);
 }

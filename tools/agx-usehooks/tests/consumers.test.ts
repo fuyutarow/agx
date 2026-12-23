@@ -1,3 +1,4 @@
+import { Result } from "better-result";
 import { afterEach, expect, test } from "bun:test";
 import {
   mkdirSync,
@@ -357,7 +358,7 @@ test("consumer resolution selects exactly L2 usehooks tables and propagates stri
       else process.env.XDG_CONFIG_HOME = originalXdg;
     },
   };
-  expect(await resolveUsehooksConsumers()).toEqual({ ok: true, value: [] });
+  expect(await resolveUsehooksConsumers()).toEqual(Result.ok([]));
   writeFileSync(
     join(directory, "plain.toml"),
     `schema = 1\nroot = ${JSON.stringify(join(root, "plain"))}\n`,
@@ -375,15 +376,12 @@ test("consumer resolution selects exactly L2 usehooks tables and propagates stri
     path,
     `schema = 1\nroot = ${JSON.stringify(consumer.root)}\n[usehooks]\nhooks = ".agents/hooks"\nlink_task = "link:hooks"\nlink_path = "node_modules/agx-usehooks"\ncommand = ["check", "{root}"]\n`,
   );
-  expect(await resolveUsehooksConsumers()).toEqual({
-    ok: true,
-    value: [consumer],
-  });
+  expect(await resolveUsehooksConsumers()).toEqual(Result.ok([consumer]));
   writeFileSync(
     path,
     `schema = 1\nroot = ${JSON.stringify(consumer.root)}\n[usehooks]\nunknown = true\n`,
   );
   const invalid = await resolveUsehooksConsumers();
-  expect(invalid.ok).toBe(false);
-  if (!invalid.ok) expect(String(invalid.error)).toContain(path);
+  expect(invalid.isOk()).toBe(false);
+  if (invalid.isErr()) expect(invalid.error.message).toContain(path);
 });

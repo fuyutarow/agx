@@ -41,15 +41,20 @@
 // admission). Its numbers are measured, not guessed: see ENVELOPE below.
 // The receipt is also written to --receipt-dir (default $TMPDIR/agx) so the main loop can
 // re-read it after the call: a summary can paraphrase stdout, not the file.
+import { Result } from "better-result";
+import {
+  errorMessage,
+  onPath,
+  onPathAsync,
+  startCommand,
+} from "@agx/shared/system.ts";
 import { mkdirSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { cli as cleyeCli } from "cleye";
 import { standardCli } from "@agx/shared/cli.ts";
 import cliPackage from "#package.json" with { type: "json" };
-import { onPath } from "@agx/shared/system.ts";
 import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
-import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 import { loadRoster } from "#src/roster/index.ts";
 import {
   emptyTally,
@@ -287,14 +292,14 @@ if (resume !== undefined && resume.trim() === "")
   refuse("--resume needs the codex thread id of the session to continue");
 if (choice !== undefined) {
   const roster = await loadRoster();
-  if (!roster.ok) {
-    const why = `cannot read the dispatch roster: ${roster.error}`;
+  if (roster.isErr()) {
+    const why = `cannot read the dispatch roster: ${roster.error.message}`;
     emit("refused", { why }, why);
   }
-  const row = roster.value.choice.find((c) => c.id === choice);
+  const row = roster.value.roster.choice.find((c) => c.id === choice);
   if (row?.route !== "codex")
     refuse(
-      `--choice '${choice}' is not a codex-route row of the configured roster (codex rows: ${roster.value.choice
+      `--choice '${choice}' is not a codex-route row of the configured roster (codex rows: ${roster.value.roster.choice
         .filter((c) => c.route === "codex")
         .map((c) => c.id)
         .join(", ")}); a claude row runs through agx (run-claude.ts)`,
@@ -394,13 +399,13 @@ if (argv.flags.emitEnvelope !== undefined) {
   process.exit(0);
 }
 
-const promptRead = await attempt(async () =>
+const promptRead = await onPathAsync(promptFile ?? "stdin", async () =>
   promptFile !== undefined
     ? readFileSync(promptFile, "utf8")
     : Bun.stdin.text(),
 );
-if (!promptRead.ok)
-  refuse(`cannot read the prompt: ${errorMessage(promptRead.error)}`);
+if (promptRead.isErr())
+  refuse(`cannot read the prompt: ${promptRead.error.message}`);
 const prompt = promptRead.value.trim();
 if (prompt === "")
   refuse("empty prompt (give --prompt-file, or pipe the prompt on stdin)");
@@ -521,7 +526,7 @@ const clearDeadline = (): void => {
   process.removeListener("SIGTERM", onTerminate);
   process.removeListener("SIGINT", onTerminate);
 };
-const spawned = await attempt(() =>
+const spawned = startCommand(CODEX_BIN, () =>
   // stdin "ignore" is the `</dev/null` of the recipe: codex exec reads stdin and would hang on an
   // open pipe for the whole budget.
   Bun.spawn(cmd, {
@@ -534,9 +539,9 @@ const spawned = await attempt(() =>
     killSignal: "SIGTERM",
   }),
 );
-if (!spawned.ok) {
+if (spawned.isErr()) {
   clearDeadline();
-  refuse(`cannot start ${CODEX_BIN}: ${errorMessage(spawned.error)}`);
+  refuse(`cannot start ${CODEX_BIN}: ${spawned.error.message}`);
 }
 const proc = spawned.value;
 const waitMs = modelWaitMs();
@@ -668,15 +673,15 @@ async function readErrors(): Promise<string> {
   return text;
 }
 // Both readers start now; each is cut PIPE_GRACE_MS after the child exits (graced waits for that).
-const completed = await attempt(() =>
+const completed = await Result.tryPromise(async () =>
   Promise.all([proc.exited, graced(readEvents()), graced(readErrors())]),
 );
 clearInterval(heartbeat);
 clearDeadline();
-if (!completed.ok) {
+if (completed.isErr()) {
   deadline.abort();
   await proc.exited;
-  refuse(`cannot read ${CODEX_BIN}: ${errorMessage(completed.error)}`);
+  refuse(`cannot read ${CODEX_BIN}: ${errorMessage(completed.error.cause)}`);
 }
 const [code, eventsRead, errText] = completed.value;
 // The pipe grace may finish before an already-observed checkpoint's append does.
@@ -693,8 +698,8 @@ if (progress !== undefined && progress.failedWrites() > 0)
 const { usage, turns } = events
   .split("\n")
   .reduce((tally, line) => foldEvent(tally, line), emptyTally());
-const last = await attempt(() => readFileSync(lastFile, "utf8"));
-const lastMessage = last.ok ? last.value.trim() : "";
+const last = onPath(lastFile, () => readFileSync(lastFile, "utf8"));
+const lastMessage = last.isOk() ? last.value.trim() : "";
 const stderrTail = errText.trim().split("\n").slice(-20).join("\n");
 // Tiger ledger O1/O2 (2026-10-06): a failed receipt always names a cause, and every receipt says
 // what the worker did. On Vast five luna runs were killed at their bound and two failed in seconds

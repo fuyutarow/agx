@@ -3,24 +3,30 @@
 // bound, the failure reasons and the trace that runs.jsonl keeps — before 2026-10-06 the same
 // transport was written twice (here and a separate jev CLI, now retired) and the two drifted (key
 // sources, reasons). What a caller asks and how it reads the answer stay with the caller.
-import { attempt } from "#src/attempt.ts";
+import { Result, TaggedError } from "better-result";
 import { typesafeKey } from "#src/typesafe-key.ts";
 import { jsonOf, z } from "#src/zod.ts";
 
 /** Resolve the shared endpoint override, refusing retired variable names. */
+/** The configured Jev address is not one the key may be sent to. */
+export class EndpointInvalid extends TaggedError("EndpointInvalid")<{
+  message: string;
+}> {}
+
 export function jevEndpoint(
   defaultUrl: string,
   env: NodeJS.ProcessEnv = process.env,
-): { ok: true; value: string } | { ok: false; error: string } {
+): Result<string, EndpointInvalid> {
   const retired = ["AGX_NEXT_JEV_URL", "JEX_JEV_URL"].filter(
     (name) => env[name] !== undefined,
   );
   if (retired.length > 0)
-    return {
-      ok: false,
-      error: `${retired.join(", ")} is no longer supported; unset it and use JEV_URL instead`,
-    };
-  return { ok: true, value: env.JEV_URL ?? defaultUrl };
+    return Result.err(
+      new EndpointInvalid({
+        message: `${retired.join(", ")} is no longer supported; unset it and use JEV_URL instead`,
+      }),
+    );
+  return Result.ok(env.JEV_URL ?? defaultUrl);
 }
 
 /** What runs.jsonl keeps about one Jev call (never the key). */
@@ -99,7 +105,7 @@ export async function postJev(
     };
   trace.key_source = key.source;
   const started = performance.now();
-  const res = await attempt(() =>
+  const res = await Result.tryPromise(async () =>
     fetch(url, {
       method: "POST",
       headers: {
@@ -113,16 +119,16 @@ export async function postJev(
       signal: AbortSignal.timeout(timeoutMs),
     }),
   );
-  if (!res.ok) {
+  if (res.isErr()) {
     trace.latency_ms = Math.round(performance.now() - started);
-    trace.error = transportFailure(res.error);
+    trace.error = transportFailure(res.error.cause);
     return { ok: false, reason: `jev transport failed: ${trace.error}`, trace };
   }
   trace.status = res.value.status;
-  const body = await attempt(() => res.value.text());
+  const body = await Result.tryPromise(async () => res.value.text());
   trace.latency_ms = Math.round(performance.now() - started);
-  if (!body.ok) {
-    trace.error = transportFailure(body.error);
+  if (body.isErr()) {
+    trace.error = transportFailure(body.error.cause);
     return {
       ok: false,
       reason: `jev HTTP ${res.value.status}; response body failed: ${trace.error}`,

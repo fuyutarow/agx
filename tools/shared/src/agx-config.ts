@@ -1,27 +1,41 @@
+import { Result, TaggedError } from "better-result";
+import {
+  CommandNotStarted,
+  errorMessage,
+  onPathAsync,
+  parseToml,
+  type PathError,
+  PathMissing,
+} from "#src/system.ts";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
-import { attempt, errorMessage, type Attempt } from "#src/attempt.ts";
 import { JJ_READ_ARGS } from "#src/jj-read.ts";
 import { readonlyCommand } from "#src/readonly-command.ts";
 import { z } from "#src/zod.ts";
 
-/** Only this error class changes the ticket CLI's existing failure exit code. */
-export class AgxConfigError extends Error {}
-/** Inspection did not produce a policy verdict; callers must preserve exit 75. */
-export class InspectionUnavailable extends AgxConfigError {}
-export class InspectionTimeout extends InspectionUnavailable {
-  constructor(
-    bound: string,
-    milliseconds: number,
-    argv: string[],
-    cwd: string,
-  ) {
-    super(
-      `inspection timeout ${bound}=${milliseconds}ms; command=${JSON.stringify(argv)}; cwd=${cwd}`,
-    );
-  }
-}
+/** The configuration, or a file it names, is wrong; the owner repairs it. */
+export class ConfigInvalid extends TaggedError("ConfigInvalid")<{
+  message: string;
+}> {}
+
+/** The repository could not be read in time or was busy: no verdict on the policy. Commands exit 75. */
+export class InspectionUnavailable extends TaggedError(
+  "InspectionUnavailable",
+)<{ message: string }> {}
+
+export type ConfigFailure = ConfigInvalid | InspectionUnavailable;
+
+export const inspectionTimeout = (
+  bound: string,
+  milliseconds: number,
+  argv: string[],
+  cwd: string,
+) =>
+  new InspectionUnavailable({
+    message: `inspection timeout ${bound}=${milliseconds}ms; command=${JSON.stringify(argv)}; cwd=${cwd}`,
+  });
+
 export const CONFIG_READ_TIMEOUT_MS = 60_000;
 const NonEmptyStrings = z.array(
   z.string().refine((value) => value.trim().length > 0, "must not be empty"),
@@ -157,15 +171,14 @@ export function normalizeTomlIntegers(value: unknown): unknown {
     ]),
   );
 }
-const decodeToml = (text: string): unknown =>
-  normalizeTomlIntegers(Bun.TOML.parse(text));
-const missing = (error: unknown) =>
-  z.object({ code: z.literal("ENOENT") }).safeParse(error).success;
-const failure = (message: string) => ({
-  ok: false as const,
-  error: new AgxConfigError(message.replaceAll(/[\r\n]+/gu, " ")),
-});
-const good = <T>(value: T) => ({ ok: true as const, value });
+const decodeToml = (text: string) =>
+  parseToml(text).map((value) => normalizeTomlIntegers(value));
+const failure = (message: string) =>
+  Result.err(
+    new ConfigInvalid({ message: message.replaceAll(/[\r\n]+/gu, " ") }),
+  );
+/** A file the configuration needs could not be read. */
+const unreadable = (error: PathError) => failure(error.message);
 const configValue = (value: unknown): string =>
   JSON.stringify(value, (_key, item: unknown) =>
     typeof item === "bigint" ? `${item}n` : item,
@@ -191,7 +204,7 @@ async function configRefusal(
   root: string,
   policy: ConfiguredPolicy,
   reason: string,
-): Promise<Attempt<never>> {
+): Promise<Result<never, ConfigFailure>> {
   const path = join(root, "agx.toml");
   let revision = policy.revision;
   if (policy.vcs === "jj") {
@@ -209,19 +222,21 @@ async function configRefusal(
       root,
     );
     revision =
-      identity.ok && identity.value.trim() !== ""
+      identity.isOk() && identity.value.trim() !== ""
         ? identity.value.trim()
         : `${policy.revision} (revision id unavailable)`;
   }
-  const workingCopy = await attempt(() => readFile(path, "utf8"));
+  const workingCopy = await onPathAsync(path, async () =>
+    readFile(path, "utf8"),
+  );
   let workingCopyNote =
     "; working copy could not be compared; only the committed revision is read";
-  if (workingCopy.ok) {
+  if (workingCopy.isOk()) {
     if (workingCopy.value.trimEnd() === policy.text) workingCopyNote = "";
     else
       workingCopyNote =
         "; working copy differs from this revision; working copy policy is not read";
-  } else if (missing(workingCopy.error))
+  } else if (PathMissing.is(workingCopy.error))
     workingCopyNote =
       "; working copy differs from this revision; working copy policy is not read";
   return failure(`${path} at ${revision}${workingCopyNote}: ${reason}`);
@@ -289,55 +304,57 @@ export async function readCommand(
   argv: string[],
   cwd: string,
   timeoutMs = CONFIG_READ_TIMEOUT_MS,
-): Promise<Attempt<string>> {
-  const result = await attempt(async () => {
-    const invocation = readonlyCommand(argv, cwd);
-    const started = performance.now();
-    const child = Bun.spawn(invocation.cmd, {
-      cwd,
-      env: invocation.env,
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-      // Allow the same lock-contention window as repository landing reads.
-      timeout: timeoutMs,
-      killSignal: "SIGKILL",
-    });
-    const [exit, out, err] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    return {
-      exit,
-      out,
-      err,
-      timedOut:
-        child.signalCode === "SIGKILL" &&
-        performance.now() - started >= timeoutMs,
-    };
-  });
-  if (!result.ok) return result;
-  if (result.value.timedOut)
-    return {
-      ok: false,
-      error: new InspectionTimeout(
-        "CONFIG_READ_TIMEOUT_MS",
-        timeoutMs,
-        argv,
+): Promise<Result<string, ConfigFailure>> {
+  const result = await Result.tryPromise({
+    try: async () => {
+      const invocation = readonlyCommand(argv, cwd);
+      const started = performance.now();
+      const child = Bun.spawn(invocation.cmd, {
         cwd,
-      ),
-    };
+        env: invocation.env,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        // Allow the same lock-contention window as repository landing reads.
+        timeout: timeoutMs,
+        killSignal: "SIGKILL",
+      });
+      const [exit, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      return {
+        exit,
+        out,
+        err,
+        timedOut:
+          child.signalCode === "SIGKILL" &&
+          performance.now() - started >= timeoutMs,
+      };
+    },
+    catch: (cause) =>
+      new CommandNotStarted({
+        command: argv.join(" "),
+        message: errorMessage(cause),
+        cause,
+      }),
+  });
+  if (result.isErr()) return failure(result.error.message);
+  if (result.value.timedOut)
+    return Result.err(
+      inspectionTimeout("CONFIG_READ_TIMEOUT_MS", timeoutMs, argv, cwd),
+    );
   if (result.value.exit === 75)
-    return {
-      ok: false,
-      error: new InspectionUnavailable(
-        result.value.err.trim() === ""
-          ? `inspection unavailable; command=${JSON.stringify(argv)}; cwd=${cwd}; exit=75; no stderr`
-          : result.value.err.trim().replaceAll(/[\r\n]+/gu, "; "),
-      ),
-    };
-  if (result.value.exit === 0) return good(result.value.out.trimEnd());
+    return Result.err(
+      new InspectionUnavailable({
+        message:
+          result.value.err.trim() === ""
+            ? `inspection unavailable; command=${JSON.stringify(argv)}; cwd=${cwd}; exit=75; no stderr`
+            : result.value.err.trim().replaceAll(/[\r\n]+/gu, "; "),
+      }),
+    );
+  if (result.value.exit === 0) return Result.ok(result.value.out.trimEnd());
   const reason =
     result.value.err.trim() === "" ? "no stderr" : result.value.err.trim();
   return failure(
@@ -348,17 +365,18 @@ export async function readCommand(
 async function committedPolicy(
   root: string,
   vcs: Vcs,
-): Promise<Attempt<CommittedPolicy>> {
+): Promise<Result<CommittedPolicy, ConfigFailure>> {
   if (vcs === "none")
-    return good({ revision: undefined, text: undefined, vcs });
+    return Result.ok({ revision: undefined, text: undefined, vcs });
   let revision: string | undefined;
   if (vcs === "git") {
     const head = await readCommand(
       ["git", "--no-optional-locks", "rev-parse", "--verify", "HEAD^{commit}"],
       root,
     );
-    if (!head.ok && head.error instanceof InspectionUnavailable) return head;
-    if (!head.ok) return good({ revision: undefined, text: undefined, vcs });
+    if (head.isErr() && InspectionUnavailable.is(head.error)) return head;
+    if (head.isErr())
+      return Result.ok({ revision: undefined, text: undefined, vcs });
     revision = head.value;
   } else {
     const selected = await readCommand(
@@ -374,13 +392,14 @@ async function committedPolicy(
       ],
       root,
     );
-    if (!selected.ok) return selected;
+    if (selected.isErr()) return selected;
     const revisions = selected.value.split("\n").filter(Boolean);
     if (revisions.length > 1)
       return failure("trunk() must resolve to exactly one policy revision");
     revision = revisions[0];
   }
-  if (revision === undefined) return good({ revision, text: undefined, vcs });
+  if (revision === undefined)
+    return Result.ok({ revision, text: undefined, vcs });
   const names = (rev: string) =>
     readCommand(
       vcs === "jj"
@@ -407,28 +426,31 @@ async function committedPolicy(
       root,
     );
   const inventory = await names(revision);
-  if (!inventory.ok) return inventory;
+  if (inventory.isErr()) return inventory;
   if (inventory.value.split("\n").includes(".agx.toml")) return retired(root);
   if (!inventory.value.split("\n").includes("agx.toml"))
-    return good({ revision, text: undefined, vcs });
+    return Result.ok({ revision, text: undefined, vcs });
   const text = await readCommand(
     vcs === "jj"
       ? ["jj", ...JJ_READ_ARGS, "file", "show", "-r", revision, "agx.toml"]
       : ["git", "--no-optional-locks", "show", revision + ":agx.toml"],
     root,
   );
-  return text.ok ? good({ revision, text: text.value, vcs }) : text;
+  return text.isOk() ? Result.ok({ revision, text: text.value, vcs }) : text;
 }
 
 /** Read a default-workspace policy only when the working-copy tree does not track it. */
 async function untrackedPolicy(
   root: string,
   vcs: Vcs,
-): Promise<Attempt<UntrackedPolicy | undefined>> {
-  if (vcs === "none") return good(undefined);
+): Promise<Result<UntrackedPolicy | undefined, ConfigFailure>> {
+  if (vcs === "none") return Result.ok(undefined);
   const path = join(root, "agx.toml");
-  const local = await attempt(() => readFile(path, "utf8"));
-  if (!local.ok) return missing(local.error) ? good(undefined) : local;
+  const local = await onPathAsync(path, async () => readFile(path, "utf8"));
+  if (local.isErr())
+    return PathMissing.is(local.error)
+      ? Result.ok(undefined)
+      : unreadable(local.error);
   const tracked = await readCommand(
     vcs === "jj"
       ? [
@@ -451,9 +473,10 @@ async function untrackedPolicy(
         ],
     root,
   );
-  if (!tracked.ok) return tracked;
-  if (tracked.value.split("\n").includes("agx.toml")) return good(undefined);
-  return good({
+  if (tracked.isErr()) return tracked;
+  if (tracked.value.split("\n").includes("agx.toml"))
+    return Result.ok(undefined);
+  return Result.ok({
     kind: "untracked",
     text: local.value,
     source: UNTRACKED_POLICY_SOURCE,
@@ -466,23 +489,27 @@ const retired = (root: string) =>
 
 /** Registered repositories are exactly the files in agx's machine-local L2 directory. */
 export async function listAgxRepos(): Promise<
-  Attempt<
+  Result<
     Array<{
       name: string;
       path: string;
       root: string;
       config: z.output<typeof LocalConfig>;
-    }>
+    }>,
+    ConfigFailure
   >
 > {
   const directory = join(
     process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"),
     "agx/repos",
   );
-  const entries = await attempt(() =>
+  const entries = await onPathAsync(directory, async () =>
     readdir(directory, { withFileTypes: true }),
   );
-  if (!entries.ok) return missing(entries.error) ? good([]) : entries;
+  if (entries.isErr())
+    return PathMissing.is(entries.error)
+      ? Result.ok([])
+      : unreadable(entries.error);
   const repos: Array<{
     name: string;
     path: string;
@@ -498,11 +525,11 @@ export async function listAgxRepos(): Promise<
     )
       continue;
     const path = join(directory, entry.name);
-    const raw = await attempt(async (): Promise<unknown> =>
-      decodeToml(await readFile(path, "utf8")),
-    );
-    if (!raw.ok)
-      return failure(`${path}: invalid TOML: ${errorMessage(raw.error)}`);
+    const text = await onPathAsync(path, async () => readFile(path, "utf8"));
+    if (text.isErr()) return unreadable(text.error);
+    const raw = decodeToml(text.value);
+    if (raw.isErr())
+      return failure(`${path}: invalid TOML: ${raw.error.message}`);
     const parsed = LocalConfig.safeParse(raw.value);
     if (!parsed.success) {
       const split = parsed.error.issues.find((issue) =>
@@ -521,7 +548,7 @@ export async function listAgxRepos(): Promise<
       config: parsed.data,
     });
   }
-  return good(repos);
+  return Result.ok(repos);
 }
 
 export type TicketRepoLookup =
@@ -532,8 +559,8 @@ export type TicketRepoLookup =
     };
 
 const physicalOrResolved = async (path: string) => {
-  const physical = await attempt(() => realpath(path));
-  return physical.ok ? physical.value : resolve(path);
+  const physical = await onPathAsync(path, async () => realpath(path));
+  return physical.isOk() ? physical.value : resolve(path);
 };
 
 /**
@@ -543,9 +570,9 @@ const physicalOrResolved = async (path: string) => {
  */
 export async function registeredRepoForTicket(
   ticketPath: string,
-): Promise<Attempt<TicketRepoLookup>> {
+): Promise<Result<TicketRepoLookup, ConfigFailure>> {
   const repos = await listAgxRepos();
-  if (!repos.ok) return repos;
+  if (repos.isErr()) return repos;
   const ticket = await physicalOrResolved(ticketPath);
   const examined: Array<{ path: string; tickets: string | undefined }> = [];
   const matches: Array<{ name: string; path: string; root: string }> = [];
@@ -569,23 +596,26 @@ export async function registeredRepoForTicket(
       matches.push({ name: repo.name, path: repo.path, root: repo.root });
   }
   const [only, ...others] = matches;
-  if (only === undefined) return good({ kind: "unregistered", examined });
+  if (only === undefined) return Result.ok({ kind: "unregistered", examined });
   if (others.length > 0)
     return failure(
       `ticket ${ticketPath} is inside the tickets directory of more than one registered repository: ${matches.map((match) => match.path).join(", ")}; keep one registration per tickets directory`,
     );
-  return good({ kind: "registered", ...only });
+  return Result.ok({ kind: "registered", ...only });
 }
 
 async function localConfig(
   root: string,
 ): Promise<
-  Attempt<{ config: z.output<typeof LocalConfig>; path: string } | undefined>
+  Result<
+    { config: z.output<typeof LocalConfig>; path: string } | undefined,
+    ConfigFailure
+  >
 > {
   const repos = await listAgxRepos();
-  if (!repos.ok) return repos;
+  if (repos.isErr()) return repos;
   const repo = repos.value.find((entry) => entry.root === root);
-  return good(
+  return Result.ok(
     repo === undefined ? undefined : { config: repo.config, path: repo.path },
   );
 }
@@ -593,7 +623,7 @@ async function localConfig(
 async function resolveConfig(
   repoRoot: string,
   options: { vcs?: Vcs },
-): Promise<Attempt<ResolvedAgxConfigWithProvenance>> {
+): Promise<Result<ResolvedAgxConfigWithProvenance, ConfigFailure>> {
   const workspace = await realpath(repoRoot);
   const vcs =
     options.vcs ??
@@ -606,25 +636,26 @@ async function resolveConfig(
       ["jj", ...JJ_READ_ARGS, "workspace", "root", "--name", "default"],
       workspace,
     );
-    if (!main.ok) return main;
+    if (main.isErr()) return main;
     root = await realpath(main.value);
   }
   const committed = await committedPolicy(root, vcs);
-  if (!committed.ok) return committed;
+  if (committed.isErr()) return committed;
   let workingCopyPolicyDiffers: boolean | undefined;
   if (committed.value.revision !== undefined) {
-    const workingCopyPolicy = await attempt(() =>
-      readFile(join(root, "agx.toml"), "utf8"),
+    const workingCopyPolicy = await onPathAsync(
+      join(root, "agx.toml"),
+      async () => readFile(join(root, "agx.toml"), "utf8"),
     );
-    if (workingCopyPolicy.ok)
+    if (workingCopyPolicy.isOk())
       workingCopyPolicyDiffers =
         committed.value.text === undefined ||
         workingCopyPolicy.value.trimEnd() !== committed.value.text;
-    else if (missing(workingCopyPolicy.error))
+    else if (PathMissing.is(workingCopyPolicy.error))
       workingCopyPolicyDiffers = committed.value.text !== undefined;
     else
       return failure(
-        `${join(root, "agx.toml")}: cannot compare working-copy policy: ${errorMessage(workingCopyPolicy.error)}`,
+        `${join(root, "agx.toml")}: cannot compare working-copy policy: ${workingCopyPolicy.error.message}`,
       );
   }
   let policy: RepositoryPolicy | undefined;
@@ -636,7 +667,7 @@ async function resolveConfig(
     };
   else {
     const localPolicy = await untrackedPolicy(root, vcs);
-    if (!localPolicy.ok) return localPolicy;
+    if (localPolicy.isErr()) return localPolicy;
     policy = localPolicy.value;
   }
   const policySource =
@@ -662,13 +693,15 @@ async function resolveConfig(
   let l1Keep: string[] = [];
   if (policy !== undefined) {
     const text = policy.text;
-    const refuse = async (reason: string): Promise<Attempt<never>> =>
+    const refuse = async (
+      reason: string,
+    ): Promise<Result<never, ConfigFailure>> =>
       policy.kind === "committed"
         ? configRefusal(root, policy, reason)
         : failure(`${join(root, "agx.toml")} (${policy.source}): ${reason}`);
-    const decoded = await attempt((): unknown => decodeToml(text));
-    if (!decoded.ok)
-      return refuse(`invalid TOML: ${errorMessage(decoded.error)}`);
+    const decoded = decodeToml(text);
+    if (decoded.isErr())
+      return refuse(`invalid TOML: ${decoded.error.message}`);
     const envelope = ConfigEnvelope.safeParse(decoded.value);
     if (!envelope.success) return refuse(configIssueMessage(envelope.error));
     if (!Object.hasOwn(envelope.data, "schema"))
@@ -732,7 +765,7 @@ async function resolveConfig(
       l1Declared.add(key);
   }
   const local = await localConfig(root);
-  if (!local.ok) return local;
+  if (local.isErr()) return local;
   const l2 = local.value?.config;
   const layerOf = (key: RepositoryValueKey, l2Wins: boolean): ConfigLayer => {
     if (l2Wins) return "L2";
@@ -764,7 +797,7 @@ async function resolveConfig(
     ],
   }));
   verifyAlways = l2?.verify?.always ?? verifyAlways;
-  return good({
+  return Result.ok({
     root,
     policySource,
     tickets: resolve(
@@ -797,11 +830,11 @@ async function resolveConfig(
 export async function resolveAgxConfig(
   repoRoot: string,
   options: { vcs?: Vcs } = {},
-): Promise<Attempt<ResolvedAgxConfig>> {
+): Promise<Result<ResolvedAgxConfig, ConfigFailure>> {
   const result = await resolveAgxConfigWithProvenance(repoRoot, options);
-  if (!result.ok) return result;
+  if (result.isErr()) return result;
   const config = result.value;
-  return good({
+  return Result.ok({
     root: config.root,
     policySource: config.policySource,
     tickets: config.tickets,
@@ -824,12 +857,13 @@ export async function resolveAgxConfig(
 export async function resolveAgxConfigWithProvenance(
   repoRoot: string,
   options: { vcs?: Vcs } = {},
-): Promise<Attempt<ResolvedAgxConfigWithProvenance>> {
-  const result = await attempt(() => resolveConfig(repoRoot, options));
-  const resolved = result.ok ? result.value : result;
-  if (resolved.ok) return resolved;
-  if (resolved.error instanceof AgxConfigError) return resolved;
-  return failure(
-    `${repoRoot}: cannot resolve agx configuration: ${errorMessage(resolved.error)}`,
+): Promise<Result<ResolvedAgxConfigWithProvenance, ConfigFailure>> {
+  const result = await onPathAsync(repoRoot, async () =>
+    resolveConfig(repoRoot, options),
   );
+  return result.isOk()
+    ? result.value
+    : failure(
+        `${repoRoot}: cannot resolve agx configuration: ${result.error.message}`,
+      );
 }

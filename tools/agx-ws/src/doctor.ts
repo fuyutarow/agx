@@ -1,3 +1,6 @@
+import { refuse, type WorkspaceError } from "#src/errors.ts";
+import { Result } from "better-result";
+import { onPathAsync, parseInstant } from "@agx/shared/system.ts";
 import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -16,23 +19,14 @@ import {
   type Workspace,
 } from "#src/workspace.ts";
 import { readConfig } from "#src/config.ts";
-import { parseInstant } from "@agx/shared/system.ts";
-import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
 
-const bad = (message: string): Attempt<never> => ({
-  ok: false,
-  error: message,
-});
-const good = <T>(value: T): Attempt<T> => ({ ok: true, value });
-const msg = (failed: { error: unknown }): string => errorMessage(failed.error);
-
-async function doctorRepoPaths(): Promise<Attempt<string[]>> {
+async function doctorRepoPaths(): Promise<Result<string[], WorkspaceError>> {
   const workspaceHome = process.env.AGX_REPOS_ROOT;
   if (workspaceHome === undefined) return registeredRepoPaths();
   const entries = await readdir(workspaceHome, { withFileTypes: true }).catch(
     () => [],
   );
-  return good(
+  return Result.ok(
     entries
       .filter((entry) => entry.isDirectory())
       .map((entry) => join(workspaceHome, entry.name)),
@@ -62,8 +56,8 @@ async function appendWorkspaceRows(
     within(realOr(ws.dir), realOr(repo.wsRoot)),
   );
   for (const ws of inRepo) {
-    const info = await attempt(() => stat(ws.dir));
-    const ageMs = info.ok
+    const info = await onPathAsync(ws.dir, async () => stat(ws.dir));
+    const ageMs = info.isOk()
       ? Temporal.Now.instant().epochMilliseconds - info.value.mtimeMs
       : undefined;
     const recorded = lineageOf(records, realOr(ws.dir)).length > 0;
@@ -95,31 +89,31 @@ async function appendWorkspaceRows(
 export async function doctorInventory(
   _root?: string,
   findingsOnly = false,
-): Promise<Attempt<DoctorWorkspaceRow[]>> {
+): Promise<Result<DoctorWorkspaceRow[], WorkspaceError>> {
   const paths = await doctorRepoPaths();
-  if (!paths.ok) return paths;
+  if (paths.isErr()) return paths;
   const seen = new Set<string>();
   const rows: DoctorWorkspaceRow[] = [];
-  let records: Attempt<RunRecord[]> | undefined;
+  let records: Result<RunRecord[], WorkspaceError> | undefined;
   for (const path of paths.value) {
     const expanded = path.startsWith("~/")
       ? join(homedir(), path.slice(2))
       : path;
     if (!(await Bun.file(join(expanded, ".git")).exists())) continue;
     const resolved = resolveRepo(expanded);
-    if (!resolved.ok) return bad(`${path}: ${msg(resolved)}`);
+    if (resolved.isErr()) return refuse(`${path}: ${resolved.error.message}`);
     const repo = resolved.value;
     if (seen.has(repo.backing)) continue;
     seen.add(repo.backing);
     const cfg = await readConfig(repo);
-    if (!cfg.ok) return cfg;
+    if (cfg.isErr()) return cfg;
     const trunk = await trunkCommit(repo, cfg.value);
-    if (!trunk.ok) return trunk;
+    if (trunk.isErr()) return trunk;
     const candidates = await workspaces(repo);
-    if (!candidates.ok) return candidates;
+    if (candidates.isErr()) return candidates;
     // agx worker ls is a global run inventory, independent of repository cwd.
     records ??= await agxRecords(repo.backing);
-    if (!records.ok) return records;
+    if (records.isErr()) return records;
     await appendWorkspaceRows(
       repo,
       candidates.value,
@@ -130,25 +124,25 @@ export async function doctorInventory(
       rows,
     );
   }
-  return good(rows);
+  return Result.ok(rows);
 }
 
 const doctorClean = (value: string) => value.replaceAll(/[\t\r\n]/gu, " ");
 
 export async function doctorSummaries() {
   const paths = await registeredRepoPaths();
-  if (!paths.ok) return paths;
+  if (paths.isErr()) return paths;
   const records = await agxRecords(process.cwd());
-  if (!records.ok) return records;
+  if (records.isErr()) return records;
   const summaries = [];
   for (const path of paths.value) {
     const resolved = resolveRepo(path);
-    if (!resolved.ok) return resolved;
+    if (resolved.isErr()) return resolved;
     const repo = resolved.value;
     const cfg = await readConfig(repo);
-    if (!cfg.ok) return cfg;
+    if (cfg.isErr()) return cfg;
     const candidates = await workspaces(repo);
-    if (!candidates.ok) return candidates;
+    if (candidates.isErr()) return candidates;
     const runs = records.value.filter(
       (run) =>
         run.state === "ended" &&
@@ -187,14 +181,14 @@ export async function doctorSummaries() {
       unjudged_warn_hours: cfg.value.unjudgedWarnHours ?? 24,
     });
   }
-  return good(summaries);
+  return Result.ok(summaries);
 }
 
 /** Map gc classifier outcomes to doctor findings; kept rows remain deliberately silent. */
-export async function doctor(): Promise<Attempt<string[]>> {
+export async function doctor(): Promise<Result<string[], WorkspaceError>> {
   const inventory = await doctorInventory(undefined, true);
-  if (!inventory.ok) return inventory;
-  return good(doctorFindings(inventory.value));
+  if (inventory.isErr()) return inventory;
+  return Result.ok(doctorFindings(inventory.value));
 }
 
 /** Findings count workspaces that the unattended `agx ws gc --apply --all` cannot collect. */

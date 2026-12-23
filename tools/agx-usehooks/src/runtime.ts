@@ -1,6 +1,7 @@
+import { Result, TaggedError } from "better-result";
+import { errorMessage } from "@agx/shared/system.ts";
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const Payload = z.looseObject({
@@ -57,6 +58,14 @@ function defaultNamespace(cwd: string): string {
   return project;
 }
 
+/** The hook has nothing to say to the agent this time; the reason goes to stderr and the prompt continues. */
+class HookSkipped extends TaggedError("HookSkipped")<{
+  message: string;
+}> {}
+
+const failOpen = (reason: string) =>
+  Result.err(new HookSkipped({ message: reason }));
+
 async function run(
   event: "UserPromptSubmit" | "Stop",
   fn: Callback,
@@ -90,51 +99,59 @@ async function run(
     );
     process.exit(0);
   }, BUDGET_MS);
-  const result = await attempt(async () => {
-    const parsed = jsonOf(Payload).safeParse(await Bun.stdin.text());
-    if (!parsed.success) return new Error("invalid hook payload; fail open");
-    const cwd = resolve(parsed.data.cwd ?? process.cwd());
-    effectiveNamespace = namespace ?? defaultNamespace(cwd);
-    if (
-      parsed.data.hook_event_name !== undefined &&
-      parsed.data.hook_event_name !== event
-    )
-      return new Error("wrong hook event; fail open");
-    const value = await fn({
-      cwd,
-      repoRoot: repoRoot(cwd),
-      payload: parsed.data,
-    });
-    const strings = (Array.isArray(value) ? value : [value]).filter(
-      (entry) => typeof entry === "string" && entry !== "",
-    );
-    const text = strings.join("\n");
-    if (performance.now() - started >= BUDGET_MS)
-      return new Error("3 s budget exceeded; fail open");
-    if (
-      text === "" ||
-      (event === "Stop" && parsed.data.stop_hook_active === true)
-    )
-      return null;
-    return event === "Stop"
-      ? {
-          decision: "block",
-          reason: message(effectiveNamespace, effectiveSlug, text),
-        }
-      : {
-          hookSpecificOutput: {
-            hookEventName: event,
-            additionalContext: message(effectiveNamespace, effectiveSlug, text),
-          },
-        };
+  const result = await Result.tryPromise({
+    try: async () => {
+      const parsed = jsonOf(Payload).safeParse(await Bun.stdin.text());
+      if (!parsed.success) return failOpen("invalid hook payload; fail open");
+      const cwd = resolve(parsed.data.cwd ?? process.cwd());
+      effectiveNamespace = namespace ?? defaultNamespace(cwd);
+      if (
+        parsed.data.hook_event_name !== undefined &&
+        parsed.data.hook_event_name !== event
+      )
+        return failOpen("wrong hook event; fail open");
+      const value = await fn({
+        cwd,
+        repoRoot: repoRoot(cwd),
+        payload: parsed.data,
+      });
+      const strings = (Array.isArray(value) ? value : [value]).filter(
+        (entry) => typeof entry === "string" && entry !== "",
+      );
+      const text = strings.join("\n");
+      if (performance.now() - started >= BUDGET_MS)
+        return failOpen("3 s budget exceeded; fail open");
+      if (
+        text === "" ||
+        (event === "Stop" && parsed.data.stop_hook_active === true)
+      )
+        return Result.ok(null);
+      return Result.ok(
+        event === "Stop"
+          ? {
+              decision: "block",
+              reason: message(effectiveNamespace, effectiveSlug, text),
+            }
+          : {
+              hookSpecificOutput: {
+                hookEventName: event,
+                additionalContext: message(
+                  effectiveNamespace,
+                  effectiveSlug,
+                  text,
+                ),
+              },
+            },
+      );
+    },
+    catch: (cause) => new HookSkipped({ message: errorMessage(cause) }),
   });
   clearTimeout(timer);
-  if (!result.ok)
-    failure(effectiveNamespace, effectiveSlug, errorMessage(result.error));
-  else if (result.value instanceof Error)
-    failure(effectiveNamespace, effectiveSlug, result.value.message);
-  else if (result.value !== null)
-    process.stdout.write(`${JSON.stringify(result.value)}\n`);
+  const block = result.andThen((inner) => inner);
+  if (block.isErr())
+    failure(effectiveNamespace, effectiveSlug, block.error.message);
+  else if (block.value !== null)
+    process.stdout.write(`${JSON.stringify(block.value)}\n`);
   process.exit(0);
 }
 

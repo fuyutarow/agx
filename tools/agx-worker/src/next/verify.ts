@@ -10,7 +10,7 @@ import { onPath } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { exitWithError } from "#src/next/exit.ts";
 import {
-  InspectionTimeout,
+  inspectionTimeout,
   InspectionUnavailable,
 } from "@agx/shared/agx-config.ts";
 
@@ -185,7 +185,7 @@ export function verificationEnvironment(
     result.signalCode === "SIGKILL" &&
     performance.now() - started >= timeoutMs
   )
-    return new InspectionTimeout(
+    return inspectionTimeout(
       "MISE_ENV_TIMEOUT_MS",
       timeoutMs,
       [mise, "env", "--json"],
@@ -195,14 +195,15 @@ export function verificationEnvironment(
     result.stdout.toString(),
   );
   if (result.exitCode === 75)
-    return new InspectionUnavailable(
-      result.stderr.toString().trim() === ""
-        ? `inspection unavailable; command=${JSON.stringify([mise, "env", "--json"])}; cwd=${cwd}; exit=75; no stderr`
-        : result.stderr
-            .toString()
-            .trim()
-            .replaceAll(/[\r\n]+/gu, "; "),
-    );
+    return new InspectionUnavailable({
+      message:
+        result.stderr.toString().trim() === ""
+          ? `inspection unavailable; command=${JSON.stringify([mise, "env", "--json"])}; cwd=${cwd}; exit=75; no stderr`
+          : result.stderr
+              .toString()
+              .trim()
+              .replaceAll(/[\r\n]+/gu, "; "),
+    });
   if (result.exitCode !== 0 || !parsed.success) {
     if (onFailure !== undefined) {
       onFailure(

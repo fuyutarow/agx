@@ -103,12 +103,13 @@ export async function pinContinuation(
       );
   }
   const loaded = await loadRoster();
-  if (!loaded.ok) return refuse(`cannot read dispatch roster: ${loaded.error}`);
-  const row = loaded.value.choice.find(
+  if (loaded.isErr())
+    return refuse(`cannot read dispatch roster: ${loaded.error.message}`);
+  const row = loaded.value.roster.choice.find(
     (entry) =>
       entry.id === previous.row &&
       entry.route === previous.route &&
-      loaded.value.auto.routes.includes(entry.route) &&
+      loaded.value.roster.auto.routes.includes(entry.route) &&
       (entry.route !== "claude-api" ||
         (!creditsMarkerStatus().fresh &&
           claudeCredentialDetails(workerEnvironment(process.env)).credential ===
@@ -117,7 +118,7 @@ export async function pinContinuation(
   if (previous.outcome === "capacity") {
     // Inspection validates the reference without selecting or launching a worker.
     if (routing === undefined) return null;
-    const masked = loaded.value.choice
+    const masked = loaded.value.roster.choice
       .filter(
         (entry) =>
           entry.id === previous.row ||
@@ -239,7 +240,7 @@ export async function pinContinuation(
       },
       {
         capacityRetry: true,
-        timeoutMs: loaded.value.auto.timeout_ms,
+        timeoutMs: loaded.value.roster.auto.timeout_ms,
         inspect: routing === undefined,
       },
     );
@@ -287,7 +288,7 @@ export async function pinContinuation(
   }
   const usage = await readRouteUsage(
     undefined,
-    exhaustionPolicy(loaded.value.auto),
+    exhaustionPolicy(loaded.value.roster.auto),
   );
   if (!usage[row.route].available)
     return refuse(`its ${row.route} route is at its subscription limit`);

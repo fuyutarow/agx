@@ -1,8 +1,8 @@
+import { Result } from "better-result";
 import { expect, test } from "bun:test";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { attempt } from "@agx/shared/attempt.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const deadline = join(import.meta.dir, "../src/deadline.ts");
@@ -73,7 +73,7 @@ test.each(["readiness", "lock"])(
   "agx ws add whole-command deadline identifies %s on stderr",
   async (stage) => {
     const root = await mkdtemp(join(tmpdir(), "ws-command-deadline-"));
-    const checked = await attempt(async () => {
+    const checked = await Result.tryPromise(async () => {
       const repo = join(root, "repo");
       const bin = join(root, "bin");
       await mkdir(bin);
@@ -149,9 +149,10 @@ test.each(["readiness", "lock"])(
       );
     });
     await rm(root, { recursive: true, force: true });
-    expect(checked.ok, checked.ok ? undefined : String(checked.error)).toBe(
-      true,
-    );
+    expect(
+      checked.isOk(),
+      checked.isOk() ? undefined : String(checked.error.cause),
+    ).toBe(true);
   },
 );
 

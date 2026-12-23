@@ -1,6 +1,7 @@
+import { Result } from "better-result";
+import { onPathAsync } from "@agx/shared/system.ts";
 import { readlink } from "node:fs/promises";
 import { join } from "node:path";
-import { attempt, attemptOr } from "@agx/shared/attempt.ts";
 import { projectCwd } from "#src/attribution.ts";
 import type { HookContext } from "#src/runtime.ts";
 
@@ -21,7 +22,7 @@ async function systemctl(
   ctx: HookContext,
   signal: AbortSignal,
 ): Promise<string | undefined> {
-  const result = await attempt(async () => {
+  const result = await Result.tryPromise(async () => {
     const child = Bun.spawn([path, "--user", ...args], {
       cwd: ctx.cwd,
       stdout: "pipe",
@@ -37,7 +38,7 @@ async function systemctl(
     ]);
     return exit === 0 && !signal.aborted ? out : undefined;
   });
-  return result.ok ? result.value : undefined;
+  return result.isOk() ? result.value : undefined;
 }
 
 // systemctl renders Environment as whitespace-separated, optionally quoted assignments.
@@ -82,10 +83,11 @@ async function jobFromUnit(
   const pid = Number(unit.get("MainPID"));
   const processCwd =
     Number.isSafeInteger(pid) && pid > 0
-      ? await attemptOr(
-          () => readlink(join(procRoot, String(pid), "cwd")),
-          undefined,
-        )
+      ? (
+          await onPathAsync(join(procRoot, String(pid), "cwd"), async () =>
+            readlink(join(procRoot, String(pid), "cwd")),
+          )
+        ).unwrapOr(undefined)
       : undefined;
   const cwd = projectCwd(declaredCwd, ctx.repoRoot)
     ? declaredCwd

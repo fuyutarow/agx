@@ -1,8 +1,8 @@
+import { Result } from "better-result";
 import { expect, test } from "bun:test";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { attempt } from "@agx/shared/attempt.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const ws = join(import.meta.dir, "../src/ws.ts");
@@ -111,7 +111,7 @@ process.exitCode = code;`,
       await run([realJj, "commit", "-m", `unlanded ${index}`], dir);
     }
   };
-  const checked = await attempt(async () => {
+  const checked = await Result.tryPromise(async () => {
     await run([realJj, "git", "init", repo]);
     await run(
       [
@@ -168,7 +168,10 @@ process.exitCode = code;`,
   });
   await rm(root, { recursive: true, force: true });
   await rm(calls, { force: true });
-  expect(checked.ok, checked.ok ? undefined : String(checked.error)).toBe(true);
+  expect(
+    checked.isOk(),
+    checked.isOk() ? undefined : String(checked.error.cause),
+  ).toBe(true);
 }, 90_000);
 
 // The shared preload still injects retired configuration; isolate refusal tests.

@@ -313,7 +313,8 @@ test("check warns only about overlapping runs whose ticket or workspace shares t
 test("inspection deadlines stay operational across VCS, mise and premise reads", async () => {
   const { treeRead } = await import("#src/next/ticket-home.ts");
   const { verificationEnvironment } = await import("#src/next/verify.ts");
-  const { InspectionTimeout } = await import("@agx/shared/agx-config.ts");
+  const { InspectionUnavailable, inspectionTimeout } =
+    await import("@agx/shared/agx-config.ts");
   const root = await mkdtemp(join(tmpdir(), "agx-inspection-timeout-"));
   roots.push(root);
   const argv = [process.execPath, "-e", "await Bun.sleep(5000)"];
@@ -333,15 +334,15 @@ test("inspection deadlines stay operational across VCS, mise and premise reads",
     undefined,
     20,
   );
-  expect(environment).toBeInstanceOf(InspectionTimeout);
-  if (environment instanceof InspectionTimeout)
+  expect(InspectionUnavailable.is(environment)).toBe(true);
+  if (InspectionUnavailable.is(environment))
     expect(environment.message).toContain("MISE_ENV_TIMEOUT_MS=20ms");
   let premiseTimeout: string | undefined;
   checkPremises(["task:fixture"], root, {
     budgetMs: 20,
     runner: () => ({ exitCode: null, output: "" }),
     onTimeout: (args, cwd, budget) => {
-      premiseTimeout = new InspectionTimeout(
+      premiseTimeout = inspectionTimeout(
         "PREFLIGHT_PREMISE_BUDGET_MS",
         budget,
         args,

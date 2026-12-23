@@ -30,8 +30,8 @@ function commitRow(
 
 function graphOf(text: string) {
   const parsed = parseGcCommitRows(text);
-  expect(parsed.ok).toBe(true);
-  return parsed.ok ? parsed.value : emptyCommitGraph();
+  expect(parsed.isOk()).toBe(true);
+  return parsed.isOk() ? parsed.value : emptyCommitGraph();
 }
 
 function workspaceAt(name: string, target: string): Workspace {
@@ -59,8 +59,8 @@ const output = [
 describe("gc unreadable commit row", () => {
   test("an <Error> row marks only its commit unreadable and does not fail the graph", () => {
     const parsed = parseGcCommitRows(output);
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
+    expect(parsed.isOk()).toBe(true);
+    if (parsed.isErr()) return;
     const graph = parsed.value;
     expect([...graph.keys()].toSorted()).toEqual(["A", "C", "D", "T"]);
     expect(graph.unreadable.has("B")).toBe(true);
@@ -71,8 +71,8 @@ describe("gc unreadable commit row", () => {
   test("the raw unreadable message is truncated", () => {
     const long = `<Error: ${"x".repeat(1000)}>`;
     const parsed = parseGcCommitRows(`L\t${long}`);
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
+    expect(parsed.isOk()).toBe(true);
+    if (parsed.isErr()) return;
     expect(parsed.value.unreadable.get("L")?.length).toBeLessThanOrEqual(300);
   });
 

@@ -1,5 +1,5 @@
 import { Result } from "better-result";
-import { errorMessage } from "@agx/shared/attempt.ts";
+import { errorMessage } from "@agx/shared/system.ts";
 import { hostname } from "node:os";
 import { loadRoster, exhaustionPolicy } from "#src/roster/index.ts";
 import { readRouteUsage, type RouteUsageState } from "#src/next/usage.ts";
@@ -89,9 +89,9 @@ export async function routingStats(
       const codex = picks.filter((event) => event.route === "codex").length;
       const local = host === hostname();
       const loaded = local ? await loadRoster() : undefined;
-      if (loaded !== undefined && !loaded.ok)
-        return exitWithError(`agx worker stats: ${loaded.error}\n`, 2);
-      const roster = loaded?.ok === true ? loaded.value : undefined;
+      if (loaded !== undefined && loaded.isErr())
+        return exitWithError(`agx worker stats: ${loaded.error.message}\n`, 2);
+      const roster = loaded?.isOk() === true ? loaded.value.roster : undefined;
       const policy =
         roster === undefined ? undefined : exhaustionPolicy(roster.auto);
       const usage = local ? await readRouteUsage(endMs, policy) : undefined;

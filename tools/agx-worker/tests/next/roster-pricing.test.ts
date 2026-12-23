@@ -129,8 +129,8 @@ test("roster rejects nonpositive published per-task measurements", async () => {
       policyPath: new URL("./fixtures/roster-pricing.toml", import.meta.url)
         .pathname,
     });
-    expect(loaded.ok).toBe(false);
-    if (!loaded.ok) expect(loaded.error).toContain(field);
+    expect(loaded.isOk()).toBe(false);
+    if (loaded.isErr()) expect(loaded.error.message).toContain(field);
     else expect.unreachable(`accepted ${field} = ${invalid}`);
   }
 });

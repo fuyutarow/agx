@@ -1,10 +1,10 @@
 import { Result, TaggedError } from "better-result";
 import {
   CommandNotStarted,
+  errorMessage,
   onPathAsync,
   PathMissing,
 } from "@agx/shared/system.ts";
-import { errorMessage } from "@agx/shared/attempt.ts";
 import { homedir } from "node:os";
 import {
   mkdir,

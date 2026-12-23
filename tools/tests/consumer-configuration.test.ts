@@ -26,7 +26,7 @@ test("verification reads a neutral prefix file or an explicitly configured locat
       {},
     );
     expect(env).not.toBeInstanceOf(InspectionUnavailable);
-    if (env instanceof InspectionUnavailable) return;
+    if (InspectionUnavailable.is(env)) return;
     expect(env.PATH?.split(":")).toContain(join(expected, "bin"));
     expect(env.PATH?.split(":")).toContain(join(expected, "sbin"));
   }

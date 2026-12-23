@@ -115,11 +115,6 @@
     "timeout": 60000
   },
   {
-    "file": "tools/agx-worker/tests/next/no-orphan.test.ts",
-    "name": "tsc accepts the closed state and rejects constructing orphaned",
-    "timeout": 120000
-  },
-  {
     "file": "tools/agx-worker/tests/next/outcome.test.ts",
     "name": "ended fixtures retain measured outcomes while routing omits ungraded raw history",
     "timeout": 180000
