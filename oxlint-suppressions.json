@@ -551,11 +551,6 @@
       "count": 2
     }
   },
-  "tools/agx-ws/tests/agx-workspace-of.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
   "tools/agx-ws/tests/doctor.test.ts": {
     "agx/spawn-needs-bound": {
       "count": 3
@@ -621,30 +616,9 @@
       "count": 3
     }
   },
-  "tools/fmt-staged.ts": {
-    "node/no-process-env": {
-      "count": 2
-    }
-  },
   "tools/jex/src/classify.ts": {
     "node/no-process-env": {
       "count": 1
-    }
-  },
-  "tools/jj-commit.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    },
-    "bun/no-cwd-dependent-path": {
-      "count": 1
-    },
-    "node/no-process-env": {
-      "count": 3
-    }
-  },
-  "tools/jj-precommit.ts": {
-    "node/no-process-env": {
-      "count": 2
     }
   },
   "tools/reason-transport/src/index.ts": {

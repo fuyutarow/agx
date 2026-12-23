@@ -9,11 +9,6 @@ run = ["bun fmt", "rumdl fmt"]
 description = "Check the formatting without writing; lint:md refuses what rumdl fmt would change"
 run = "bun fmt --check"
 
-["fmt:staged"]
-hide = true
-description = "Refuse a commit whose selected files need formatting; reads the snapshot, writes nothing"
-run = "bun tools/fmt-staged.ts --tool 'ts,js,json,jsonc,md=bun fmt' --tool 'md=rumdl fmt'"
-
 [fix]
 description = "Apply the safe fixes, lower the counts of oxlint-suppressions.json, format; a finding without a safe fix fails"
 run = ["bun lint --fix --prune-suppressions", "bun fmt", "rumdl fmt"]

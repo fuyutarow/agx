@@ -18,7 +18,8 @@
     { "name": "eslint-js", "specifier": "oxlint-plugin-eslint" },
     { "name": "agx", "specifier": "./tools/lint-plugin.ts" }
   ],
-  "ignorePatterns": ["node_modules", "dist"],
+  // .publishing is dotfiles' file, linted there by its own rules.
+  "ignorePatterns": ["node_modules", "dist", ".publishing"],
   "rules": {
     // A value other than the one the reader expects.
     "bun/no-negative-repeat-count": "error",

@@ -23,11 +23,6 @@ hide = true
 description = "Refuse an edited copy of the shared level; a difference of agx goes to .oxlintrc.json with its reason"
 run = "bun tools/lint-level.ts"
 
-["lint:staged"]
-hide = true
-description = "Rules and types of the tree a commit would make, not of the working copy"
-run = "bun tools/lint-staged.ts"
-
 ["lint:unused"]
 hide = true
 description = "Refuse unused exports, files, dependencies and binaries"

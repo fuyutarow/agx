@@ -1,11 +1,12 @@
+# .publishing/publish.ts is a copy that dotfiles owns; lint:level refuses an edited one.
 [commit]
-description = "Commit exactly the named paths after hook:pre-commit: mise run commit -- -F <message-file> [--push] -- <path>..."
-run = "bun tools/jj-commit.ts"
+description = "Record exactly the named files locally; moves nothing that others share: mise run commit -- -m <message> <path>..."
+run = "bun .publishing/publish.ts commit"
 
 [pull]
 description = "Fetch origin and rebase the working change onto trunk()"
 run = ["jj git fetch --remote origin", "jj rebase -b @ -d 'trunk()'"]
 
 [push]
-description = "Push alpha to origin; refuse divergence and conflicts"
-run = "bun tools/jj-push.ts"
+description = "Put the commits on the newest alpha, run push:check on that tree and push; refuse another person's commits"
+run = "bun .publishing/publish.ts push"

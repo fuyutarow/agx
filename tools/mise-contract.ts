@@ -7,7 +7,7 @@ import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
 // Cleye handles unknown options after parsing their raw spelling.
 
 const hard = ["fmt", "f", "fmt:check", "lint", "test", "up", "check"];
-const soft = ["setup", "i", "fmt:staged", "l", "t", "u", "c"];
+const soft = ["setup", "i", "l", "t", "u", "c"];
 // A colocated jj repo (a `.jj/` beside `.git/`) runs NO git hooks, so its commit gate and its
 // post-merge step exist only as these two verbs (wiring-repositories JJ-1). Hard there; not
 // checked in a git-only repo.

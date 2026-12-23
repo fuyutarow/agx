@@ -6,7 +6,7 @@ description = "Run every test file, each in a process of its own"
 # check speed (docs/test-gate.md).
 run = "bun tools/test-run.ts"
 # Under `check`, start after the linters: the type-aware lint takes every core while it runs.
-wait_for = ["fmt:check", "lint"]
+wait_for = ["push:check"]
 
 ["test:jj:oldest"]
 description = "Run the workspace tests under the oldest jj that agx accepts; release:version runs it first"

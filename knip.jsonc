@@ -4,8 +4,6 @@
   "ignoreExportsUsedInFile": true,
   // A hint means that a line of this file does nothing, or that a package is not covered.
   "treatConfigHintsAsErrors": true,
-  // jj is a pinned host tool that repository scripts start.
-  "ignoreBinaries": ["jj"],
   "workspaces": {
     ".": {
       "entry": [
