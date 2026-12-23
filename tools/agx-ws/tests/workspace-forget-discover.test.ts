@@ -321,6 +321,15 @@ describe("AGX-GC-DISCOVER-REPOS-1025", () => {
     expect(real.code).toBe(1);
     expect(existsSync(wsDir(stateRepo, "protected"))).toBe(true);
     expect(existsSync(wsDir(missingRepo, "missing"))).toBe(true);
+    // With its workspaces gone as well, nothing is left to look after.
+    rmSync(`${missingRepo}.ws`, { recursive: true, force: true });
+    const after = await ws(args, stateRepo, env);
+    const nothing = schema.safeParse(after.out);
+    expect(
+      nothing.data?.repositories.find((r) => r.root === missingRepo),
+    ).toMatchObject({ status: "gone", counts: { total: 0 } });
+    expect(after.err).toMatch(/^gc --all end \S+ elapsed=\S+ gone$/mu);
+    expect(after.err).not.toContain("failure=unreachable");
     setRecords([]);
   });
 });

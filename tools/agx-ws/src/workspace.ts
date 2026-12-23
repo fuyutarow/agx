@@ -574,9 +574,11 @@ async function forgetAndTombstone(
 }
 
 /** Delete a detached tree only after releasing the store lock. */
+/** The checkout leaves under another name; the printed line is what leads back to it while the graveyard keeps it. */
 async function deleteTombstone(
   graveyard: Graveyard,
   tombstone: string,
+  dir: string,
 ): Promise<Result<void, WorkspaceError>> {
   if (Bun.which("rip") === null)
     return refuse("rip is not on PATH: mise run install:tools");
@@ -585,9 +587,12 @@ async function deleteTombstone(
     RIP_GRAVEYARD: graveyard.path,
   });
   if (ran.isErr()) return refuse(`rip ${tombstone}: ${ran.error.message}`);
-  return ran.value.code === 0
-    ? Result.ok(undefined)
-    : refuse(`rip ${tombstone} failed: ${ran.value.err.trim()}`);
+  if (ran.value.code !== 0)
+    return refuse(`rip ${tombstone} failed: ${ran.value.err.trim()}`);
+  process.stderr.write(
+    `ws: buried ${JSON.stringify(dir)} at ${JSON.stringify(join(graveyard.path, tombstone))}\n`,
+  );
+  return Result.ok(undefined);
 }
 
 /** Hold land's own lock through the forget and tombstone rename. */
@@ -1003,6 +1008,7 @@ export async function remove(options: {
   const tombstoned = await deleteTombstone(
     graveyard.value,
     result.value.tombstone,
+    dir,
   );
   if (tombstoned.isErr())
     process.stderr.write(
@@ -1137,7 +1143,7 @@ async function removeIncompleteCheckout(
   }
   const done = await forgetAndTombstone(repo, name, dir);
   if (done.isErr()) return done;
-  return deleteTombstone(graveyard, done.value.tombstone);
+  return deleteTombstone(graveyard, done.value.tombstone, dir);
 }
 
 /** A broken checkout is removable only when every trunk-tracked path still matches on disk. */
@@ -3635,6 +3641,7 @@ async function finishGcRemoval(
   result: Result<GcRemovalResult, WorkspaceError>,
   graveyard: Graveyard,
   fallback: Classification,
+  dir: string,
 ): Promise<Classification> {
   if (result.isErr())
     return {
@@ -3646,7 +3653,7 @@ async function finishGcRemoval(
   const classification = result.value.classification;
   const tombstone = result.value.tombstone;
   if (tombstone === undefined) return classification;
-  const deleted = await deleteTombstone(graveyard, tombstone);
+  const deleted = await deleteTombstone(graveyard, tombstone, dir);
   if (deleted.isOk())
     return { ...classification, reason: classification.reason + "; removed" };
   return {
@@ -4257,7 +4264,7 @@ export async function gc(
               },
             }),
         );
-        c = await finishGcRemoval(done, graveyard.value, c);
+        c = await finishGcRemoval(done, graveyard.value, c, ws.dir);
         const removalElapsed = performance.now() - removalStart;
         removalMs += removalElapsed;
         reportRemoval(tracing && c.collect, ws.dir, removalElapsed);
@@ -4322,6 +4329,10 @@ export async function registeredRepoPaths(): Promise<
   return Result.ok(repos.value.map((repo) => repo.root));
 }
 
+/** A repository that only the history names, gone together with its workspaces. Workspaces that outlived it are not. */
+const nothingLeftOf = (root: string): boolean =>
+  !existsSync(root) && !existsSync(join(dirname(root), `${basename(root)}.ws`));
+
 /** Discover from creation history, every run and optional machine policy. */
 export async function gcAll(
   options: Omit<GcOptions, "repo">,
@@ -4382,12 +4393,13 @@ export async function gcAll(
       writeSync(2, `gc --all end ${path} elapsed=${seconds}s ${outcome}\n`);
     };
     if (repo.isErr()) {
-      report("failure=unreachable");
-      failed.push(path);
+      const gone = !sources.has("L2") && nothingLeftOf(path);
+      report(gone ? "gone" : "failure=unreachable");
+      failed.push(...(gone ? [] : [path]));
       repositories.push({
         root: path,
         sources: [...sources].toSorted(),
-        status: "unreachable",
+        status: gone ? "gone" : "unreachable",
         counts: gcCounts([]),
       });
       continue;
@@ -4455,7 +4467,9 @@ export async function gcAll(
       broken.length === 0 &&
       refused.length === 0 &&
       options.journal?.signal === undefined &&
-      repositories.every((repo) => repo.status === "complete") &&
+      repositories.every((repo) =>
+        ["complete", "gone"].includes(repo.status),
+      ) &&
       !lines.some((line) =>
         ["unknown", "broken"].includes(line.split("\t")[2] ?? ""),
       ),

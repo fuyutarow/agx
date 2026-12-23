@@ -1,4 +1,5 @@
 // `agx ws rm`. Split from workspace.test.ts so that the gate runs the parts side by side.
+import { jsonOf, z } from "@agx/shared/zod.ts";
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -115,6 +116,18 @@ describe("agx ws rm", () => {
     expect((await jj(["workspace", "list"], path)).out).not.toContain(
       "ws_clean",
     );
+  });
+
+  test("says where the removed checkout went, and it is there", async () => {
+    const path = await repo();
+    expect((await ws(["add", "gone"], path)).code).toBe(0);
+    const dir = wsDir(path, "gone");
+    const removed = await ws(["rm", "gone"], path);
+    expect(removed.code, removed.err).toBe(0);
+    const line = /^ws: buried (".*") at (".*")$/mu.exec(removed.err);
+    expect(line?.[1]).toBe(JSON.stringify(dir));
+    const buried = jsonOf(z.string()).safeParse(line?.[2]);
+    expect(buried.success && existsSync(join(buried.data, "a.txt"))).toBe(true);
   });
 
   test("removes a workspace whose only non-trunk change is on a remote bookmark", async () => {

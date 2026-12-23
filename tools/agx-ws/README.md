@@ -195,6 +195,8 @@ include `trunk source`, without changing the six-column TSV or JSON row shape.
 - **Bounded subprocesses.** Every workspace subprocess, including jj, has a 900,000 ms deadline and can be killed with SIGKILL. Add also has a whole-command deadline, default 900,000 ms, overridden by positive integer `WS_ADD_TIMEOUT_MS` up to 2147483647. Deadline failures exit 124 and name the step. Read-only probes use `--ignore-working-copy`; Git ref locks are named and refused, never removed.
 - **Removal is `rip`, never `rm`.** `add`, `rm` and `gc` refuse when the graveyard (`RIP_GRAVEYARD`,
   else `GRAVEYARD`, else `$XDG_DATA_HOME/graveyard`) is on tmpfs/ramfs or its filesystem cannot be read.
+  Each removal prints `ws: buried <workspace> at <path>`. How long the checkout stays there is up to whoever empties the
+  graveyard, not to agx.
 - Preconditions (`jj` and `rip` on PATH, valid slug and config, repo resolves, `agx` works for gc,
   graveyard disk-backed, target absent for add / present and registered for rm) are all checked
   before the first mutation.

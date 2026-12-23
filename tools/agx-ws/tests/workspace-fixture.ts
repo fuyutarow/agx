@@ -209,7 +209,7 @@ beforeAll(() => {
   shim("stat", `echo "$FAKE_FS"`);
   shim(
     "rip",
-    `mkdir -p "$RIP_GRAVEYARD"; target=$(mktemp -d "$RIP_GRAVEYARD/rip-XXXXXXXX"); mv "$1" "$target/"`,
+    `target="$RIP_GRAVEYARD$(realpath "$1")"; mkdir -p "$(dirname "$target")"; mv "$1" "$target"`,
   );
   setRecords([]);
 });
