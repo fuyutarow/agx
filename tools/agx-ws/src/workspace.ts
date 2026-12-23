@@ -3402,6 +3402,10 @@ async function preservedResultCopy(
 /** Inventory disk entries against the saved snapshot; never follow directory symlinks. */
 const TRACKED_COMPARISON_CONCURRENCY = 32;
 
+/** Inside a jj or git store of the workspace itself; the slash at the end of a nested repository is not one. */
+const isStore = (path: string): boolean =>
+  path.split("/").some((part) => part === ".jj" || part === ".git");
+
 export async function untrackedContent(
   dir: string,
   regenerable: string[],
@@ -3413,7 +3417,6 @@ export async function untrackedContent(
     {
       count: number;
       paths: string[];
-      entries: number;
       trackedDifference?: string;
     },
     WorkspaceError
@@ -3421,12 +3424,10 @@ export async function untrackedContent(
 > {
   const startedAt = performance.now();
   const deadline = startedAt + timeoutMs;
-  let count = 0;
-  let entriesInventoried = 0;
   let trackedDifference: string | undefined;
   const timeoutFailure = (): Result<never, WorkspaceError> =>
     refuse(
-      `inventory timed out: limit ${timeoutMs}ms, elapsed ${Math.floor(performance.now() - startedAt)}ms, entries inventoried ${entriesInventoried}`,
+      `inventory timed out: limit ${timeoutMs}ms, elapsed ${Math.floor(performance.now() - startedAt)}ms`,
     );
   let files: Set<string>;
   const trackedDetails = trackedFiles instanceof Map ? trackedFiles : undefined;
@@ -3506,20 +3507,32 @@ export async function untrackedContent(
   const visible = new Set(
     listing.value.out.toString().split("\0").filter(Boolean),
   );
-  const visibleDirs = new Set<string>();
-  for (const path of [...visible, ...files, ...roots]) {
-    let parent = dirname(path);
-    while (parent !== "." && !visibleDirs.has(parent)) {
-      visibleDirs.add(parent);
-      parent = dirname(parent);
-    }
+  if (performance.now() >= deadline) return timeoutFailure();
+  // Git has named every file that is not ignored. One that jj does not track settles the question, so nothing is walked
+  // and no tracked file is read. A nested repository is named with a slash at its end and counts as content too.
+  const untracked: string[] = [];
+  for (const path of visible) {
+    if (performance.now() >= deadline) return timeoutFailure();
+    if (files.has(path) || isRegenerable(path) || isStore(path)) continue;
+    // A filename alone is not evidence of preservation. Require an ordinary file
+    // and an identical copy at the same relative path in a run's results/ tree.
+    if (
+      resultDirs.length > 0 &&
+      (await preservedResult(dir, path, resultDirs, deadline))
+    )
+      continue;
+    untracked.push(path);
   }
+  if (untracked.length > 0)
+    return Result.ok({
+      count: untracked.length,
+      paths: untracked.slice(0, 5),
+    });
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const paths: string[] = [];
-  const seenTracked = new Set<string>();
-  const comparisons: [string, JjTreeFile][] = [];
-  const pending = [""];
+  const comparisons = [...(trackedDetails ?? [])].filter(
+    ([path]) => !isRegenerable(path),
+  );
   const timedOut = () => expired || performance.now() >= deadline;
   const timeoutDiagnostic = (): Result<never, WorkspaceError> =>
     timeoutFailure();
@@ -3571,61 +3584,16 @@ export async function untrackedContent(
       return `mode differs at ${path}`;
     return undefined;
   };
-  const visit = async (
-    parent: string,
-  ): Promise<Result<void, WorkspaceError>> => {
-    const entries = await onPathAsync(join(dir, parent), async () =>
-      readdir(join(dir, parent), { withFileTypes: true }),
-    );
-    if (entries.isErr()) return entries;
-    for (const entry of entries.value) {
-      if (timedOut()) return timeoutDiagnostic();
-      entriesInventoried++;
-      const path = parent === "" ? entry.name : `${parent}/${entry.name}`;
-      if (entry.name === ".jj" || entry.name === ".git") continue;
-      if (isRegenerable(path)) continue;
-      if (!visible.has(path) && !files.has(path) && !visibleDirs.has(path))
-        continue;
-      const expected = trackedDetails?.get(path);
-      if (expected !== undefined) {
-        seenTracked.add(path);
-        comparisons.push([path, expected]);
-        continue;
-      }
-      if (entry.isDirectory()) pending.push(path);
-      if (entry.isDirectory() || files.has(path)) continue;
-      // A filename alone is not evidence of preservation. Require an ordinary file
-      // and an identical copy at the same relative path in a run's results/ tree.
-      if (
-        entry.isFile() &&
-        resultDirs.length > 0 &&
-        (await preservedResult(dir, path, resultDirs, deadline))
-      )
-        continue;
-      count++;
-      if (paths.length < 5) paths.push(path);
-    }
-    return Result.ok(undefined);
-  };
-  const walk = async (): Promise<
+  const compareAll = async (): Promise<
     Result<
       {
         count: number;
         paths: string[];
-        entries: number;
         trackedDifference?: string;
       },
       WorkspaceError
     >
   > => {
-    while (pending.length > 0) {
-      if (timedOut()) return timeoutDiagnostic();
-      const result = await visit(pending.pop() ?? "");
-      if (result.isErr()) return result;
-    }
-    for (const [path, expected] of trackedDetails ?? [])
-      if (!isRegenerable(path) && !seenTracked.has(path))
-        comparisons.push([path, expected]);
     // Reading and hashing one tracked file at a time made a large workspace take seconds; the
     // comparisons are independent, so a bounded pool runs them together.
     let next = 0;
@@ -3642,9 +3610,8 @@ export async function untrackedContent(
     );
     if (timedOut()) return timeoutDiagnostic();
     return Result.ok({
-      count,
-      paths,
-      entries: entriesInventoried,
+      count: 0,
+      paths: [],
       ...(trackedDifference === undefined ? {} : { trackedDifference }),
     });
   };
@@ -3659,7 +3626,7 @@ export async function untrackedContent(
       );
     },
   );
-  const result = await Promise.race([walk(), timeout]);
+  const result = await Promise.race([compareAll(), timeout]);
   clearTimeout(timer);
   return result;
 }

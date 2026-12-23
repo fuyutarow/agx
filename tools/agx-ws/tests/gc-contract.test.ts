@@ -11,7 +11,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   rmSync,
   watch,
   writeFileSync,
@@ -947,8 +946,22 @@ test("gc contract: lock is available while a large tombstone is still being dele
   expect(out).toContain("removable");
 });
 
+test("gc contract: a git repository inside a workspace is untracked content", async () => {
+  const f = await fixture(1);
+  const workspace = f.workspaces[0];
+  expect(workspace).toBeDefined();
+  if (workspace === undefined) return;
+  const nested = join(workspace, "nested");
+  mkdirSync(nested);
+  expect((await run(["git", "init", "-q"], nested, f.baseEnv)).code).toBe(0);
+  writeFileSync(join(nested, "only-copy.txt"), "keep\n");
+  expect(
+    (await untrackedContent(workspace, [])).unwrapOr(undefined),
+  ).toMatchObject({ count: 1, paths: ["nested/"] });
+});
+
 test.concurrent(
-  "gc contract: declared regenerable path prunes a large node_modules subtree",
+  "gc contract: a declared regenerable path is not untracked content",
   async () => {
     const f = await fixture(
       1,
@@ -963,8 +976,6 @@ test.concurrent(
     for (let index = 0; index < 2_000; index++)
       writeFileSync(join(modules, `file-${index}.js`), "export {}\n");
 
-    const rootEntries = readdirSync(workspace).length;
-    const generatedParentEntries = readdirSync(join(workspace, "build")).length;
     const inventory = await untrackedContent(
       workspace,
       ["build/generated"],
@@ -975,7 +986,6 @@ test.concurrent(
     expect(inventory.isOk()).toBe(true);
     if (inventory.isErr()) return;
     expect(inventory.value.count).toBe(0);
-    expect(inventory.value.entries).toBe(rootEntries + generatedParentEntries);
   },
 );
 
