@@ -1,5 +1,9 @@
 # Changelog
 
+## 11.8.3 — 2026-12-23
+
+- On macOS, `agx worker check` reports a stale git ref lock that no process holds. It took every such lock for held, because it compared the signal of a finished `lsof` with the wrong empty value. Linux was not affected.
+
 ## 11.8.2 — 2026-12-23
 
 - In a repository without a remote, `agx ws add --json` reports the commit the workspace starts from (`@-`) as its base. It reported the current change (`@`).
