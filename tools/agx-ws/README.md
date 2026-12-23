@@ -199,6 +199,8 @@ include `trunk source`, without changing the six-column TSV or JSON row shape.
 State uses non-empty `AGX_STATE_DIR`, otherwise non-empty `XDG_STATE_HOME` plus `/agx`, otherwise
 `~/.local/state/agx`. Workspace discovery rejects retired
 `AGX_DOCTOR_HOME` and `AGX_DOCTOR_WORKSPACE` in favor of `AGX_REPOS_ROOT`.
+`doctor` refuses the retired `AGX_DOCTOR_QUIET`; use `--quiet`. With `AGX_WS_GC_TRACE=1`, `gc` prints the time of each
+step to stderr.
 
 ## Interface with agx-worker
 

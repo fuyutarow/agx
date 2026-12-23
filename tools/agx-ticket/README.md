@@ -152,3 +152,5 @@ Each file's `root` is the repository's absolute main-checkout path. Doctor does 
 do not change ticket-doctor scope. Consumer tests set `XDG_CONFIG_HOME` to a temporary
 registry and check that a registered repository is inspected while an unregistered Git
 directory is ignored.
+
+`agx ticket doctor` refuses the retired `AGX_DOCTOR_QUIET`; use `--quiet`.

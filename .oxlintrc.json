@@ -41,7 +41,6 @@
     "bun/no-cwd-dependent-path": "error",
     "bun/no-literal-temp-dir": "error",
     "bun/prefer-url-for-sibling-files": "error",
-    "node/no-process-env": "error",
     // A process that waits longer than it must, or for ever.
     "typescript/promise-function-async": "error",
     "agx/spawn-needs-bound": "error",
@@ -134,7 +133,10 @@
     // Off: a zod schema and its inferred type share one name; the type check refuses a real redeclaration.
     "typescript/no-redeclare": "off",
     // Off: a then that returns nothing has the type void, and the type check refuses to read it.
-    "promise/always-return": "off"
+    "promise/always-return": "off",
+    // Off: the environment is a command's input, and half of its uses hand it on whole. The failure is a variable that no
+    // page names; contract-env.test.ts and documented-variables.test.ts refuse that.
+    "node/no-process-env": "off"
   },
   "overrides": [
     {
@@ -166,8 +168,7 @@
         "typescript/no-non-null-assertion": "off",
         // A helper stays beside the one test that uses it; a test makes it once.
         "unicorn/consistent-function-scoping": "off",
-        // A test sets the variables of the process it checks, and nothing imports a test.
-        "node/no-process-env": "off",
+        // Nothing imports a test.
         "node/no-top-level-await": "off",
         // The rule keeps a path visible to a bundler, and no test is bundled.
         "bun/prefer-url-for-sibling-files": "off"

@@ -2,191 +2,26 @@
   "tools/agx-status/src/status.ts": {
     "bun/no-eager-dynamic-import": {
       "count": 2
-    },
-    "node/no-process-env": {
-      "count": 1
     }
   },
   "tools/agx-ticket/src/tickets.ts": {
     "bun/no-literal-temp-dir": {
       "count": 2
-    },
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-ticket/src/tkt.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-usehooks/src/check-consumers.ts": {
-    "node/no-process-env": {
-      "count": 3
-    }
-  },
-  "tools/agx-usehooks/src/conditions.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-usehooks/src/jobs.ts": {
-    "node/no-process-env": {
-      "count": 2
-    }
-  },
-  "tools/agx-worker/src/claude-bash-denies.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/dispatch.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/cli.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/complete-end-notice.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/config-view.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/continue.ts": {
-    "node/no-process-env": {
-      "count": 2
-    }
-  },
-  "tools/agx-worker/src/next/end-notice.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/lease.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/preflight.ts": {
-    "node/no-process-env": {
-      "count": 3
-    }
-  },
-  "tools/agx-worker/src/next/probe.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/reclaim-runs.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/route.ts": {
-    "node/no-process-env": {
-      "count": 1
     }
   },
   "tools/agx-worker/src/next/run.ts": {
     "agx/spawn-needs-bound": {
       "count": 1
-    },
-    "node/no-process-env": {
-      "count": 27
-    }
-  },
-  "tools/agx-worker/src/next/sandbox.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/stop.ts": {
-    "node/no-process-env": {
-      "count": 3
-    }
-  },
-  "tools/agx-worker/src/next/usage.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/next/wait.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/premises.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/progress.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/roster/load.ts": {
-    "node/no-process-env": {
-      "count": 2
-    }
-  },
-  "tools/agx-worker/src/state.ts": {
-    "node/no-process-env": {
-      "count": 2
     }
   },
   "tools/agx-worker/src/temp.ts": {
     "bun/no-literal-temp-dir": {
       "count": 3
-    },
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/workers/capacity.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/src/workers/claude-credential.ts": {
-    "node/no-process-env": {
-      "count": 2
-    }
-  },
-  "tools/agx-worker/src/workers/codex-host.ts": {
-    "node/no-process-env": {
-      "count": 2
-    }
-  },
-  "tools/agx-worker/src/workers/codex-resource-probe.ts": {
-    "node/no-process-env": {
-      "count": 3
-    }
-  },
-  "tools/agx-worker/src/workers/codex.ts": {
-    "node/no-process-env": {
-      "count": 8
     }
   },
   "tools/agx-worker/src/workers/environment.ts": {
     "bun/no-literal-temp-dir": {
       "count": 1
-    },
-    "node/no-process-env": {
-      "count": 5
-    }
-  },
-  "tools/agx-worker/src/workers/run-claude.ts": {
-    "node/no-process-env": {
-      "count": 2
     }
   },
   "tools/agx-worker/tests/claude-egress.test.ts": {
@@ -290,137 +125,19 @@
       "count": 1
     }
   },
-  "tools/agx-ws/src/deadline.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/src/doctor.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/src/gc-order.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/src/subprocess.ts": {
-    "node/no-process-env": {
-      "count": 2
-    }
-  },
-  "tools/agx-ws/src/timing.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/src/workspace.ts": {
-    "node/no-process-env": {
-      "count": 7
-    }
-  },
-  "tools/agx-ws/src/ws.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
   "tools/agx-ws/tests/gc-unreadable-row.test.ts": {
     "bun/no-literal-temp-dir": {
       "count": 1
     }
   },
-  "tools/agx/src/refresh.ts": {
-    "node/no-process-env": {
-      "count": 3
-    }
-  },
-  "tools/jex/src/classify.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/reason-transport/src/index.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/release/fake-gh.ts": {
-    "node/no-process-env": {
-      "count": 2
-    }
-  },
   "tools/release/fixture-runner.ts": {
     "bun/prefer-url-for-sibling-files": {
       "count": 1
-    },
-    "node/no-process-env": {
-      "count": 31
     }
   },
   "tools/release/release.test.ts": {
     "no-template-curly-in-string": {
       "count": 2
-    }
-  },
-  "tools/release/release.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/agx-config.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/dispatch-state.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/doctor-aggregate.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/jev-client.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/jj-version.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/readonly-command.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/state-dir.ts": {
-    "node/no-process-env": {
-      "count": 3
-    }
-  },
-  "tools/shared/src/subprocess-env.ts": {
-    "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/shared/src/subscription-usage.ts": {
-    "node/no-process-env": {
-      "count": 3
-    }
-  },
-  "tools/shared/src/test-tmp.ts": {
-    "node/no-process-env": {
-      "count": 10
-    }
-  },
-  "tools/shared/src/typesafe-key.ts": {
-    "node/no-process-env": {
-      "count": 5
     }
   },
   "tools/shared/tests/cli-surface.test.ts": {
@@ -463,9 +180,6 @@
     },
     "bun/no-literal-temp-dir": {
       "count": 1
-    },
-    "node/no-process-env": {
-      "count": 13
     }
   },
   "tools/tests/test-tmp.test.ts": {
