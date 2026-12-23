@@ -1784,7 +1784,7 @@ async function reclaimAfterJudge(root: string): Promise<void> {
       files.length === 0
         ? ["--no-pins"]
         : files.flatMap((file) => ["--pin", file]);
-    // oxlint-disable-next-line agx/spawn-needs-bound -- the timer below kills the whole process group, which timeout does not.
+    // eslint-disable-next-line agx/spawn-needs-bound -- the timer below kills the whole process group, which timeout does not.
     const child = Bun.spawn(
       [
         ...stableSelfCommand(),

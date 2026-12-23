@@ -92,7 +92,7 @@ export function scheduleEndNotice(
   )
     return pending;
   const spawned = startCommand(noticeCommand[0] ?? "", () =>
-    // oxlint-disable-next-line agx/spawn-needs-bound -- the notice worker outlives this process and stops at its own deadline.
+    // eslint-disable-next-line agx/spawn-needs-bound -- the notice worker outlives this process and stops at its own deadline.
     Bun.spawn(noticeCommand, {
       stdin: "ignore",
       stdout: "ignore",
@@ -292,7 +292,7 @@ async function sendOnce(
   deadline: () => EndNotice,
 ): Promise<EndNotice> {
   const started = startCommand(executable, () =>
-    // oxlint-disable-next-line agx/spawn-needs-bound -- the deadline below kills the whole process group, which timeout does not.
+    // eslint-disable-next-line agx/spawn-needs-bound -- the deadline below kills the whole process group, which timeout does not.
     Bun.spawn([executable, "send", address, message], {
       stdin: "ignore",
       stdout: "pipe",

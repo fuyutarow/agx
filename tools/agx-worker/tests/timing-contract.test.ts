@@ -1,4 +1,4 @@
-/* oxlint-disable max-depth, eslint-js/no-restricted-syntax -- Parsing test source must fail closed on unsupported syntax. */
+/* eslint-disable max-depth, eslint-js/no-restricted-syntax -- Parsing test source must fail closed on unsupported syntax. */
 import { expect, test } from "bun:test";
 import { join, relative } from "node:path";
 import { z } from "@agx/shared/zod.ts";

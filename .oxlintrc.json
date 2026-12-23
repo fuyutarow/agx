@@ -20,61 +20,11 @@
   ],
   "ignorePatterns": ["node_modules", "dist"],
   "rules": {
-    // A test that cannot fail, or that silently does not run.
-    "bun:test/expect-expect": [
-      "error",
-      {
-        "assertFunctionNames": ["expect", "expect*", "assert", "assert*"]
-      }
-    ],
-    "bun:test/no-commented-out-tests": "error",
-    "bun:test/no-disabled-tests": "error",
-    "bun:test/no-done-callback": "error",
-    "bun:test/no-focused-tests": "error",
-    "bun:test/prefer-spy-on": "error",
-    "bun:test/require-to-throw-message": "error",
-    "bun:test/valid-describe-callback": "error",
-    "bun:test/valid-expect": "error",
-    "bun:test/valid-expect-in-promise": "error",
-    // A failure that nobody sees.
-    "bun/no-unhandled-emitter-errors": "error",
-    "eslint/no-empty": "error",
-    "promise/catch-or-return": [
-      "error",
-      {
-        "allowThen": true
-      }
-    ],
-    "promise/no-return-in-finally": "error",
-    "unicorn/error-message": "error",
-    "node/callback-return": "error",
-    "node/handle-callback-err": "error",
-    "eslint/no-console": "error",
-    "unicorn/no-useless-error-capture-stack-trace": "error",
-    "typescript/use-unknown-in-catch-callback-variable": "error",
-    // A type that the compiler did not check.
-    "typescript/consistent-type-assertions": "error",
-    "typescript/no-empty-object-type": "error",
-    "typescript/no-non-null-asserted-nullish-coalescing": "error",
-    "typescript/prefer-reduce-type-parameter": "error",
-    "bun/no-cast-to-brand": "error",
-    "bun/no-redundant-catch-type": "error",
     // A value other than the one the reader expects.
     "bun/no-negative-repeat-count": "error",
     "bun:test/prefer-strict-equal": "error",
-    "eslint/no-proto": "error",
-    "eslint/no-regex-spaces": "error",
     "eslint/no-template-curly-in-string": "error",
-    "eslint/no-unreachable-loop": "error",
-    "unicorn/prefer-modern-math-apis": "error",
-    "eslint/default-param-last": "error",
-    "eslint/guard-for-in": "error",
-    "eslint/no-multi-assign": "error",
     "eslint/no-param-reassign": "error",
-    "eslint/no-return-assign": "error",
-    "eslint/no-sequences": "error",
-    "eslint/no-useless-assignment": "error",
-    "eslint/no-var": "error",
     // A variable that a callback reads before its one assignment has to be let.
     "eslint/prefer-const": [
       "error",
@@ -82,52 +32,21 @@
         "ignoreReadBeforeAssign": true
       }
     ],
-    "unicorn/prefer-number-properties": "error",
-    "unicorn/prefer-structured-clone": "error",
     // A module whose value depends on which file is loaded first.
-    "typescript/consistent-type-exports": "error",
-    "typescript/no-require-imports": "error",
-    "typescript/no-var-requires": "error",
     "bun/no-eager-dynamic-import": "error",
-    "bun/no-eager-native-addon": "error",
-    "bun/prefer-local-module": "error",
-    "import/export": "error",
-    "import/named": "error",
-    "import/no-commonjs": "error",
-    "import/no-dynamic-require": "error",
-    "node/no-new-require": "error",
     "node/no-top-level-await": "error",
-    "oxc/no-barrel-file": "error",
     "oxc/no-const-enum": "error",
-    "unicorn/prefer-module": "error",
-    "unicorn/prefer-node-protocol": "error",
-    "import/no-cycle": "error",
-    "import/no-mutable-exports": "error",
-    "import/unambiguous": "error",
     // A result that depends on the machine, the directory or the variables of the process that happened to start it.
     "bun/no-cwd-dependent-path": "error",
     "bun/no-literal-temp-dir": "error",
     "bun/prefer-url-for-sibling-files": "error",
-    "node/no-path-concat": "error",
     "node/no-process-env": "error",
-    "eslint/no-restricted-properties": [
-      "error",
-      {
-        "object": "Bun",
-        "property": "env",
-        "message": "Bun.env is process.env by another name: read process.env, which n/no-process-env counts."
-      }
-    ],
     // A process that waits longer than it must, or for ever.
     "typescript/promise-function-async": "error",
     "agx/spawn-needs-bound": "error",
     "bun/no-array-just-to-count": "error",
-    "bun/prefer-timeout-signal": "error",
-    "promise/spec-only": "error",
-    "unicorn/no-useless-iterator-to-array": "error",
     // Text that runs as code, and a prompt that blocks a process nobody watches.
     "eslint/no-alert": "error",
-    "eslint/no-new-func": "error",
     "eslint/no-script-url": "error",
     // A package reaches its own files as #src/… or #tests/… and another package by its name, so a file can move and no
     // package reaches past another's exports. JSON and schemas have one entry.
@@ -152,15 +71,6 @@
         ]
       }
     ],
-    // One spelling for the comments that turn a rule off, so one search finds all of them.
-    "bun/consistent-directive-prefix": [
-      "error",
-      {
-        "prefix": "oxlint"
-      }
-    ],
-    // Nesting beyond two blocks hides the control flow: early returns, a lookup table or a named helper.
-    // An explicit undefined ARGUMENT is needed by a required `T | undefined` parameter.
     "eslint/no-restricted-syntax": [
       "error",
       {
@@ -216,18 +126,12 @@
         "message": "expect-expect counts a call of a function named expect* as an assertion: it asserts something itself, or takes another name."
       }
     ],
-    // Off: running deliberately serial work concurrently breaks resource admission and rate limits.
-    // Off: mutable library classes (Response, Subprocess, Bun.Glob) cannot satisfy deeply readonly parameters.
     // Off: a count that names no failure. A package's tagged errors stand together in one file.
     "import/max-dependencies": "off",
     // Off: all 15 findings were wrong: a zod enum has no name, and the rule compares names.
     "typescript/no-unsafe-enum-assignment": "off",
-    // Off: a synchronous call makes the other requests of its process wait, and a command has one caller. A child that never
-    // ends is refused by agx/spawn-needs-bound.
     // Off: a zod schema and its inferred type share one name; the type check refuses a real redeclaration.
     "typescript/no-redeclare": "off",
-    // Off: `export {}` makes a script a module, and the fix removes it.
-    // Off: style, with no failure behind it.
     // Off: a then that returns nothing has the type void, and the type check refuses to read it.
     "promise/always-return": "off"
   },

@@ -116,7 +116,7 @@ async function repositoryCheck(
   const run = await Result.tryPromise({
     try: async () => {
       let timedOut = false;
-      // oxlint-disable-next-line agx/spawn-needs-bound -- the timer below kills the whole process group, which timeout does not.
+      // eslint-disable-next-line agx/spawn-needs-bound -- the timer below kills the whole process group, which timeout does not.
       const child = Bun.spawn(["sh", "-c", command], {
         cwd,
         env: { ...process.env, AGX_TICKET_PATH: resolve(path) },

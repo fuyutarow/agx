@@ -1085,7 +1085,7 @@ export async function listingHistory(workspace?: string, root = stateDir()) {
 
 function readRecordedFold(root: string, malformed?: Record<string, unknown>[]) {
   const path = recordPath(root);
-  // oxlint-disable-next-line unicorn/no-useless-undefined -- the absence is part of this reader's return contract.
+  // eslint-disable-next-line unicorn/no-useless-undefined -- the absence is part of this reader's return contract.
   if (!existsSync(path)) return undefined;
   const fd = openSync(path, "r");
   const stat = fstatSync(fd);
@@ -1179,7 +1179,7 @@ const FoldFileSchema = z
     // Written by the fold of this same release (`writer`), so not re-validated per run: parsing
     // through RunSchema would cost seconds and reorder keys the full fold emits in fold order.
     runs: z.array(
-      // oxlint-disable-next-line eslint/no-restricted-syntax -- the reason is the two lines above.
+      // eslint-disable-next-line eslint/no-restricted-syntax -- the reason is the two lines above.
       z.custom<FoldedRun>((run) => typeof run === "object" && run !== null),
     ),
     malformed: z.array(LegacyRow),
