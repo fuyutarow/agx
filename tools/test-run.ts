@@ -190,32 +190,36 @@ for (const outcome of failed) {
   );
 }
 await mkdir(recordDir, { recursive: true });
-await Bun.write(
-  cpuPath,
-  `${JSON.stringify(
+/** This run's numbers over the last ones: a run of the failed files alone must not forget how long the others take. */
+const merged = <T>(last: Record<string, T>, now: [string, T][]): string => {
+  const current = new Map([...Object.entries(last), ...now]);
+  return `${JSON.stringify(
     Object.fromEntries(
-      outcomes
-        .toSorted((a, b) => a.file.localeCompare(b.file))
-        .map((outcome) => [outcome.file, outcome.cpuMs]),
+      all.flatMap((file) => {
+        const value = current.get(file);
+        return value === undefined ? [] : [[file, value]];
+      }),
     ),
     null,
     2,
-  )}\n`,
+  )}\n`;
+};
+await Bun.write(
+  cpuPath,
+  merged(
+    knownCpu,
+    outcomes.map((outcome) => [outcome.file, outcome.cpuMs]),
+  ),
 );
 await Bun.write(
   wallPath,
-  `${JSON.stringify(
-    Object.fromEntries(
-      outcomes
-        .toSorted((a, b) => a.file.localeCompare(b.file))
-        .map((outcome) => [
-          outcome.file,
-          { start_ms: outcome.startMs, wall_ms: outcome.wallMs },
-        ]),
-    ),
-    null,
-    2,
-  )}\n`,
+  merged(
+    known,
+    outcomes.map((outcome) => [
+      outcome.file,
+      { start_ms: outcome.startMs, wall_ms: outcome.wallMs },
+    ]),
+  ),
 );
 const fileWallS = Math.round(
   outcomes.reduce((sum, outcome) => sum + outcome.wallMs, 0) / 1000,
