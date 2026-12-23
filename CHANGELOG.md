@@ -1,5 +1,9 @@
 # Changelog
 
+## 11.8.2 — 2026-12-23
+
+- In a repository without a remote, `agx ws add --json` reports the commit the workspace starts from (`@-`) as its base. It reported the current change (`@`).
+
 ## 11.8.1 — 2026-12-23
 
 - With jj 0.48, `agx ws add` in a repository without a remote started the workspace from the closest immutable commit, often the empty root, so its files were missing. It starts from the parent of the current change again, as with earlier jj versions.

@@ -1,6 +1,6 @@
 {
   "name": "@agx/reason-transport",
-  "version": "11.8.1",
+  "version": "11.8.2",
   "private": true,
   "type": "module",
   "imports": {
