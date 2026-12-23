@@ -8,6 +8,10 @@ run = "bun tools/test-run.ts"
 # Under `check`, start after the linters: the type-aware lint takes every core while it runs.
 wait_for = ["fmt:check", "lint"]
 
+["test:jj:oldest"]
+description = "Run the workspace tests under the oldest jj that agx accepts; release:version runs it first"
+run = "bun tools/test-jj-oldest.ts"
+
 [loc]
 description = "Show grouped code-line composition and language totals"
 run = "bun --no-env-file tools/code-size.ts"

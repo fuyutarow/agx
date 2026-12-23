@@ -291,9 +291,7 @@ async function resolveAddBase(
   repo: Repo,
   trunk: string,
   noFetch: boolean,
-): Promise<
-  Result<{ rev: string | undefined; receipt: AddBaseReceipt }, WorkspaceError>
-> {
+): Promise<Result<{ rev: string; receipt: AddBaseReceipt }, WorkspaceError>> {
   const listed = await jjOut(["git", "remote", "list"], repo.backing, true);
   if (listed.isErr()) return listed;
   const remotes = listed.value
@@ -330,9 +328,9 @@ async function resolveAddBase(
   if (remotes.length === 0) {
     // Name the parent: what jj takes without -r changed in 0.48 from @- to the closest immutable ancestor.
     // trunk() may resolve to root() even while the working copy has useful content.
-    baseRef = "@";
-    selectedRev = "@-";
-    receiptRef = "jj default (@)";
+    baseRef = "@-";
+    selectedRev = baseRef;
+    receiptRef = baseRef;
   }
   if (remotes.length > 0) {
     const bookmark = await trunkBookmark(repo, trunk, remotes);
@@ -383,13 +381,16 @@ async function resolveAddBase(
       "-r",
       baseRef,
       "-T",
-      'change_id ++ "\\t" ++ commit_id',
+      'change_id ++ "\\t" ++ commit_id ++ "\\n"',
     ],
     repo.backing,
     true,
   );
   if (baseIds.isErr()) return baseIds;
-  const [change_id, commit_id] = baseIds.value.trim().split("\t");
+  // A merge has several parents; the receipt names the first.
+  const [change_id, commit_id] = (baseIds.value.split("\n")[0] ?? "").split(
+    "\t",
+  );
   if (change_id === undefined || commit_id === undefined)
     return refuse(`cannot read base identifiers from ${baseRef}`);
   let fetch: AddBaseReceipt["fetch"] = "no remote";
@@ -593,7 +594,7 @@ export async function add(
         selectedRev = selected.value.rev;
         base = selected.value.receipt;
       }
-      if (selectedRev !== undefined && base === undefined) {
+      if (base === undefined) {
         const baseIds = await jjOut(
           [
             "log",
@@ -620,14 +621,7 @@ export async function add(
       enterStep("create workspace");
       await mkdir(repo.value.wsRoot, { recursive: true });
       const made = await jjOut(
-        [
-          "workspace",
-          "add",
-          "--name",
-          name,
-          ...(selectedRev === undefined ? [] : ["-r", selectedRev]),
-          dir,
-        ],
+        ["workspace", "add", "--name", name, "-r", selectedRev, dir],
         repo.value.backing,
         false,
       );

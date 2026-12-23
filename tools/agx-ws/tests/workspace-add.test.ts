@@ -207,6 +207,37 @@ describe("agx ws add", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  test("without a remote, starts from every parent of the current change and reports the first", async () => {
+    const path = await repo();
+    const commitOf = async (revision: string, cwd = path) =>
+      (
+        await jj(
+          ["log", "--no-graph", "-r", revision, "-T", 'commit_id ++ "\\n"'],
+          cwd,
+        )
+      ).out.trim();
+    for (const side of ["left", "right"]) {
+      expect((await jj(["new", "main", "-m", side], path)).code).toBe(0);
+      await Bun.write(join(path, `${side}.txt`), side);
+      expect((await jj(["bookmark", "set", side, "-r", "@"], path)).code).toBe(
+        0,
+      );
+    }
+    expect((await jj(["new", "left", "right"], path)).code).toBe(0);
+    const added = await ws(["add", "merged", "--json"], path);
+    expect(added.code, added.err).toBe(0);
+    const parents = await commitOf("@-");
+    expect(parents.split("\n")).toHaveLength(2);
+    expect(await commitOf("@-", wsDir(path, "merged"))).toBe(parents);
+    const receipt = jsonOf(
+      z.object({ base: z.object({ commit_id: z.string(), ref: z.string() }) }),
+    ).safeParse(added.out);
+    expect(receipt.success, added.out).toBe(true);
+    if (!receipt.success) return;
+    expect(receipt.data.base.ref).toBe("@-");
+    expect(parents.split("\n")).toContain(receipt.data.base.commit_id);
+  });
+
   test("uses sparse . even when the source workspace is narrowed", async () => {
     const path = await repo('ready = ["jj sparse list > sparse.out"]\n');
     await Bun.write(join(path, "artifact.txt"), "tracked artifact\n");
