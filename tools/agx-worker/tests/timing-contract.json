@@ -215,11 +215,6 @@
     "timeout": 90000
   },
   {
-    "file": "tools/agx-ws/tests/agx-workspace-of.test.ts",
-    "name": "file default",
-    "timeout": 60000
-  },
-  {
     "file": "tools/agx-ws/tests/gc-contract.test.ts",
     "name": "file default",
     "timeout": 120000
