@@ -274,7 +274,7 @@ test("ws contract: gc removed count equals its removal lines on every removal pa
   const removalLines = result.err
     .split("\n")
     .filter((line) => line.startsWith("gc removed "));
-  expect(removalLines).toHaveLength(2);
+  expect(removalLines).toHaveLength(3);
   expect(
     removalLines.some((line) =>
       line.startsWith(`gc removed ${f.workspaces[0]} reason=`),
@@ -289,7 +289,7 @@ test("ws contract: gc removed count equals its removal lines on every removal pa
     removalLines.some((line) =>
       line.startsWith(`gc removed ${missing} reason=`),
     ),
-  ).toBe(false);
+  ).toBe(true);
   if (parsed.success)
     expect(parsed.data.counts.removed).toBe(removalLines.length);
 
@@ -580,11 +580,12 @@ test("ws contract: gc trace reports each step on stderr only when asked", async 
     "run records",
     "aggregate jj graph generation",
     "graph parsing",
+    "missing directories",
     "per-workspace classification",
     "untracked inventory",
     "comparison",
   ];
-  const progress = lines.splice(4, 1)[0];
+  const progress = lines.splice(5, 1)[0];
   expect(progress).toMatch(
     /^gc trace: cumulative: workspaces=\d+\/\d+ classification=\d+\.\d{3} ms inventory=\d+\.\d{3} ms count=\d+ comparison=\d+\.\d{3} ms removal=\d+\.\d{3} ms slowest=".*" ms=\d+\.\d{3} step=(classification|inventory|comparison)$/u,
   );
@@ -825,7 +826,7 @@ test("gc usecase: an idle land workspace is collected, not broken", async () => 
 test("gc usecase: a broken user workspace still fails the dry-run", async () => {
   const f = await fixture(4);
   for (const dir of f.workspaces.slice(0, 2))
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(join(dir, ".jj", "working_copy"), { recursive: true });
   const result = await gc(f);
   expect(result.code, `${result.err}\n${result.out}`).toBe(1);
   const parsed = parseOutput(result.out);

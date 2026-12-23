@@ -94,7 +94,7 @@ test("gc keeps timed-out inventory unknown while reporting a broken working copy
   const broken = join(root, "broken");
   for (let i = 0; i < 1000; i++)
     writeFileSync(join(slow, `untracked-${i}`), "x");
-  rmSync(broken, { recursive: true });
+  rmSync(join(broken, ".jj", "working_copy"), { recursive: true });
   // Advance only the inventory's deadline clock, so the timeout is independent of host speed.
   const wrapper = join(scratch, "clock.ts");
   writeFileSync(

@@ -44,7 +44,8 @@ describe("agx ws gc", () => {
     await ws(["add", "healthy"], path);
     const missing = wsDir(path, "broken");
     const healthy = wsDir(path, "healthy");
-    rmSync(missing, { recursive: true, force: true });
+    // The directory stays, but it is no jj workspace any more.
+    rmSync(join(missing, ".jj", "working_copy"), { recursive: true });
 
     const dry = await ws(["gc", "--dry-run", "--json"], path);
     const plain = await ws(["gc", "--dry-run"], path);
@@ -65,7 +66,6 @@ describe("agx ws gc", () => {
     const dryBroken = dryResult.data.rows.filter((row) => row[2] === "broken");
     expect(dryBroken).toHaveLength(1);
     expect(dryBroken[0]?.[0]).toBe(missing);
-    expect(dryBroken[0]?.[5]).toContain(`directory missing: ${missing}`);
     expect(dryResult.data.broken).toStrictEqual([missing]);
     expect(dryResult.data.complete).toBe(false);
     expect(
@@ -96,7 +96,7 @@ describe("agx ws gc", () => {
     expect(existsSync(healthy)).toBe(false);
   });
 
-  test("multiple missing directories stay as broken rows while real gc forgets reachable records", async () => {
+  test("the record of a missing directory goes when it holds nothing: on trunk, or empty on top of it", async () => {
     const path = await repo('trunk = "main"\n');
     setRecords([]);
     const missing = [
@@ -119,9 +119,7 @@ describe("agx ws gc", () => {
         ).code,
       ).toBe(0);
     }
-    expect(
-      (await jj(["new", "ws_missing-a@", "ws_missing-b@"], path)).code,
-    ).toBe(0);
+    expect((await jj(["new", "ws_missing-a@"], path)).code).toBe(0);
     expect((await jj(["bookmark", "set", "main", "-r", "@"], path)).code).toBe(
       0,
     );
@@ -131,14 +129,14 @@ describe("agx ws gc", () => {
       ["gc", "--dry-run", "--include-unrecorded", "--json"],
       path,
     );
-    expect(dry.code, dry.err).toBe(1);
+    expect(dry.code, dry.err).toBe(0);
     const dryResult = gcRows.safeParse(dry.out);
     expect(dryResult.success, dry.out).toBe(true);
     if (!dryResult.success) return;
     expect(dryResult.data.rows).toHaveLength(4);
     expect(
-      dryResult.data.rows.filter((row) => row[2] === "broken"),
-    ).toHaveLength(2);
+      dryResult.data.rows.filter((row) => row[2] === "removable"),
+    ).toHaveLength(3);
     for (const dir of missing)
       expect(dryResult.data.rows.find((row) => row[0] === dir)?.[5]).toContain(
         `directory missing: ${dir}`,
@@ -153,13 +151,13 @@ describe("agx ws gc", () => {
       ["gc", "--apply", "--include-unrecorded", "--json"],
       path,
     );
-    expect(real.code, real.err).toBe(1);
+    expect(real.code, real.err).toBe(0);
     const realResult = gcRows.safeParse(real.out);
     expect(realResult.success, real.out).toBe(true);
     if (!realResult.success) return;
     expect(realResult.data.rows).toHaveLength(4);
     expect(
-      realResult.data.rows.filter((row) => row[2] === "broken"),
+      realResult.data.rows.filter((row) => row[2] === "collected"),
     ).toHaveLength(2);
     expect(
       realResult.data.rows.find((row) => row[0] === missing[0])?.[5],
@@ -207,16 +205,15 @@ describe("agx ws gc", () => {
       ["gc", "--apply", "--include-unrecorded", "--json"],
       path,
     );
-    expect(real.code, real.err).toBe(1);
+    expect(real.code, real.err).toBe(0);
     const result = gcRows.safeParse(real.out);
     expect(result.success, real.out).toBe(true);
     if (!result.success) return;
     const row = result.data.rows.find((candidate) => candidate[0] === missing);
-    expect(row?.[2]).toBe("broken");
+    expect(row?.[2]).toBe("keep");
     expect(row?.[5]).toContain(`directory missing: ${missing}`);
-    expect(row?.[5]).toContain(
-      "workspace commit is not reachable from trunk or a remote bookmark",
-    );
+    expect(row?.[5]).toContain("unlanded work in ");
+    expect(row?.[5]).toContain("jj workspace forget ws_missing-unpushed");
     expect((await jj(["workspace", "list"], path)).out).toContain(
       "ws_missing-unpushed",
     );

@@ -127,6 +127,10 @@ verdicts. Failed removal yields `FAILED`, preserves completed output, and exits 
 JSON output is `{ rows, counts, complete }`, with rows as six-element string arrays. Counts exclude
 `collected` rows; `collectable` counts `empty`, `landed` and `abandoned` classifications even when
 an opt-in flag is absent. `--all` visits L2-registered repositories and cannot combine with `--repo`.
+When the directory of a workspace is gone, its jj record is judged by what it holds. A record goes (`collected`) when trunk
+or a remote has its commits, or when the commits they lack are empty and undescribed, as a working copy without edits is.
+Any other record is a `keep` row that names the commit and both ways out: `jj new` takes the work up, `jj workspace forget`
+drops the record. A missing directory alone does not make `gc` exit 1.
 A commit row that jj cannot render (for example `<Error: ...>` in place of its json value) marks only
 that commit unreadable, with jj's raw message truncated to 300 characters. Each workspace whose
 decision reads that commit (its target chain, or its trunk comparison) is a `broken` row whose reason

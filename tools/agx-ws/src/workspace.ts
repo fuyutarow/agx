@@ -1980,29 +1980,36 @@ async function gcCommitGraph(
   return commits;
 }
 
-async function workspaceCommitReachable(
+/**
+ * The commits whose workspace record can go without losing work: trunk or a remote holds every ancestor, or the ones they
+ * lack are empty and have no description, as a working copy without edits is. One query for any number of commits.
+ */
+async function commitsWithNothingToLose(
   repo: Repo,
-  commit: string,
+  commits: readonly string[],
   trunk: string | null,
-): Promise<Result<boolean, WorkspaceError>> {
-  const reachableFrom = [
-    ...(trunk === null ? [] : ["::(" + trunk + ")"]),
+): Promise<Result<ReadonlySet<string>, WorkspaceError>> {
+  if (commits.length === 0) return Result.ok(new Set());
+  const all = `(${commits.join(" | ")})`;
+  const landed = [
+    ...(trunk === null ? [] : [`::(${trunk})`]),
     "::remote_bookmarks()",
-  ];
+  ].join(" | ");
+  const work = `((::${all}) ~ (${landed})) ~ (empty() & description(exact:""))`;
   const found = await jjOut(
     [
       "log",
       "--no-graph",
       "-r",
-      commit + " & (" + reachableFrom.join(" | ") + ")",
+      `${all} ~ ((${work})::)`,
       "-T",
-      "commit_id",
+      'commit_id ++ "\\n"',
     ],
     repo.backing,
     true,
   );
   if (found.isErr()) return found;
-  return Result.ok(found.value.trim() === commit);
+  return Result.ok(new Set(found.value.split("\n").filter(Boolean)));
 }
 
 async function verifyMissingWorkspaceForget(
@@ -2050,17 +2057,15 @@ async function verifyMissingWorkspaceForget(
       : refuse(`workspace has unlanded changes: ${work.value.join(", ")}`);
   }
 
-  const reachable = await workspaceCommitReachable(
+  const safe = await commitsWithNothingToLose(
     repo,
-    missing.commit,
+    [missing.commit],
     missing.trunk,
   );
-  if (reachable.isErr()) return reachable;
-  return reachable.value || missing.owner === "land"
+  if (safe.isErr()) return safe;
+  return safe.value.has(missing.commit) || missing.owner === "land"
     ? Result.ok(undefined)
-    : refuse(
-        "workspace commit is not reachable from trunk or a remote bookmark",
-      );
+    : refuse("its commit holds work that neither trunk nor a remote has");
 }
 
 function keepEntries(
@@ -3690,6 +3695,34 @@ async function finishGcRemoval(
   };
 }
 
+/** A record whose directory is gone: it can go when it holds nothing, and otherwise it leads to the work it holds. */
+function missingDirectoryRow(
+  ws: Workspace,
+  forgettable: Result<ReadonlySet<string>, WorkspaceError>,
+): Classification {
+  const row = { change: ws.change, age: ws.age, collect: false };
+  const gone = `directory missing: ${ws.dir}`;
+  if (forgettable.isErr())
+    return {
+      ...row,
+      verdict: "broken",
+      reason: `${gone}; cannot tell what its record holds: ${forgettable.error.message}`,
+    };
+  if (ws.commit !== undefined && forgettable.value.has(ws.commit))
+    return {
+      ...row,
+      verdict: "removable",
+      reason: `${gone}; nothing unlanded, so its record can go`,
+    };
+  return {
+    ...row,
+    verdict: "keep",
+    reason: `${gone}; unlanded work in ${ws.commit?.slice(0, 12) ?? "an unknown commit"}: take it up with jj new, or drop the record with jj workspace forget ${ws.name}`,
+  };
+}
+
+const RECORD_FORGOTTEN = "workspace record forgotten; nothing was unlanded";
+
 async function accountForMissingWorkspaceForget(
   classification: Classification,
   forgotten: Result<string, WorkspaceError>,
@@ -3699,15 +3732,20 @@ async function accountForMissingWorkspaceForget(
     const detail = forgotten.isOk()
       ? forgotten.value
       : "record retained: " + forgotten.error.message;
+    const reason = `${classification.reason}; ${detail}`;
     return {
-      classification,
-      reason: classification.reason + "; " + detail,
+      classification: {
+        ...classification,
+        verdict:
+          forgotten.isOk() && forgotten.value === RECORD_FORGOTTEN
+            ? "collected"
+            : "keep",
+        reason,
+      },
+      reason,
     };
   }
-  if (
-    forgotten.isOk() &&
-    forgotten.value === "workspace record forgotten after reachability check"
-  ) {
+  if (forgotten.isOk() && forgotten.value === RECORD_FORGOTTEN) {
     const updated = {
       ...classification,
       verdict: "collected",
@@ -3824,6 +3862,17 @@ export async function gc(
     const records = recordsResult.isOk() ? recordsResult.value : [];
     const graphResult = await gcCommitGraph(repo, trunk.value.commit, report);
     const commits = graphResult.isOk() ? graphResult.value : emptyCommitGraph();
+    stepStart = performance.now();
+    const forgettable = await commitsWithNothingToLose(
+      repo,
+      candidates.value.flatMap((ws) =>
+        ws.commit === undefined || ws.rootMissing === true || existsSync(ws.dir)
+          ? []
+          : [ws.commit],
+      ),
+      trunk.value.commit,
+    );
+    report("missing directories", performance.now() - stepStart);
     const lines: string[] = [];
     const failed: string[] = [];
     const broken: string[] = [];
@@ -3919,13 +3968,7 @@ export async function gc(
                 collect: false,
               };
       } else if (missingDirectory) {
-        c = {
-          verdict: "broken",
-          change: ws.change,
-          age: ws.age,
-          reason: "directory missing: " + ws.dir,
-          collect: false,
-        };
+        c = missingDirectoryRow(ws, forgettable);
       } else if (recordsResult.isErr()) {
         c = {
           verdict: "broken",
@@ -3982,6 +4025,8 @@ export async function gc(
         !options.dryRun &&
         options.journal?.signal === undefined &&
         missingCommit !== undefined &&
+        // A record that stays needs no lock: the answer was the same in every run.
+        (land !== undefined || c.verdict === "removable") &&
         landLock?.held !== true
       ) {
         const forgotten = await withLock<string>(
@@ -4047,7 +4092,7 @@ export async function gc(
               },
             );
             return forgetResult.isOk()
-              ? Result.ok("workspace record forgotten after reachability check")
+              ? Result.ok(RECORD_FORGOTTEN)
               : Result.ok("record retained: " + forgetResult.error.message);
           },
           (busyReason) =>
