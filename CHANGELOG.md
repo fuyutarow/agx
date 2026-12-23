@@ -1,5 +1,10 @@
 # Changelog
 
+## 11.9.0 — 2026-12-23
+
+- A worker result or a run receipt larger than 64 KB arrives whole. The Claude worker and `agx worker run` ended their process before a pipe had taken the rest, so the JSON was cut and the report counted as malformed.
+- `agx ws gc` no longer fails for a workspace whose directory is gone. Its jj record is removed when it holds nothing unlanded, which now includes an empty working copy on top of trunk; otherwise the row is `keep` instead of `broken`, and names the commit and how to take it up or drop it. The question is one jj query per repository instead of a lock and several queries per record: a repository with 99 such records took 205 seconds in every run and takes 2.
+
 ## 11.8.3 — 2026-12-23
 
 - On macOS, `agx worker check` reports a stale git ref lock that no process holds. It took every such lock for held, because it compared the signal of a finished `lsof` with the wrong empty value. Linux was not affected.
