@@ -1,5 +1,9 @@
 # Changelog
 
+## 11.8.1 — 2026-12-23
+
+- With jj 0.48, `agx ws add` in a repository without a remote started the workspace from the closest immutable commit, often the empty root, so its files were missing. It starts from the parent of the current change again, as with earlier jj versions.
+
 ## 11.8.0 — 2026-12-23
 
 - `agx ticket` stops a `jj` that does not answer after 60 seconds and reports the failed read, instead of waiting for ever.
