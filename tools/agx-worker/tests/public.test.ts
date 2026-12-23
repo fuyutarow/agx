@@ -26,6 +26,7 @@ async function invoke(...args: string[]) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

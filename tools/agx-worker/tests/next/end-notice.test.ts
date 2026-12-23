@@ -120,6 +120,7 @@ async function fixture(mode = "ok", missing = false) {
         },
         stdout: "pipe",
         stderr: "pipe",
+        timeout: 120_000,
       },
     );
     const [exit, out, err] = await Promise.all([

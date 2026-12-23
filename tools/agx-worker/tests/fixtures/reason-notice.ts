@@ -57,6 +57,8 @@ if (command === "who" && process.argv[3] === "--json") {
     cwd: process.cwd(),
   });
   if (["hang", "hold-pipes"].includes(mode)) {
+    // The sender must exit while this helper lives; a timeout would keep the sender waiting for it.
+    // eslint-disable-next-line agx/spawn-needs-bound -- the notice under test kills it with its process group.
     const helper = Bun.spawn(
       [process.execPath, "-e", "await Bun.sleep(600_000)"],
       {

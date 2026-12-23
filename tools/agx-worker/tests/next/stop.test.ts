@@ -116,7 +116,7 @@ async function unitRun(
 ) {
   const owner = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore" },
+    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
   );
   children.push(owner);
   const unit = "agt_stop-contract.service";
@@ -214,7 +214,7 @@ test("unknown, ended, ownerless and reused PID records never signal an unrelated
   const f = await fixture();
   const unrelated = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore" },
+    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
   );
   children.push(unrelated);
   expect((await f.invoke("stop", "unknown")).err).toContain("unknown run id");
@@ -467,7 +467,7 @@ test("systemd stop uses only a matching recorded unit and PID", async () => {
   const f = await fixture();
   const owner = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore" },
+    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
   );
   children.push(owner);
   const lease = await leaseFor(owner.pid, "agt_fixture.service");
@@ -505,7 +505,7 @@ test("an inferred lost owner without an end record is refused", async () => {
   const f = await fixture();
   const owner = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore" },
+    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
   );
   children.push(owner);
   const lease = await leaseFor(owner.pid, "agt_ended-c2.service");

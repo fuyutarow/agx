@@ -40,6 +40,7 @@ async function run(args: string[], cwd = repo) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
   const [out, err, code] = await Promise.all([
     child.stdout.text(),

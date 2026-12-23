@@ -10,6 +10,7 @@ test("agx-worker --version prints the package version", () => {
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "--version"],
     {
       cwd: process.cwd(),
+      timeout: 120_000,
     },
   );
   expect(result.exitCode).toBe(0);
@@ -19,7 +20,7 @@ test("agx-worker --version prints the package version", () => {
 test("agx-worker run --help explains continuation amendments", () => {
   const result = Bun.spawnSync(
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "run", "--help"],
-    { cwd: process.cwd() },
+    { cwd: process.cwd(), timeout: 120_000 },
   );
   expect(result.exitCode).toBe(0);
   expect(result.stdout.toString()).toContain(

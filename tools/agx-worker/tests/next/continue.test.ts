@@ -54,6 +54,7 @@ const spawnCli = async (
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
   const killer = setTimeout(() => {
     child.kill();

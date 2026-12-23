@@ -117,6 +117,7 @@ const jj = async (root: string, ...args: string[]) => {
     },
     stdout: "ignore",
     stderr: "pipe",
+    timeout: 120_000,
   });
   const [exit, stderr] = await Promise.all([
     child.exited,

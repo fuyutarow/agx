@@ -30,7 +30,7 @@ test("test preload guards reason-network on PATH", () => {
       "-e",
       'process.stdout.write(Bun.which("reason-network") ?? "")',
     ],
-    { env: process.env },
+    { env: process.env, timeout: 120_000 },
   );
   expect(child.exitCode).toBe(0);
   expect(child.stdout.toString()).toBe(binary);

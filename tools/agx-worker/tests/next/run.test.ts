@@ -88,6 +88,7 @@ describe("agx-worker run", () => {
     const jev = Bun.spawn([process.execPath, jevFile], {
       stdout: "ignore",
       stderr: "ignore",
+      timeout: 120_000,
     });
     servers.push(jev);
     for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -201,6 +202,7 @@ describe("agx-worker run", () => {
               GIT_CONFIG_NOSYSTEM: "1",
               GIT_CONFIG_GLOBAL: "/dev/null",
             },
+            timeout: 120_000,
           });
           expect(committed.exitCode, committed.stderr.toString()).toBe(0);
         }
@@ -228,6 +230,7 @@ describe("agx-worker run", () => {
       const server = Bun.spawn([process.execPath, jevFile], {
         stdout: "ignore",
         stderr: "ignore",
+        timeout: 120_000,
       });
       servers.push(server);
       for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -345,6 +348,7 @@ describe("agx-worker run", () => {
           AGX_NEXT_WORKER: "/tmp/retired-worker.ts",
           AGX_WORKER_BIN: "/tmp/current-worker.ts",
         },
+        timeout: 120_000,
       },
     );
 
@@ -518,6 +522,7 @@ describe("agx-worker run", () => {
     const jev = Bun.spawn([process.execPath, jevFile], {
       stdout: "ignore",
       stderr: "ignore",
+      timeout: 120_000,
     });
     servers.push(jev);
     for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -807,7 +812,11 @@ describe("agx-worker run", () => {
         "--override",
         "reviewed incomplete dispatch fixture",
       ],
-      { cwd: process.cwd(), env: { ...workerEnv, AGX_STATE_DIR: state } },
+      {
+        cwd: process.cwd(),
+        env: { ...workerEnv, AGX_STATE_DIR: state },
+        timeout: 120_000,
+      },
     );
     expect(accepted.exitCode, accepted.stderr.toString()).toBe(0);
 
@@ -904,6 +913,7 @@ describe("agx-worker run", () => {
       {
         cwd: process.cwd(),
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
+        timeout: 120_000,
       },
     );
     const listedSchema = z.array(
@@ -983,7 +993,11 @@ describe("agx-worker run", () => {
         secondRow.id,
         "reject",
       ],
-      { cwd: process.cwd(), env: { ...workerEnv, AGX_STATE_DIR: state } },
+      {
+        cwd: process.cwd(),
+        env: { ...workerEnv, AGX_STATE_DIR: state },
+        timeout: 120_000,
+      },
     );
     expect(rejected.exitCode).toBe(0);
     expect(Object.keys(firstRow).toSorted()).toStrictEqual(
@@ -1051,6 +1065,7 @@ describe("agx-worker run", () => {
       {
         cwd: process.cwd(),
         env: { ...workerEnv, AGX_STATE_DIR: join(root, "check-state") },
+        timeout: 120_000,
       },
     );
     expect(checked.exitCode).toBe(0);
@@ -1164,6 +1179,7 @@ describe("agx-worker run", () => {
       {
         cwd: process.cwd(),
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: join(root, "state") },
+        timeout: 120_000,
       },
     );
     expect(result.exitCode).toBe(2);
@@ -1216,6 +1232,7 @@ describe("agx-worker run", () => {
       {
         cwd: process.cwd(),
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
+        timeout: 120_000,
       },
     );
     const rows = jsonOf(
@@ -1294,6 +1311,7 @@ describe("agx-worker run", () => {
       {
         cwd: process.cwd(),
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
+        timeout: 120_000,
       },
     );
     const rows = jsonOf(
@@ -1366,7 +1384,7 @@ describe("agx-worker run", () => {
     const env = { ...subprocessEnvironment(), AGX_STATE_DIR: state };
     const human = Bun.spawnSync(
       [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls"],
-      { cwd: process.cwd(), env },
+      { cwd: process.cwd(), env, timeout: 120_000 },
     );
     expect(human.exitCode).toBe(0);
     const humanLines = human.stdout.toString().trimEnd().split("\n");
@@ -1377,14 +1395,14 @@ describe("agx-worker run", () => {
 
     const all = Bun.spawnSync(
       [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--all"],
-      { cwd: process.cwd(), env },
+      { cwd: process.cwd(), env, timeout: 120_000 },
     );
     expect(all.exitCode).toBe(0);
     expect(all.stdout.toString().trimEnd().split("\n")).toHaveLength(32);
 
     const json = Bun.spawnSync(
       [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
-      { cwd: process.cwd(), env },
+      { cwd: process.cwd(), env, timeout: 120_000 },
     );
     expect(json.exitCode).toBe(0);
     const rows = jsonOf(z.array(z.looseObject({ id: z.string() }))).safeParse(
@@ -1403,7 +1421,7 @@ describe("agx-worker run", () => {
     );
     const skipped = Bun.spawnSync(
       [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls"],
-      { cwd: process.cwd(), env },
+      { cwd: process.cwd(), env, timeout: 120_000 },
     );
     expect(skipped.exitCode).toBe(0);
     expect(skipped.stderr.toString()).toContain(

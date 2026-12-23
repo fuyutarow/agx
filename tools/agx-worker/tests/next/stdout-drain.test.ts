@@ -43,6 +43,7 @@ test("ls JSON drains completely when the pipe reader starts slowly", async () =>
     env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
   await Bun.sleep(200);
   const output = await new Response(child.stdout).text();
@@ -59,6 +60,7 @@ test("unknown command still exits non-zero", () => {
     env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
 
   expect(child.exitCode).not.toBe(0);

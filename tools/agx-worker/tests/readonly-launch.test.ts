@@ -72,7 +72,11 @@ async function fixture(tmpRoot?: (root: string) => string) {
     `Bun.serve({ hostname: "127.0.0.1", port: ${port}, fetch: () => Response.json({ answers: { worker: { choice: "mechanical", confidence: 0.9 } } }) });\n`,
   );
   servers.push(
-    Bun.spawn([process.execPath, jev], { stdout: "ignore", stderr: "ignore" }),
+    Bun.spawn([process.execPath, jev], {
+      stdout: "ignore",
+      stderr: "ignore",
+      timeout: 120_000,
+    }),
   );
   for (let attempt = 0; attempt < 40; attempt += 1) {
     if ((await fetch(`http://127.0.0.1:${port}`).catch(() => null)) !== null)

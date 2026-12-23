@@ -107,6 +107,7 @@ async function fixture(
       },
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 120_000,
     },
   );
   const [exit, stdout, stderr] = await Promise.all([

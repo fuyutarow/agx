@@ -158,6 +158,7 @@ test("ended records expose measured bytes and delivered notices distinguish larg
         },
         stdout: "pipe",
         stderr: "pipe",
+        timeout: 120_000,
       },
     );
     const [exit, stdout, stderr] = await Promise.all([
@@ -192,7 +193,7 @@ test("stop's fallback end records the directory size and its fold retains it", a
   };
   const owner = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore" },
+    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
   );
   using _ownerCleanup = {
     [Symbol.dispose]: () => {

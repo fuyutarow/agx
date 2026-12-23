@@ -23,6 +23,7 @@ test.each([
       env: subprocessEnvironment({ PATH: `${dir}:${process.env["PATH"]}` }),
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 120_000,
     },
   );
   const [code, err] = await Promise.all([
@@ -56,6 +57,7 @@ test("template version is checked once for multiple calls in one process", async
       env: subprocessEnvironment({ PATH: `${dir}:${process.env["PATH"]}` }),
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 120_000,
     },
   );
   const [code, err] = await Promise.all([

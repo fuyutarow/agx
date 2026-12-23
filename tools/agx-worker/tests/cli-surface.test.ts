@@ -51,6 +51,7 @@ test("removed classify command is rejected", () => {
   states.push(state);
   const result = Bun.spawnSync([process.execPath, cli, "classify", "run-id"], {
     env: subprocessEnvironment({ AGX_STATE_DIR: state }),
+    timeout: 120_000,
   });
   expect(result.exitCode).toBe(2);
   expect(result.stdout.toString()).toBe("");

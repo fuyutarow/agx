@@ -90,6 +90,7 @@ describe("agx-worker run", () => {
       const jev = Bun.spawn([process.execPath, jevFile], {
         stdout: "ignore",
         stderr: "ignore",
+        timeout: 120_000,
       });
       servers.push(jev);
       for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -143,7 +144,13 @@ describe("agx-worker run", () => {
       const cli = async (args: string[]) => {
         const child = Bun.spawn(
           [process.execPath, "tools/agx-worker/src/next/cli.ts", ...args],
-          { cwd: process.cwd(), env, stdout: "pipe", stderr: "pipe" },
+          {
+            cwd: process.cwd(),
+            env,
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 120_000,
+          },
         );
         const [exitCode, stdout, stderr] = await Promise.all([
           child.exited,

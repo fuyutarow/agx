@@ -171,6 +171,7 @@ process.stdout.write(JSON.stringify({ exit: 0, report: { summary: "done", change
       stdin: "ignore",
       stdout: "ignore",
       stderr: "inherit",
+      timeout: 120_000,
     });
     processes.push(child);
     return child;

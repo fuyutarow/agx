@@ -54,7 +54,13 @@ export const baseEnv = (
 });
 
 export async function run(cmd: string[], cwd: string, env = baseEnv()) {
-  const child = Bun.spawn(cmd, { cwd, env, stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn(cmd, {
+    cwd,
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 120_000,
+  });
   const [out, err, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
@@ -89,6 +95,7 @@ export async function pushBookmark(
   const init = Bun.spawn(["git", "init", "--bare", remote], {
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
   const [, , initCode] = await Promise.all([
     new Response(init.stdout).text(),
@@ -183,7 +190,7 @@ export async function brokenFixture(slug: string, unlanded = false) {
     `#!/usr/bin/env bun
 const args = process.argv.slice(2);
 if (process.cwd() === ${JSON.stringify(dir)} && args.includes("log")) { process.stderr.write("working copy revision not found\\n"); process.exit(1); }
-const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit", stderr:"inherit"});
+const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit", stderr:"inherit", timeout: 120_000 });
 process.exitCode = await child.exited;
 `,
   );

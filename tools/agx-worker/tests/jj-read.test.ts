@@ -41,6 +41,7 @@ async function jj(args: string[]) {
     env: invocation.env,
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
   const [exit, out, err] = await Promise.all([
     result.exited,

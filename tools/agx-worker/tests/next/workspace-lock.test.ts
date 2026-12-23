@@ -240,7 +240,7 @@ console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [],
   const listed = async () => {
     const child = Bun.spawn(
       [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
-      { env, stdout: "pipe", stderr: "pipe" },
+      { env, stdout: "pipe", stderr: "pipe", timeout: 120_000 },
     );
     const text = await new Response(child.stdout).text();
     expect(await child.exited).toBe(0);

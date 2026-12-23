@@ -165,6 +165,7 @@ describe("agx worker run owns its temp space", () => {
     );
     const listed = Bun.spawnSync([process.execPath, CLI, "ls", "--json"], {
       env,
+      timeout: 120_000,
     });
     expect(listed.exitCode).toBe(0);
     const records = readFileSync(
@@ -332,6 +333,7 @@ describe("agx worker run owns its temp space", () => {
         env: f.env,
         stdout: "ignore",
         stderr: "ignore",
+        timeout: 120_000,
       },
     );
     servers.push(child);

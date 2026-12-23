@@ -160,6 +160,7 @@ test("doctor distinguishes observed completions, missing returns, legacy history
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 120_000,
     },
   );
   const output = await new Response(child.stdout).text();

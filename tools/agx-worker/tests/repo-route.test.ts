@@ -26,6 +26,7 @@ async function repoWith(repoToml: string | undefined): Promise<string> {
   const init = Bun.spawn(["git", "init", "-q", directory], {
     stdout: "ignore",
     stderr: "pipe",
+    timeout: 120_000,
   });
   expect(await init.exited).toBe(0);
   if (repoToml !== undefined)

@@ -57,6 +57,7 @@ async function run(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
   const [out, err, code] = await Promise.all([
     new Response(child.stdout).text(),
@@ -181,6 +182,7 @@ async function journalRun(interrupt: boolean) {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 120_000,
     },
   );
   const outPromise = new Response(child.stdout).text();
@@ -914,6 +916,7 @@ test("gc contract: lock is available while a large tombstone is still being dele
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 120_000,
     },
   );
   const outPromise = new Response(child.stdout).text();

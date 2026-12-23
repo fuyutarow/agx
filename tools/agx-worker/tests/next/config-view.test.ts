@@ -63,6 +63,7 @@ const git = (cwd: string, args: string[]) => {
         GIT_CONFIG_NOSYSTEM: "1",
         GIT_CONFIG_GLOBAL: "/dev/null",
       },
+      timeout: 120_000,
     },
   );
   expect(child.exitCode, child.stderr.toString()).toBe(0);

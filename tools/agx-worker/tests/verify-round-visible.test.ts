@@ -148,7 +148,10 @@ process.stdout.write(JSON.stringify({report: {summary: "done", changes: [], chec
     else await Bun.sleep(20);
   }
   const list = (args: string[]) =>
-    Bun.spawnSync([process.execPath, ...cli, "ls", ...args], { env });
+    Bun.spawnSync([process.execPath, ...cli, "ls", ...args], {
+      env,
+      timeout: 120_000,
+    });
   const parsedList = jsonOf(z.array(ListedRun)).safeParse(
     list([receipt.id, "--json"]).stdout.toString(),
   );

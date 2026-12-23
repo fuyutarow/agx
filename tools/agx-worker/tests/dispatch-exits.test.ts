@@ -124,6 +124,7 @@ test("dispatch exits after its receipt while the run is still going, and the run
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 120_000,
     },
   );
   const stderr = new Response(child.stderr).text();

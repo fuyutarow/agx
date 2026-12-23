@@ -1152,6 +1152,7 @@ test.each([
         env: f.env,
         stdout: "pipe",
         stderr: "pipe",
+        timeout: 120_000,
       });
       const [code, out, err] = await Promise.all([
         child.exited,
@@ -1254,6 +1255,7 @@ test.each([
         env: f.env,
         stdout: "pipe",
         stderr: "pipe",
+        timeout: 120_000,
       });
       const [code, out, err] = await Promise.all([
         child.exited,
@@ -1282,7 +1284,7 @@ test.each([
 const args = Bun.argv.slice(2);
 if (args[0] === "check") {
   await Bun.write(${JSON.stringify(checkArgv)}, JSON.stringify(args));
-  const child = Bun.spawn([process.execPath, ${JSON.stringify(ENTRY)}, ...args], { stdout: "inherit", stderr: "inherit" });
+  const child = Bun.spawn([process.execPath, ${JSON.stringify(ENTRY)}, ...args], { stdout: "inherit", stderr: "inherit", timeout: 120_000 });
   process.exit(await child.exited);
 }
 console.log(await Bun.file(${JSON.stringify(f.records)}).text());

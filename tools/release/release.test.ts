@@ -279,7 +279,7 @@ const installProductionRun: typeof productionRun = async (
     ) {
       const child = Bun.spawn(
         [process.execPath, "-e", "await Bun.sleep(300000)"],
-        { stdout: "inherit", stderr: "inherit" },
+        { stdout: "inherit", stderr: "inherit", timeout: 120_000 },
       );
       await Bun.write(
         process.env["RELEASE_TEST_PIPE_CHILD_PID"],

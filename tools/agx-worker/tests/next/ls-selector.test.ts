@@ -129,6 +129,7 @@ const runLs = (root: string, selector: string) =>
     {
       cwd: process.cwd(),
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: join(root, "state") },
+      timeout: 120_000,
     },
   );
 
@@ -146,6 +147,7 @@ const runLatest = (root: string, ticket: string, ...flags: string[]) =>
     {
       cwd: process.cwd(),
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: join(root, "state") },
+      timeout: 120_000,
     },
   );
 
@@ -237,6 +239,7 @@ test("agx worker ls --latest requires an exact ticket and rejects a missing tick
     {
       cwd: process.cwd(),
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: join(root, "state") },
+      timeout: 120_000,
     },
   );
   expect(result.exitCode).toBe(2);

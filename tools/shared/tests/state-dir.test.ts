@@ -64,7 +64,10 @@ test("a retired agx-next directory in the XDG state home no longer refuses start
       "-e",
       `import { stateDir } from ${JSON.stringify(worker)}; console.log(stateDir());`,
     ],
-    { env: { HOME: root, XDG_STATE_HOME: "relative-xdg", AGX_STATE_DIR: "" } },
+    {
+      env: { HOME: root, XDG_STATE_HOME: "relative-xdg", AGX_STATE_DIR: "" },
+      timeout: 120_000,
+    },
   );
   expect(result.exitCode).toBe(0);
   expect(result.stderr.toString()).not.toContain("mv ");

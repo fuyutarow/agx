@@ -155,6 +155,7 @@ async function run(
     env: { ...stateTestEnv(), AGX_STATE_DIR: dir },
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     child.stdout.text(),

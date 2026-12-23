@@ -7,16 +7,6 @@
       "count": 1
     }
   },
-  "tools/agx-status/tests/published-equality.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-status/tests/status.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
   "tools/agx-ticket/src/tickets.ts": {
     "bun/no-literal-temp-dir": {
       "count": 2
@@ -27,16 +17,6 @@
   },
   "tools/agx-ticket/src/tkt.ts": {
     "node/no-process-env": {
-      "count": 1
-    }
-  },
-  "tools/agx-ticket/tests/gc-grammar.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-ticket/tests/lifecycle.test.ts": {
-    "agx/spawn-needs-bound": {
       "count": 1
     }
   },
@@ -227,27 +207,14 @@
       "count": 3
     }
   },
-  "tools/agx-worker/tests/cli-surface.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/dispatch-exits.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
   "tools/agx-worker/tests/dispatch.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    },
     "no-template-curly-in-string": {
       "count": 3
     }
   },
   "tools/agx-worker/tests/end-notice-bounded.test.ts": {
     "agx/spawn-needs-bound": {
-      "count": 2
+      "count": 1
     }
   },
   "tools/agx-worker/tests/environment.test.ts": {
@@ -255,27 +222,9 @@
       "count": 3
     }
   },
-  "tools/agx-worker/tests/fixtures/reason-notice.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/jj-read.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
   "tools/agx-worker/tests/ls-cost.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    },
     "bun/no-literal-temp-dir": {
       "count": 3
-    }
-  },
-  "tools/agx-worker/tests/ls-lock-busy.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
     }
   },
   "tools/agx-worker/tests/next/check-readonly-run-dir.test.ts": {
@@ -286,44 +235,9 @@
       "count": 1
     }
   },
-  "tools/agx-worker/tests/next/check-writes-parent.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/completion.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/config-view.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/continue.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/credits-unavailable.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/dispatch.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
   "tools/agx-worker/tests/next/end-notice.test.ts": {
     "agx/spawn-needs-bound": {
-      "count": 2
-    }
-  },
-  "tools/agx-worker/tests/next/entrypoint.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
+      "count": 1
     }
   },
   "tools/agx-worker/tests/next/fixtures/outcome-worker.ts": {
@@ -332,31 +246,8 @@
     }
   },
   "tools/agx-worker/tests/next/incremental-fold.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 4
-    },
     "bun/no-literal-temp-dir": {
       "count": 4
-    }
-  },
-  "tools/agx-worker/tests/next/judge-batch.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/legacy-judgments.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/lost-race.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/ls-selector.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 3
     }
   },
   "tools/agx-worker/tests/next/ls-wait.test.ts": {
@@ -364,113 +255,24 @@
       "count": 1
     }
   },
-  "tools/agx-worker/tests/next/outcome.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 5
-    }
-  },
-  "tools/agx-worker/tests/next/reclaim-auto.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/reclaim-grammar.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    }
-  },
-  "tools/agx-worker/tests/next/reclaim-runs.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 4
-    }
-  },
-  "tools/agx-worker/tests/next/route-refusal-visible.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    }
-  },
   "tools/agx-worker/tests/next/run-dir-bytes.test.ts": {
     "agx/spawn-needs-bound": {
-      "count": 3
-    }
-  },
-  "tools/agx-worker/tests/next/run-path-own-version.test.ts": {
-    "agx/spawn-needs-bound": {
       "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/run-reap.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
     }
   },
   "tools/agx-worker/tests/next/run-temp.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    },
     "bun/no-literal-temp-dir": {
       "count": 3
     }
   },
   "tools/agx-worker/tests/next/run.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 16
-    },
     "bun/no-literal-temp-dir": {
-      "count": 2
-    }
-  },
-  "tools/agx-worker/tests/next/session-persist.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/next/state-dir.test.ts": {
-    "agx/spawn-needs-bound": {
       "count": 2
     }
   },
   "tools/agx-worker/tests/next/stdout-drain.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    },
     "bun/no-literal-temp-dir": {
       "count": 2
-    }
-  },
-  "tools/agx-worker/tests/next/stop-reap.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    }
-  },
-  "tools/agx-worker/tests/next/stop.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 4
-    }
-  },
-  "tools/agx-worker/tests/next/workspace-lock.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/premises.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/public.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/readonly-launch.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/repo-route.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
     }
   },
   "tools/agx-worker/tests/run-end-notice.test.ts": {
@@ -478,32 +280,9 @@
       "count": 1
     }
   },
-  "tools/agx-worker/tests/run-lock-hold.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
   "tools/agx-worker/tests/snapshot-read.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    },
     "bun/no-literal-temp-dir": {
       "count": 2
-    }
-  },
-  "tools/agx-worker/tests/startup.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/verify-killed-note.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-worker/tests/verify-round-visible.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
     }
   },
   "tools/agx-worker/tests/workers/shared-caches.test.ts": {
@@ -546,69 +325,9 @@
       "count": 1
     }
   },
-  "tools/agx-ws/tests/add-failed-checkout.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    }
-  },
-  "tools/agx-ws/tests/doctor.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 3
-    }
-  },
-  "tools/agx-ws/tests/gc-contract.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 3
-    }
-  },
-  "tools/agx-ws/tests/gc-grammar.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/tests/gc-inventory-timeout.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    }
-  },
-  "tools/agx-ws/tests/gc-progress.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/tests/gc-read-race.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
   "tools/agx-ws/tests/gc-unreadable-row.test.ts": {
     "bun/no-literal-temp-dir": {
       "count": 1
-    }
-  },
-  "tools/agx-ws/tests/gc-usecases.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/tests/jj-call-count.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/tests/landed-record.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/tests/trunk-state.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
-  "tools/agx-ws/tests/workspace-fixture.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
     }
   },
   "tools/agx/src/refresh.ts": {
@@ -640,9 +359,6 @@
     }
   },
   "tools/release/release.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    },
     "no-template-curly-in-string": {
       "count": 2
     }
@@ -712,11 +428,6 @@
       "count": 1
     }
   },
-  "tools/shared/tests/jj-version.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 2
-    }
-  },
   "tools/shared/tests/readonly-command.test.ts": {
     "bun/no-literal-temp-dir": {
       "count": 1
@@ -726,9 +437,6 @@
     }
   },
   "tools/shared/tests/state-dir.test.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    },
     "bun/no-cwd-dependent-path": {
       "count": 1
     },
@@ -738,7 +446,7 @@
   },
   "tools/shared/tests/test-tmp.test.ts": {
     "agx/spawn-needs-bound": {
-      "count": 3
+      "count": 1
     },
     "bun/no-literal-temp-dir": {
       "count": 1
@@ -762,7 +470,7 @@
   },
   "tools/tests/test-tmp.test.ts": {
     "agx/spawn-needs-bound": {
-      "count": 2
+      "count": 1
     }
   }
 }

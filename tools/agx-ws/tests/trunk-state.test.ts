@@ -49,6 +49,7 @@ async function run(cmd: string[], cwd: string) {
     env: env(),
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 120_000,
   });
   const [out, err, code] = await Promise.all([
     new Response(child.stdout).text(),

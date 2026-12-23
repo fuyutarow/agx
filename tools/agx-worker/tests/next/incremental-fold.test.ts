@@ -148,7 +148,10 @@ test("store contract: one unreadable record line is skipped and named with its f
 
   const listed = Bun.spawnSync(
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
-    { env: { ...subprocessEnvironment(), AGX_STATE_DIR: root } },
+    {
+      env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
+      timeout: 120_000,
+    },
   );
   expect(listed.exitCode).toBe(0);
   expect(listed.stdout.toString()).toContain('"id":"survivor"');
@@ -470,7 +473,7 @@ test("ls --running combines with JSON, all and selector; cached liveness is refr
   const root = fixture();
   const child = Bun.spawn(
     [process.execPath, "-e", "setInterval(async () => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore" },
+    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
   );
   append(started("live", child.pid));
   append(started("orphan"));
@@ -487,7 +490,10 @@ test("ls --running combines with JSON, all and selector; cached liveness is refr
   const ls = (args: string[]) =>
     Bun.spawnSync(
       [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", ...args],
-      { env: { ...subprocessEnvironment(), AGX_STATE_DIR: root } },
+      {
+        env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
+        timeout: 120_000,
+      },
     );
   const json = ls(["--running", "--json", "--all"]);
   expect(json.exitCode).toBe(0);
@@ -526,7 +532,10 @@ test("unwritable snapshot falls back safely and malformed complete tail is skipp
   fs.appendFileSync(recordPath(), '{"kind":"broken"}\n');
   const result = Bun.spawnSync(
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
-    { env: { ...subprocessEnvironment(), AGX_STATE_DIR: root } },
+    {
+      env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
+      timeout: 120_000,
+    },
   );
   expect(result.exitCode).toBe(0);
   expect(result.stderr.toString()).toContain(`${recordPath(root)}:3`);

@@ -57,6 +57,7 @@ async function fixture(custom?: string) {
       env: { ...env, ...overrides },
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 120_000,
     });
     const [out, err, code] = await Promise.all([
       new Response(p.stdout).text(),

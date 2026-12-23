@@ -78,6 +78,7 @@ function command(
 ): { exit: number | null; stdout: string; stderr: string } {
   const result = Bun.spawnSync([process.execPath, cli, ...args], {
     env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
+    timeout: 120_000,
   });
   return {
     exit: result.exitCode,

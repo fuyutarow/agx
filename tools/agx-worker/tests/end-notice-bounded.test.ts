@@ -84,6 +84,7 @@ async function deliver(input: { hangs: boolean; deadlineMs: number }) {
         AGX_STATE_DIR: state,
         REASON_NETWORK_HOME: home,
       },
+      timeout: 120_000,
     },
   );
   const exit = await child.exited;
