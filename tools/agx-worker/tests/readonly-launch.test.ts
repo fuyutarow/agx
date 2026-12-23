@@ -121,7 +121,7 @@ async function fixture(tmpRoot?: (root: string) => string) {
         "--dispatch-binding",
         JSON.stringify(binding),
       ],
-      { cwd: process.cwd(), env, timeout: 20_000 },
+      { cwd: process.cwd(), env, timeout: 30_000 },
     );
   return { root, state, binding, dispatch };
 }

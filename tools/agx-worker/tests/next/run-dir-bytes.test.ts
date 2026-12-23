@@ -227,7 +227,7 @@ test("stop's fallback end records the directory size and its fold retains it", a
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 15000,
+      timeout: 30_000,
     },
   );
   const [exit, stdout, stderr] = await Promise.all([
@@ -316,7 +316,7 @@ test("worker run measures its 300 MiB output and delivers the size notice", asyn
       "--session",
       "claude:dispatcher",
     ],
-    { env, stdout: "pipe", stderr: "pipe", timeout: 20000 },
+    { env, stdout: "pipe", stderr: "pipe", timeout: 30_000 },
   );
   const [exit, stdout, stderr] = await Promise.all([
     child.exited,

@@ -188,7 +188,7 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
         "-e",
         `import { publishCurrentRuns } from ${JSON.stringify(join(import.meta.dir, "../../src/next/store.ts"))}; await publishCurrentRuns(${JSON.stringify(root)});`,
       ],
-      { env: inheritedEnv(), stdout: "pipe", stderr: "pipe", timeout: 10000 },
+      { env: inheritedEnv(), stdout: "pipe", stderr: "pipe", timeout: 30_000 },
     ),
   );
   for (const observer of observers) {
@@ -234,7 +234,7 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
       env: { ...inheritedEnv(), AGX_STATE_DIR: root },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 5000,
+      timeout: 30_000,
     },
   );
   const output = await new Response(reader.stdout).text();

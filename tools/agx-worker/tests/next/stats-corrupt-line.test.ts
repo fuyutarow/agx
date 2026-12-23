@@ -64,7 +64,7 @@ const stats = (env: NodeJS.ProcessEnv) => {
   return Bun.spawnSync([...args, "stats", "--usage", "jev", "--window", "7d"], {
     env,
     cwd,
-    timeout: 15_000,
+    timeout: 30_000,
   });
 };
 

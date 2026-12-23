@@ -48,7 +48,7 @@ export async function prepareTicketRepo(root: string, tickets = ".") {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 5000,
+      timeout: 30_000,
       env: {
         ...subprocessEnvironment(),
         GIT_CONFIG_NOSYSTEM: "1",

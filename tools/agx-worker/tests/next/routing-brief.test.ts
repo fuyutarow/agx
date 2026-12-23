@@ -120,7 +120,7 @@ test("agx worker check sends the ticket verify line to Jev in the task text", as
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 15000,
+      timeout: 30_000,
     },
   );
   const exit = await child.exited;

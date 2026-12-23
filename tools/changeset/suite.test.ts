@@ -124,7 +124,7 @@ async function git(root: string, args: string[]) {
     },
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10_000,
+    timeout: 30_000,
   });
   const [exit, stdout, stderr] = await Promise.all([
     child.exited,

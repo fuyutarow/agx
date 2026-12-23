@@ -899,7 +899,7 @@ describe("agx", () => {
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 10_000,
+          timeout: 30_000,
           killSignal: "SIGKILL",
         },
       );

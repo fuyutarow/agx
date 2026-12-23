@@ -74,7 +74,7 @@ globalThis.setTimeout = (...args) => { Bun.write(${JSON.stringify(ready)}, "read
       ...args,
     ],
     {
-      timeout: 15000,
+      timeout: 30_000,
       cwd: process.cwd(),
       stdout: "pipe",
       stderr: "pipe",

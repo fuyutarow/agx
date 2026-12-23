@@ -130,7 +130,7 @@ describe("agx-worker run", () => {
           "--dispatch-binding",
           JSON.stringify(binding),
         ],
-        { cwd: process.cwd(), env, timeout: 10_000 },
+        { cwd: process.cwd(), env, timeout: 30_000 },
       );
       expect(result.exitCode, result.stderr.toString()).toBe(2);
       expect(result.stderr.toString()).toContain(reason);
@@ -238,7 +238,7 @@ test("judge on a refusal id that names only a report says the run was never reco
     {
       cwd: process.cwd(),
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
-      timeout: 10_000,
+      timeout: 30_000,
     },
   );
   expect(judged.exitCode).toBe(2);

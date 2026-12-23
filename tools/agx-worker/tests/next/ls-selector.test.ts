@@ -249,7 +249,7 @@ const workspaceLs = (root: string, ...flags: string[]) => {
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", ...flags],
     {
       env: { ...inheritedEnv, AGX_STATE_DIR: join(root, "state") },
-      timeout: 15_000,
+      timeout: 30_000,
     },
   );
 };

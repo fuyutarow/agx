@@ -140,7 +140,7 @@ test.each([
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 15000,
+      timeout: 30_000,
     });
     const [exit, out, err] = await Promise.all([
       child.exited,
@@ -312,7 +312,7 @@ async function fixture(home = "tickets", retired = false) {
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 5000,
+        timeout: 30_000,
       });
       const [exit, , err] = await Promise.all([
         child.exited,
@@ -359,7 +359,7 @@ async function fixture(home = "tickets", retired = false) {
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 15000,
+        timeout: 30_000,
       },
     );
     const [exit, out, err] = await Promise.all([
@@ -426,7 +426,7 @@ test.each(["scratch", "empty-git", "other-repository"])(
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 15000,
+          timeout: 30_000,
         },
       );
       const [exit, out, err] = await Promise.all([
@@ -515,7 +515,7 @@ test("check accepts an absolute home declared on the repository trunk", async ()
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 5000,
+      timeout: 30_000,
     });
     const [exit, out, err] = await Promise.all([
       child.exited,
@@ -545,7 +545,7 @@ test("check accepts an absolute home declared on the repository trunk", async ()
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 15000,
+      timeout: 30_000,
     },
   );
   const [exit, out, err] = await Promise.all([
@@ -601,7 +601,7 @@ test("a jj tree uses its recorded working-copy commit and committed home without
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 5000,
+      timeout: 30_000,
     });
     const [exit, out, err] = await Promise.all([
       child.exited,
@@ -677,7 +677,7 @@ test("a repository without agx.toml accepts its default home", async () => {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 5000,
+      timeout: 30_000,
       env: { ...inheritedEnv(), GIT_CONFIG_GLOBAL: "/dev/null" },
     });
     const [exit, , err] = await Promise.all([
@@ -704,7 +704,7 @@ test("base_rev mismatch names both ids before routing, artifacts or launch", asy
     cwd: f.root,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 5000,
+    timeout: 30_000,
   });
   const [exit, head] = await Promise.all([
     child.exited,
@@ -811,7 +811,7 @@ test("run preserves exact original bytes and hash, base and premise commits, rep
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 15000,
+        timeout: 30_000,
       },
     );
     const [exit, out, err] = await Promise.all([

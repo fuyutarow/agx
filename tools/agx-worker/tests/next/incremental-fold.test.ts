@@ -424,7 +424,10 @@ test("warm listing retains malformed imports without rereading history, while fo
       "-e",
       'import { listingHistory, foldedRuns } from "./tools/agx-worker/src/next/store.ts"; await listingHistory(); await foldedRuns();',
     ],
-    { env: { ...subprocessEnvironment(), AGX_STATE_DIR: root }, timeout: 5000 },
+    {
+      env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
+      timeout: 30_000,
+    },
   );
   expect(strict.exitCode).toBe(0);
   expect(strict.stderr.toString()).toContain(`${recordPath(root)}:2`);

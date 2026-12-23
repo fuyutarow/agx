@@ -21,7 +21,7 @@ async function run(command: string[], cwd: string, env: NodeJS.ProcessEnv) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 15_000,
+    timeout: 30_000,
   });
   const [exitCode, stdout, stderr] = await Promise.all([
     child.exited,

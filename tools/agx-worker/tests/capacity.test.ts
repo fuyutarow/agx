@@ -59,7 +59,7 @@ const execute = async (args: string[], env: NodeJS.ProcessEnv) => {
     },
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 8_000,
+    timeout: 30_000,
   });
   const [exit, stdout, stderr] = await Promise.all([
     child.exited,

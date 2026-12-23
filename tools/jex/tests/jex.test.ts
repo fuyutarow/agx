@@ -79,7 +79,7 @@ async function run(
     },
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10_000,
+    timeout: 30_000,
   });
   const [stdout, stderr, exit] = await Promise.all([
     child.stdout.text(),

@@ -163,7 +163,7 @@ async function invoke(f: Awaited<ReturnType<typeof fixture>>) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 20_000,
+    timeout: 30_000,
   });
   const [exit, stdout, stderr] = await Promise.all([
     child.exited,

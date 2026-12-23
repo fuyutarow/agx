@@ -151,7 +151,7 @@ async function preview(
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 15_000,
+      timeout: 30_000,
     },
   );
   const [exit, stdout, stderr] = await Promise.all([

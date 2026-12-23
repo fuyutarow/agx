@@ -1,12 +1,13 @@
 [check]
 alias = "c"
-description = "Every check a person runs before a push"
-depends = ["fmt:check", "lint", "test"]
+description = "Format, lint and every test file; release:publish asks for the pass it records. A push needs only the commit gate"
+depends = ["check:record"]
 
-["gate:land"]
+["check:record"]
 hide = true
-description = "The gate of a landing; the same as check"
-depends = ["check"]
+description = "Record that this content passed"
+depends = ["fmt:check", "lint", "test"]
+run = "bun tools/passed.ts record"
 
 ["hook:pre-commit"]
 hide = true

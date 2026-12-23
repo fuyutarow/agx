@@ -18,6 +18,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { cpus } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { contentOf, passedOf, writePassed } from "#tools/passed.ts";
 
 const root = join(import.meta.dir, "..");
 const recordDir = join(root, ".agent-state/test-run");
@@ -149,9 +150,18 @@ const share = (file: string): number => {
 // Longest by the clock first, unknown files before all: a file started at second 280 that waits
 // 60 s ends the run at 340 whatever else is done. Ordering by CPU time put exactly such files
 // last (three files that wait out a 60 s time box on 2 s of CPU ended the run of 2026-11-26).
-const files = (await testFiles()).toSorted((a, b) =>
-  cost(a) === cost(b) ? a.localeCompare(b) : cost(b) - cost(a),
-);
+const content = contentOf("@");
+const before = await passedOf(content);
+const all = await testFiles();
+const files = all
+  .filter((file) => !before.files.includes(file))
+  .toSorted((a, b) =>
+    cost(a) === cost(b) ? a.localeCompare(b) : cost(b) - cost(a),
+  );
+if (files.length < all.length)
+  process.stdout.write(
+    `${all.length - files.length} test files have passed on this content; running the other ${files.length}\n`,
+  );
 const started = performance.now();
 const outcomes = await runAll(
   files,
@@ -159,6 +169,16 @@ const outcomes = await runAll(
   share,
 );
 const failed = outcomes.filter((outcome) => outcome.exit !== 0);
+
+// An edit during the run means that nobody knows which content each file saw.
+if (contentOf("@") === content)
+  await writePassed(content, {
+    complete: before.complete && failed.length === 0,
+    files: all.filter((file) => failed.every((one) => one.file !== file)),
+    retried: [
+      ...new Set([...before.retried, ...failed.map((one) => one.file)]),
+    ].toSorted(),
+  });
 
 await rm(failedDir, { recursive: true, force: true });
 for (const outcome of failed) {

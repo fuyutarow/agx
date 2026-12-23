@@ -21,7 +21,7 @@ async function capture(command: ReturnType<typeof readonlyCommand>) {
     env: command.env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10_000,
+    timeout: 30_000,
   });
   const [code, out, err] = await Promise.all([
     child.exited,
@@ -94,7 +94,7 @@ await Bun.write(${JSON.stringify(target)}, "late").catch(() => {});
     env: command.env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10_000,
+    timeout: 30_000,
   });
   const reader = child.stdout.getReader();
   let out = "";

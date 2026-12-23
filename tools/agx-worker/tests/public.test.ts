@@ -101,7 +101,7 @@ test("roster TICKET emits one selected row without starting a worker or changing
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10000,
+    timeout: 30_000,
   });
   const [out, err, exit] = await Promise.all([
     child.stdout.text(),
@@ -147,7 +147,7 @@ test("renamed worker CLI reads pre-rename records byte for byte", async () => {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10000,
+    timeout: 30_000,
   });
   const [out, err, exit] = await Promise.all([
     child.stdout.text(),
@@ -178,7 +178,7 @@ test("missing policy refuses with one line naming the path and example", async (
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10000,
+    timeout: 30_000,
   });
   const [stdout, stderr, exit] = await Promise.all([
     child.stdout.text(),

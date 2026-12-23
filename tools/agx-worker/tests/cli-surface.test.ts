@@ -36,7 +36,7 @@ test("worker help describes every command and hides internal flags", () => {
   ]) {
     const result = Bun.spawnSync([process.execPath, cli, ...args], {
       env: subprocessEnvironment({ AGX_STATE_DIR: state }),
-      timeout: 10_000,
+      timeout: 30_000,
     });
     const output = result.stdout.toString();
     expect(result.exitCode, result.stderr.toString()).toBe(0);

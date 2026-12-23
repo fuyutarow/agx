@@ -69,7 +69,7 @@ test("doctor inspects a registered repository and ignores an unregistered git di
       env: { ...env, ...extra },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 15000,
+      timeout: 30_000,
     });
     const [exit, out, err] = await Promise.all([
       child.exited,

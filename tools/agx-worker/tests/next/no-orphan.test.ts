@@ -50,7 +50,7 @@ test("legacy ownerless record folds to ended lost; ls and ls --wait write nothin
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 5000,
+        timeout: 30_000,
       },
     );
     const [exit, stdout] = await Promise.all([

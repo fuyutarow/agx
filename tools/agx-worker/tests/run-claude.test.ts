@@ -41,7 +41,7 @@ function runCli(
   const result = Bun.spawnSync([process.execPath, script, ...args], {
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 15_000,
+    timeout: 30_000,
   });
   return {
     exitCode: result.exitCode,

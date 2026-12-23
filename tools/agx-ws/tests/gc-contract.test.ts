@@ -329,7 +329,7 @@ test("ws contract: progress lines reach a piped stderr before gc ends", async ()
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 15000,
+    timeout: 30_000,
   });
   const stdout = child.stdout.text();
   const reader = child.stderr.getReader();

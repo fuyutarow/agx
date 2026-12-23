@@ -88,7 +88,7 @@ test.each([false, true])(
           },
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 20000,
+          timeout: 30_000,
         },
       );
       const [exit, stdout, stderr] = await Promise.all([

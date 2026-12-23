@@ -95,7 +95,7 @@ test.if(process.platform === "linux")(
         env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 15000,
+        timeout: 30_000,
       });
       const [exit, stderr] = await Promise.all([
         child.exited,

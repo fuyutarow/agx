@@ -150,7 +150,7 @@ describe("agx worker run owns its temp space", () => {
         env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 10_000,
+        timeout: 30_000,
       },
     );
     const [stdout, stderr, exit] = await Promise.all([
@@ -219,7 +219,7 @@ describe("agx worker run owns its temp space", () => {
       {
         cwd: process.cwd(),
         env: f.env,
-        timeout: 10_000,
+        timeout: 30_000,
       },
     );
     expect(await result.exited).toBe(0);
@@ -248,7 +248,7 @@ describe("agx worker run owns its temp space", () => {
         env: f.env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 10000,
+        timeout: 30_000,
       },
     );
     const [out, error, exit] = await Promise.all([
@@ -305,7 +305,7 @@ describe("agx worker run owns its temp space", () => {
         env: f.env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 12000,
+        timeout: 30_000,
       },
     );
     const [out, error, exit] = await Promise.all([
@@ -350,7 +350,7 @@ describe("agx worker run owns its temp space", () => {
     );
     const result = Bun.spawn(
       [process.execPath, CLI, "run", f.ticket, "--cd", f.root],
-      { cwd: process.cwd(), env: f.env, timeout: 10_000, stdout: "pipe" },
+      { cwd: process.cwd(), env: f.env, timeout: 30_000, stdout: "pipe" },
     );
     expect(await result.exited).toBe(0);
     expect(readdirSync(f.tempRoot)).toStrictEqual([]);

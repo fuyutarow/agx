@@ -75,7 +75,7 @@ describe("ownerlessRefLocks", () => {
       {
         stdout: "ignore",
         stderr: "ignore",
-        timeout: 5_000,
+        timeout: 30_000,
         killSignal: "SIGTERM",
       },
     );

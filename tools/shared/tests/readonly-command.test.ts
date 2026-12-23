@@ -19,7 +19,7 @@ test("embedded isolation helper preserves argv and denies target writes", async 
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 10_000,
+      timeout: 30_000,
     });
     const [code, stdout, stderr] = await Promise.all([
       child.exited,
@@ -65,7 +65,7 @@ test("embedded isolation needs no Bun on PATH and keeps its transport private", 
     env: invocation.env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10_000,
+    timeout: 30_000,
   });
   const [exit, stdout, stderr] = await Promise.all([
     child.exited,

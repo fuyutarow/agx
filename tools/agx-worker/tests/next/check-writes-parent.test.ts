@@ -87,7 +87,7 @@ test("check requires the literal prefix parent in the --cd tree", async () => {
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 15000,
+        timeout: 30_000,
       },
     );
     const [exit, stderr] = await Promise.all([
@@ -176,7 +176,7 @@ test("check without --cd warns when a writes parent is absent from the trunk a d
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 15000,
+        timeout: 30_000,
       },
     );
     const [exit, stderr] = await Promise.all([

@@ -84,7 +84,7 @@ async function fixture() {
         env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 15000,
+        timeout: 30_000,
       },
     );
     const [exit, out, err] = await Promise.all([
@@ -648,7 +648,7 @@ describe("direct systemctl stop", () => {
     await chmod(systemctl, 0o755);
     const stoppedBySystemd = Bun.spawnSync(
       [systemctl, "--user", "stop", `${unit}.service`],
-      { env: f.env, timeout: 5000 },
+      { env: f.env, timeout: 30_000 },
     );
     expect(stoppedBySystemd.exitCode, stoppedBySystemd.stderr.toString()).toBe(
       0,

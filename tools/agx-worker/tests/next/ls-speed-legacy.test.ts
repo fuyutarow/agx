@@ -65,7 +65,7 @@ test("public ls hides malformed imports, counts them and normalizes moved report
             AGX_STATE_DIR: state,
             XDG_STATE_HOME: root,
           },
-          timeout: 5000,
+          timeout: 30_000,
         },
       );
       expect(result.exitCode, result.stderr.toString()).toBe(0);

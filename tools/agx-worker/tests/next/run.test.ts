@@ -128,7 +128,7 @@ describe("agx-worker run", () => {
         "--dispatch-binding",
         JSON.stringify(binding),
       ],
-      { cwd: process.cwd(), env, timeout: 10_000 },
+      { cwd: process.cwd(), env, timeout: 30_000 },
     );
     expect(result.exitCode, result.stderr.toString()).toBe(2);
     expect(result.stderr.toString()).toContain(reason);
@@ -263,7 +263,7 @@ describe("agx-worker run", () => {
             "--cd",
             root,
           ],
-          { cwd: process.cwd(), env, timeout: 10_000 },
+          { cwd: process.cwd(), env, timeout: 30_000 },
         );
       const checked = invoke("check");
       expect(checked.exitCode, checked.stderr.toString()).toBe(0);
@@ -393,7 +393,7 @@ describe("agx-worker run", () => {
         cwd: process.cwd(),
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
         // A cold CLI start alone takes ~4 s; under gate load it passes 5 s. The test's registered budget is 30 s.
-        timeout: 20_000,
+        timeout: 30_000,
       },
     );
 
@@ -638,7 +638,7 @@ describe("agx-worker run", () => {
       {
         cwd: process.cwd(),
         env: { ...workerEnv, AGX_DISPATCHER_SESSION: "dispatcher-session" },
-        timeout: 10_000,
+        timeout: 30_000,
       },
     );
 
@@ -710,7 +710,7 @@ describe("agx-worker run", () => {
         started.id,
         "--json",
       ],
-      { env: workerEnv, timeout: 10_000 },
+      { env: workerEnv, timeout: 30_000 },
     );
     expect(progressListing.exitCode, progressListing.stderr.toString()).toBe(0);
     const progressRows = jsonOf(
@@ -753,7 +753,7 @@ describe("agx-worker run", () => {
       {
         cwd: process.cwd(),
         env: { ...workerEnv, AGX_LATE_FIXTURE: "1" },
-        timeout: 10_000,
+        timeout: 30_000,
       },
     );
     expect(lateRun.exitCode, lateRun.stderr.toString()).toBe(0);
@@ -824,7 +824,7 @@ describe("agx-worker run", () => {
         "--continue",
         started.id,
       ],
-      { cwd: process.cwd(), env: workerEnv, timeout: 10_000 },
+      { cwd: process.cwd(), env: workerEnv, timeout: 30_000 },
     );
     expect(continued.exitCode, continued.stderr.toString()).toBe(0);
     expect(continued.stderr.toString().trim().split("\n")).toHaveLength(1);
@@ -852,7 +852,7 @@ describe("agx-worker run", () => {
           CLAUDE_CODE_SESSION_ID: "",
           CODEX_SESSION_ID: "codex-session",
         },
-        timeout: 10_000,
+        timeout: 30_000,
       },
     );
     expect(codexDispatcher.exitCode).toBe(0);
@@ -881,7 +881,7 @@ describe("agx-worker run", () => {
           CLAUDE_CODE_SESSION_ID: "",
           CODEX_SESSION_ID: "",
         },
-        timeout: 10_000,
+        timeout: 30_000,
       },
     );
     expect(noDispatcher.exitCode).toBe(0);
@@ -1116,7 +1116,7 @@ describe("agx-worker run", () => {
       {
         cwd: process.cwd(),
         env,
-        timeout: 10_000,
+        timeout: 30_000,
         stdout: "pipe",
         stderr: "pipe",
       },

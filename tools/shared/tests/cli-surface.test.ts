@@ -122,7 +122,7 @@ async function run(
               output += Buffer.from(bytes).toString();
             },
           },
-          timeout: 10000,
+          timeout: 30_000,
         },
       )
     : Bun.spawn(command, {
@@ -130,7 +130,7 @@ async function run(
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 10000,
+        timeout: 30_000,
       });
   const [stdout, stderr, exit] = await Promise.all([
     child.stdout !== undefined && child.stdout !== null

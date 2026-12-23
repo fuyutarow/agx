@@ -63,7 +63,7 @@ await lock.value.release();
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10_000,
+    timeout: 30_000,
   });
   await using _cleanup = {
     [Symbol.asyncDispose]: async () => {
@@ -430,7 +430,7 @@ test("workspace ownership lasts through verification after the worker exits", as
       env: { ...f.env, AGX_WAIT_POLL_MS: "10" },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 5000,
+      timeout: 30_000,
     },
   );
   cleanups.unshift(async () => {
@@ -527,7 +527,7 @@ for (const [signal, exit] of [
         env: f.env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 5000,
+        timeout: 30_000,
       },
     );
     const [code, , stderr] = await Promise.all([

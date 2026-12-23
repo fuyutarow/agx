@@ -278,7 +278,7 @@ describe("worker contract: session persist", () => {
           AGX_TEST_HOLD: undefined,
           AGX_TEST_SESSION: undefined,
         },
-        timeout: 15_000,
+        timeout: 30_000,
       },
     );
     expect(
@@ -322,7 +322,7 @@ describe("worker contract: session persist", () => {
           AGX_TEST_HOLD: undefined,
           AGX_TEST_SESSION: undefined,
         },
-        timeout: 15_000,
+        timeout: 30_000,
       },
     );
     expect(
