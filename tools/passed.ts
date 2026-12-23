@@ -1,6 +1,7 @@
 // What has passed, by the content of the tree. `check` records it and release:publish asks for it, so nobody receives a
-// release that was not tested. A push does not ask: the tests take minutes, and the commit gate has checked types and rules. The key is the content, not the commit: a new message keeps the pass, an edit
-// loses it, and a file that failed under load is run again alone on the same content.
+// release that was not tested. A push does not ask: the tests take minutes, and push:check covers types and rules. The key
+// is the content, not the commit: a new message keeps the pass, an edit loses it, and a file that failed under load is run
+// again alone on the same content.
 //
 //   bun tools/passed.ts record          the last step of `check`: fmt:check, lint and every test file have passed
 //   bun tools/passed.ts require <rev>   exit 1 unless the tree of <rev> has that record

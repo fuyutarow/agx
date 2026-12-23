@@ -344,7 +344,8 @@ function reportJjTokens(
       continue;
     }
     let explanation = "the alpha bookmark has no guarded push entrypoint";
-    if (token === "commit") explanation = "every commit skips hook:pre-commit";
+    if (token === "commit")
+      explanation = "a commit records whatever the working copy holds";
     else if (token === "pull")
       explanation = "a fetch never runs hook:post-merge";
     process.stdout.write(

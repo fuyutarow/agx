@@ -54,8 +54,15 @@ An optional legacy member argument to `release:version` still applies the whole
 suite. No pending changesets or malformed inputs refuse before writes.
 Repeated preparation before a release tag retains one pending suite section.
 
-Review and commit these changes through the normal repository workflow before
-publishing. Release commands never commit.
+Release commands never commit. Review the changes, then:
+
+```sh
+mise run commit -- -m 'Release suite <version>' <path>...
+mise run push  # moves alpha; release:publish requires HEAD to be alpha
+mise run check # every test on that content; release:publish asks for this pass
+```
+
+Check after the push, because a push that rebases changes the content.
 
 ## Build and preview
 
