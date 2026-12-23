@@ -1,11 +1,15 @@
 // agx's on-disk paths and progress state. The shared active-marker contract lives in tools/shared;
 // agx validates writes here through its re-export and statusline/hooks use its reader schema.
 // Outside the repo by design: briefs and picks may be private. Zero-dep beyond the repo's zod bundle.
+import {
+  onPath,
+  onPathAsync,
+  type PathError,
+  PathMissing,
+} from "@agx/shared/system.ts";
 import { renameSync, writeFileSync } from "node:fs";
 import { lstat, readdir } from "node:fs/promises";
-import { fromPromise } from "neverthrow";
 
-import { fromThrowable } from "neverthrow";
 import { z } from "@agx/shared/zod.ts";
 import {
   ACTIVE_MARKER_SCHEMA,
@@ -36,26 +40,21 @@ type LegacyLandStatus = {
   reason: string;
 };
 
-const legacyLandRefusal = (cause: unknown): LegacyLandStatus => {
-  const error = z.object({ code: z.string() }).safeParse(cause);
-  return {
-    present: null,
-    status: "refused",
-    reason: `cannot inspect state directory: ${error.success ? error.data.code : "unknown error"}`,
-  };
-};
+const legacyLandRefusal = (error: PathError): LegacyLandStatus => ({
+  present: null,
+  status: "refused",
+  reason: `cannot inspect state directory: ${error.code}`,
+});
 
 /** Presence only: never read journals, create state, or infer migration completion. */
 export async function legacyLandStatus(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<LegacyLandStatus> {
   const root = stateDir(env);
-  const rootEntry = await fromPromise(lstat(root), (error) => error);
+  const rootEntry = await onPathAsync(root, async () => lstat(root));
   if (rootEntry.isErr()) {
-    const missing = z
-      .object({ code: z.literal("ENOENT") })
-      .safeParse(rootEntry.error);
-    if (!missing.success) return legacyLandRefusal(rootEntry.error);
+    if (!PathMissing.is(rootEntry.error))
+      return legacyLandRefusal(rootEntry.error);
     return {
       present: false,
       status: "absent",
@@ -64,7 +63,7 @@ export async function legacyLandStatus(
   }
   // Listing distinguishes unreadable state from an absent land entry. A dangling
   // state symlink or a non-directory state path also refuses inspection.
-  const entries = await fromPromise(readdir(root), (error) => error);
+  const entries = await onPathAsync(root, async () => readdir(root));
   if (entries.isErr()) return legacyLandRefusal(entries.error);
   if (entries.value.includes("land"))
     return {
@@ -84,10 +83,10 @@ export function writeActiveMarker(path: string, active: Active): boolean {
   const parsed = ActiveWriterSchema.safeParse(active);
   if (!parsed.success) return false;
   const tmp = `${path}.${process.pid}.tmp`;
-  return fromThrowable(() => {
+  return onPath(path, () => {
     writeFileSync(tmp, JSON.stringify(parsed.data));
     renameSync(tmp, path);
-  })().isOk();
+  }).isOk();
 }
 
 // A brief's dispatch declaration (CLAUDE.md: every dispatch declares its resource class) is the

@@ -1,4 +1,4 @@
-import { fromThrowable } from "neverthrow";
+import { parseToml } from "@agx/shared/system.ts";
 import { z } from "@agx/shared/zod.ts";
 import { CapabilitySchema, EffortSchema, capabilityTags } from "#src/ticket.ts";
 import { PREMISE_KINDS } from "#src/premises.ts";
@@ -103,11 +103,6 @@ export type ParsedNextTicket =
     }
   | { success: false; reason: string; reasons?: string[]; intake?: string[] };
 
-const parseToml = fromThrowable(
-  (text: string): unknown => Bun.TOML.parse(text),
-  (error) => (error instanceof Error ? error.message : String(error)),
-);
-
 const rowOf = (value: unknown): Record<string, unknown> | undefined => {
   const parsed = z.record(z.string(), z.unknown()).safeParse(value);
   return parsed.success ? parsed.data : undefined;
@@ -127,7 +122,10 @@ export function parseNextTicket(
     return { success: false, reason: "ticket front matter is not closed" };
   const decoded = parseToml(lines.slice(1, closing).join("\n"));
   if (decoded.isErr())
-    return { success: false, reason: `invalid ticket TOML: ${decoded.error}` };
+    return {
+      success: false,
+      reason: `invalid ticket TOML: ${decoded.error.message}`,
+    };
   const fields = z.record(z.string(), z.unknown()).safeParse(decoded.value);
   if (!fields.success)
     return {

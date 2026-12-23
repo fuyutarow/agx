@@ -1,9 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm, readdir, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { lossEvidence, leaseFor } from "#src/next/lease.ts";
+import type { ListedRun } from "#src/next/run-state.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const roots: string[] = [];
@@ -73,66 +74,14 @@ test("legacy ownerless record folds to ended lost; ls and ls --wait write nothin
   }
 });
 
-test("tsc accepts the closed state and rejects constructing orphaned", async () => {
-  const root = await scratch();
-  const fixture = join(root, "run-state.ts");
-  const compiler = [
-    "bunx",
-    "--bun",
-    "--package",
-    "typescript@5.9.3",
-    "tsc",
-    "--noEmit",
-    "--strict",
-    "--skipLibCheck",
-    "--target",
-    "esnext",
-    "--module",
-    "preserve",
-    "--moduleResolution",
-    "bundler",
-    "--allowImportingTsExtensions",
-    "--types",
-    "bun",
-    "--typeRoots",
-    resolve("node_modules/@types"),
-    fixture,
+test("the run type accepts ended lost and refuses orphaned", () => {
+  const states = (base: ListedRun): ListedRun[] => [
+    { ...base, state: "ended", outcome: "lost" },
+    // @ts-expect-error -- the repository's type check fails here if "orphaned" becomes a run state again.
+    { ...base, state: "orphaned" },
   ];
-  const compile = async () => {
-    const child = Bun.spawn(compiler, {
-      env: {
-        ...subprocessEnvironment(),
-        BUN_TMPDIR: root,
-        BUN_INSTALL: root,
-        BUN_INSTALL_CACHE_DIR: root + "/cache",
-      },
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 60000,
-    });
-    const [exit, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    return { exit, output: stdout + stderr };
-  };
-  const header = `import type { ListedRun } from ${JSON.stringify(resolve("tools/agx-worker/src/next/run-state.ts"))};\ndeclare const base: ListedRun;\n`;
-  await Bun.write(
-    fixture,
-    `${header}const run: ListedRun = { ...base, state: "ended", outcome: "lost" };\n`,
-  );
-  const good = await compile();
-  expect(good.output).not.toContain("error TS");
-  expect(good.exit).toBe(0);
-  await Bun.write(
-    fixture,
-    `${header}const run: ListedRun = { ...base, state: "orphaned" };\n`,
-  );
-  const bad = await compile();
-  expect(bad.exit).toBe(2);
-  expect(bad.output).toContain("Type '\"orphaned\"' is not assignable");
-}, 120000);
+  expect(states).toBeFunction();
+});
 
 test("derived loss includes the recorded systemd unit Result", async () => {
   const root = await scratch();

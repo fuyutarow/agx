@@ -1,8 +1,8 @@
+import { onPath, PathMissing, sendSignal } from "@agx/shared/system.ts";
 import {
   newRoutingAudit,
   recordRoutingPick,
 } from "#src/next/routing-events.ts";
-import { fromThrowable } from "neverthrow";
 import {
   appendFileSync,
   existsSync,
@@ -701,20 +701,20 @@ async function runUnguarded(flags: Flags): Promise<number> {
     if (!existsSync(runTempDir(endedId))) continue;
     const lifetime = recordedLifetime(endedId);
     if (lifetime.state === "ended")
-      freeRunTemp(lifetime).mapErr((error) =>
-        process.stderr.write(`${error}\n`),
-      );
+      freeRunTemp(lifetime).tapError((error) => {
+        process.stderr.write(`${error.message}\n`);
+      });
   }
   const made = createRunTemp(id);
-  if (made.isErr()) return exitWithError(`${made.error}\n`, 1);
+  if (made.isErr()) return exitWithError(`${made.error.message}\n`, 1);
   const temp = made.value;
   Object.assign(process.env, temp.env);
   const cleanupTemp = () => {
     const lifetime = recordedLifetime(id);
     if (lifetime.state === "ended")
-      freeRunTemp(lifetime).mapErr((error) =>
-        process.stderr.write(`${error}\n`),
-      );
+      freeRunTemp(lifetime).tapError((error) => {
+        process.stderr.write(`${error.message}\n`);
+      });
   };
   process.on("exit", cleanupTemp);
   const runDir = resolve(stateDir(), "runs", id);
@@ -754,9 +754,9 @@ async function runUnguarded(flags: Flags): Promise<number> {
     | undefined;
   let stoppedRound = 0;
   const vendorSessionFromProgress = (): string | undefined => {
-    const progress = fromThrowable(() =>
+    const progress = onPath(activeProgressPath, () =>
       readFileSync(activeProgressPath, "utf8"),
-    )();
+    );
     if (progress.isErr()) return undefined;
     const parsed = jsonOf(
       z.looseObject({ session: z.string().optional() }),
@@ -788,8 +788,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
     killWorker?.();
     if (activeVerify !== undefined) {
       const { cmd, log_path, child } = activeVerify;
-      if (process.platform !== "win32")
-        fromThrowable(() => process.kill(-child.pid, "SIGKILL"))();
+      if (process.platform !== "win32") sendSignal(-child.pid, "SIGKILL");
       child.kill("SIGKILL");
       verifyProgress.push({ cmd, log_path, exit: code, kind: "interrupted" });
       activeVerify = undefined;
@@ -1213,8 +1212,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
   killWorker = () => {
     const child = activeChild;
     if (child === undefined) return;
-    if (process.platform !== "win32")
-      fromThrowable(() => process.kill(-child.pid, "SIGKILL"))();
+    if (process.platform !== "win32") sendSignal(-child.pid, "SIGKILL");
     child.kill("SIGKILL");
   };
   process.on("exit", killWorker);
@@ -1755,12 +1753,11 @@ async function reclaimAfterJudge(root: string): Promise<void> {
       ? join(process.env.HOME ?? homedir(), ".config")
       : configured;
   const directory = join(config, "agx", "run-pins.d");
-  const listing = fromThrowable(() => readdirSync(directory))();
+  const listing = onPath(directory, () => readdirSync(directory));
   if (listing.isErr()) {
-    const parsed = z.object({ code: z.string() }).safeParse(listing.error);
-    if (!parsed.success || parsed.data.code !== "ENOENT")
+    if (!PathMissing.is(listing.error))
       process.stderr.write(
-        `stopped at automatic reclaim: ${String(listing.error)}\n`,
+        `stopped at automatic reclaim: ${listing.error.message}\n`,
       );
     return;
   }
@@ -1796,7 +1793,7 @@ async function reclaimAfterJudge(root: string): Promise<void> {
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
-      fromThrowable(() => process.kill(-child.pid, "SIGKILL"))().mapErr(() => {
+      sendSignal(-child.pid, "SIGKILL").tapError(() => {
         child.kill("SIGKILL");
       });
     }, 3000);

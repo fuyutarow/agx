@@ -6,14 +6,14 @@ import {
   realpathSync,
 } from "node:fs";
 import { dirname, join, isAbsolute, relative, resolve, sep } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath, parseInstant, startCommand } from "@agx/shared/system.ts";
 import { foldedRuns, stateDir } from "#src/next/store.ts";
 export { measureRunDir } from "#src/next/run-state.ts";
 
 const epoch = (at: string | null) =>
-  fromThrowable(
-    () => Temporal.Instant.from(at ?? "").epochMilliseconds,
-  )().unwrapOr(Infinity);
+  parseInstant(at ?? "")
+    .map((instant) => instant.epochMilliseconds)
+    .unwrapOr(Infinity);
 const automaticSummary = (automatic: boolean, moved: number, total: number) => {
   if (automatic && moved > 0)
     process.stderr.write(
@@ -46,10 +46,10 @@ function reportFailure(id: string, error: string): number {
 }
 
 function removePaths(id: string, paths: string[]): number {
-  const proc = fromThrowable(() =>
+  const proc = startCommand("rip", () =>
     Bun.spawnSync(["rip", ...paths], { stdout: "pipe", stderr: "pipe" }),
-  )();
-  if (proc.isErr()) return reportFailure(id, String(proc.error));
+  );
+  if (proc.isErr()) return reportFailure(id, proc.error.message);
   return proc.value.exitCode === 0
     ? 0
     : reportFailure(id, proc.value.stderr.toString());
@@ -60,7 +60,7 @@ function canonical(path: string): string {
   let probe = absolute;
   for (;;) {
     const current = probe;
-    const actual = fromThrowable(() => realpathSync(current))();
+    const actual = onPath(current, () => realpathSync(current));
     if (actual.isOk()) return resolve(actual.value, relative(probe, absolute));
     const parent = dirname(probe);
     if (parent === probe) return absolute;
@@ -85,7 +85,7 @@ function inside(dir: string, path: string): boolean {
 }
 
 function inspectRun(dir: string, id: string) {
-  return fromThrowable(() => {
+  return onPath(dir, () => {
     const names = lstatSync(dir).isDirectory() ? readdirSync(dir) : [];
     const paths = names
       .filter((name) => {
@@ -112,7 +112,7 @@ function inspectRun(dir: string, id: string) {
     };
     for (const path of paths) walk(path);
     return { paths, entries };
-  })();
+  });
 }
 
 export async function reclaimRuns(
@@ -136,10 +136,10 @@ export async function reclaimRuns(
     );
     return 2;
   }
-  const pins = fromThrowable(() => pinsFromFiles(pinFiles))();
+  const pins = onPath(pinFiles.join(", "), () => pinsFromFiles(pinFiles));
   if (pins.isErr()) {
     process.stderr.write(
-      `agx worker reclaim-runs: cannot read pins: ${String(pins.error)}\n`,
+      `agx worker reclaim-runs: cannot read pins: ${pins.error.message}\n`,
     );
     return 2;
   }
@@ -175,9 +175,9 @@ export async function reclaimRuns(
       run.ended_at === null ||
       run.judgment === null ||
       !(
-        fromThrowable(
-          () => Temporal.Instant.from(run.ended_at ?? "").epochMilliseconds,
-        )().unwrapOr(Infinity) < cutoff
+        parseInstant(run.ended_at ?? "")
+          .map((instant) => instant.epochMilliseconds)
+          .unwrapOr(Infinity) < cutoff
       )
     )
       continue;
@@ -197,7 +197,7 @@ export async function reclaimRuns(
     if (inspected.isErr()) {
       skipped++;
       rows.push([run.id, "skipped"]);
-      process.stderr.write(`${run.id}: skipped: ${String(inspected.error)}\n`);
+      process.stderr.write(`${run.id}: skipped: ${inspected.error.message}\n`);
       continue;
     }
     let bytes = 0;

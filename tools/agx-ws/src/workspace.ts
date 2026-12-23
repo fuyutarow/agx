@@ -1,6 +1,7 @@
 // Run-workspace lifecycle: add, rm, gc. Repository policy comes from shared agx.toml config.
 // Explicit GC observations publish the owner-written verdict inventory for small-file readers.
 // Store locks and foreground waiter markers are transient and removed on completion.
+import { onPath, parseInstant } from "@agx/shared/system.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
@@ -44,7 +45,6 @@ import {
   writeGcOrder,
 } from "#src/gc-order.ts";
 import { indexedWorkspaces } from "#src/workspace-index.ts";
-import { fromThrowable } from "neverthrow";
 import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
 import { jjWorkspace, refLocks } from "#src/jj-workspace.ts";
 import { withWorkspaceLock } from "#src/lock.ts";
@@ -317,9 +317,9 @@ export function common(repo: Repo, readonly = false): Attempt<void> {
   if (Bun.which("jj") === null)
     return bad("jj is not on PATH: mise run install:tools");
   if (!readonly) {
-    const writable = fromThrowable(() => {
+    const writable = onPath(repo.parent, () => {
       accessSync(repo.parent, constants.W_OK);
-    })();
+    });
     if (writable.isErr())
       return bad(
         `${repo.parent} is not writable: the store lock and ${repo.name}.ws live there`,
@@ -478,7 +478,9 @@ export function pidsInside(dir: string): number[] {
   return readdirSync("/proc")
     .filter((entry) => /^\d+$/u.test(entry))
     .filter((entry) => {
-      const cwd = fromThrowable(() => readlinkSync(`/proc/${entry}/cwd`))();
+      const cwd = onPath(`/proc/${entry}/cwd`, () =>
+        readlinkSync(`/proc/${entry}/cwd`),
+      );
       return cwd.isOk() && inside(cwd.value);
     })
     .map(Number);
@@ -490,6 +492,9 @@ function busy(dir: string): string | undefined {
     ? undefined
     : `processes are working inside ${dir} (pid ${pids.join(", ")})`;
 }
+
+const isMissingPath = (error: unknown): boolean =>
+  z.object({ code: z.literal("ENOENT") }).safeParse(error).success;
 
 /** Recognize local metadata/revision loss without relabeling conflicts or ordinary query errors. */
 function brokenWorkspaceReason(error: unknown): string | undefined {
@@ -1426,9 +1431,9 @@ function runRemovalReason(
   if (lineage.length > 0 && leaves.length === 0)
     return "cyclic run lineage; keep";
   const dates = leaves.map((r) =>
-    fromThrowable(
-      () => Temporal.Instant.from(r.started_at ?? "").epochMilliseconds,
-    )().unwrapOr(Number.NaN),
+    parseInstant(r.started_at ?? "")
+      .map((at) => at.epochMilliseconds)
+      .unwrapOr(Number.NaN),
   );
   const latest = dates.every((date) => Number.isFinite(date))
     ? leaves.filter((_, i) => dates[i] === Math.max(...dates))
@@ -1522,7 +1527,7 @@ const realCache = new Map<string, string>();
 export function realOr(path: string): string {
   const cached = realCache.get(path);
   if (cached !== undefined) return cached;
-  const real = fromThrowable(() => realpathSync(path))();
+  const real = onPath(path, () => realpathSync(path));
   const resolved = real.isOk() ? real.value : path;
   realCache.set(path, resolved);
   return resolved;
@@ -1961,9 +1966,7 @@ async function verifyMissingWorkspaceForget(
   const directory = await attempt(() => lstat(missing.dir));
   if (directory.ok)
     return bad("workspace directory reappeared before forgetting");
-  if (
-    !z.object({ code: z.literal("ENOENT") }).safeParse(directory.error).success
-  )
+  if (!isMissingPath(directory.error))
     return bad("cannot confirm missing workspace directory: " + msg(directory));
 
   const current = await workspaces(repo);
@@ -2751,7 +2754,7 @@ async function classifyGc(
         record.outcome === undefined
       )
         return false;
-      const ended = fromThrowable(() => Temporal.Instant.from(endedAt))();
+      const ended = parseInstant(endedAt);
       return ended.isOk() && ended.value.epochMilliseconds < abandonedCutoff;
     });
   const abandonedReason = `all runs ended without acceptance over 24h ago: ${localRuns.map((record) => `${record.id} (${record.outcome})`).join(", ")}`;
@@ -3099,7 +3102,7 @@ export async function classify(
         r.outcome === undefined
       )
         return false;
-      const ended = fromThrowable(() => Temporal.Instant.from(endedAt))();
+      const ended = parseInstant(endedAt);
       return ended.isOk() && ended.value.epochMilliseconds < cutoff;
     })
   )
@@ -3793,8 +3796,7 @@ export async function gc(options: GcOptions): Promise<Attempt<GcResult>> {
       const missingDirectory =
         directoryInfo !== undefined &&
         !directoryInfo.ok &&
-        z.object({ code: z.literal("ENOENT") }).safeParse(directoryInfo.error)
-          .success;
+        isMissingPath(directoryInfo.error);
       const landLock =
         missingDirectory && land !== undefined
           ? await landLockStatus(land)
@@ -4547,12 +4549,12 @@ async function harvestPaths(
     )
       continue;
     const info = await lstat(join(dir, entry.name));
-    const started = fromThrowable(
-      () => Temporal.Instant.from(run.started_at ?? "").epochMilliseconds,
-    )().unwrapOr(Number.NaN);
-    const ended = fromThrowable(
-      () => Temporal.Instant.from(run.ended_at ?? "").epochMilliseconds,
-    )().unwrapOr(Number.NaN);
+    const started = parseInstant(run.started_at ?? "")
+      .map((at) => at.epochMilliseconds)
+      .unwrapOr(Number.NaN);
+    const ended = parseInstant(run.ended_at ?? "")
+      .map((at) => at.epochMilliseconds)
+      .unwrapOr(Number.NaN);
     if (Number.isFinite(started) && info.mtimeMs < started) continue;
     if (Number.isFinite(ended) && info.mtimeMs > ended) continue;
     paths.add(entry.name);

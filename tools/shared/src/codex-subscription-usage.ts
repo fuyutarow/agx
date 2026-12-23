@@ -1,6 +1,6 @@
 import { open, readdir, stat, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { parseInstant } from "#src/system.ts";
 import { jsonOf, z } from "#src/zod.ts";
 import type { SubscriptionUsageWindow } from "#src/subscription-usage.ts";
 
@@ -48,9 +48,9 @@ function fromLine(
   const eventTime =
     timestamp === undefined
       ? Math.floor(mtimeMs)
-      : fromThrowable(
-          () => Temporal.Instant.from(timestamp).epochMilliseconds,
-        )().unwrapOr(undefined);
+      : parseInstant(timestamp)
+          .map((at) => at.epochMilliseconds)
+          .unwrapOr(undefined);
   if (eventTime === undefined || eventTime > nowMs) return undefined;
   const measuredAt = Math.min(Math.floor(mtimeMs), eventTime);
   if (nowMs - measuredAt > maxAgeMs) return undefined;

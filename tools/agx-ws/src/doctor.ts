@@ -16,7 +16,7 @@ import {
   type Workspace,
 } from "#src/workspace.ts";
 import { readConfig } from "#src/config.ts";
-import { fromThrowable } from "neverthrow";
+import { parseInstant } from "@agx/shared/system.ts";
 import { attempt, errorMessage, type Attempt } from "@agx/shared/attempt.ts";
 
 const bad = (message: string): Attempt<never> => ({
@@ -165,9 +165,9 @@ export async function doctorSummaries() {
           )),
     );
     const dates = runs.flatMap((run) => {
-      const parsed = fromThrowable(
-        () => Temporal.Instant.from(run.ended_at ?? "").epochMilliseconds,
-      )();
+      const parsed = parseInstant(run.ended_at ?? "").map(
+        (at) => at.epochMilliseconds,
+      );
       return parsed.isOk() ? [parsed.value] : [];
     });
     const age =

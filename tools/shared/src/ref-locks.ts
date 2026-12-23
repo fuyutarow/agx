@@ -8,7 +8,7 @@ import {
   statSync,
 } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "#src/system.ts";
 
 export const REF_LOCK_STALE_MS = 60_000;
 
@@ -55,7 +55,7 @@ function refLockPaths(gitDir: string): string[] {
 }
 
 function fdPointsTo(fdPath: string, target: string): boolean {
-  const link = fromThrowable(() => readlinkSync(fdPath))();
+  const link = onPath(fdPath, () => readlinkSync(fdPath));
   if (link.isErr()) return false;
   const held = link.value.replace(/ \(deleted\)$/u, "");
   return resolve(held) === target;
@@ -63,7 +63,7 @@ function fdPointsTo(fdPath: string, target: string): boolean {
 
 function processHoldsPath(pidDir: string, target: string): boolean {
   const fds = join(pidDir, "fd");
-  const entries = fromThrowable(() => readdirSync(fds))();
+  const entries = onPath(fds, () => readdirSync(fds));
   if (entries.isErr()) return false;
   return entries.value.some((fd) => fdPointsTo(join(fds, fd), target));
 }

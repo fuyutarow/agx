@@ -20,7 +20,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "neverthrow": "8.2.0",
     "zod": "4.6.5"
   },
   "devDependencies": {

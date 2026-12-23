@@ -63,9 +63,9 @@ async function main() {
     },
   );
   if (result.isErr()) {
-    process.stderr.write(`FATAL: ${result.error}\n`);
+    process.stderr.write(`FATAL: ${result.error.message}\n`);
     process.exitCode = /^(asset-wait|formula-wait|brew|verify) /u.test(
-      result.error,
+      result.error.message,
     )
       ? 1
       : 2;

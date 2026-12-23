@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 const roots: string[] = [];
@@ -219,9 +219,9 @@ test("timeout kills a fake vendor descendant holding output pipes", async () => 
   // A killed child can briefly remain a zombie until its parent is reaped.
   let dead = false;
   for (let i = 0; i < 20; i++) {
-    const state = fromThrowable(() =>
+    const state = onPath(`/proc/${pid}/stat`, () =>
       readFileSync(`/proc/${pid}/stat`, "utf8"),
-    )();
+    );
     if (state.isErr() || state.value.includes(") Z ")) {
       dead = true;
       break;

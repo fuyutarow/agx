@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath, ProcessGone, sendSignal } from "#src/system.ts";
 import { jsonOf, z } from "#src/zod.ts";
 
 const HolderSchema = z.looseObject({
@@ -26,7 +26,9 @@ const ownerFile = (lock: string): string => join(lock, "owner.json");
 
 /** The holder recorded in `lock`, or undefined (none, or still being written). */
 export function holderOf(lock: string): Holder | undefined {
-  const text = fromThrowable(() => readFileSync(ownerFile(lock), "utf8"))();
+  const text = onPath(ownerFile(lock), () =>
+    readFileSync(ownerFile(lock), "utf8"),
+  );
   if (text.isErr()) return undefined;
   const parsed = jsonOf(HolderSchema).safeParse(text.value);
   return parsed.success ? parsed.data : undefined;
@@ -34,10 +36,8 @@ export function holderOf(lock: string): Holder | undefined {
 
 /** Is `pid` a live process on this host? Signal 0 probes without signalling; EPERM = alive. */
 export function pidAlive(pid: number): boolean {
-  const probe = fromThrowable(() => process.kill(pid, 0))();
-  if (probe.isOk()) return true;
-  const parsed = z.object({ code: z.string() }).safeParse(probe.error);
-  return parsed.success && parsed.data.code === "EPERM";
+  const probe = sendSignal(pid, 0);
+  return probe.isOk() || !ProcessGone.is(probe.error);
 }
 
 /** A lock whose holder is dead (same host), or that has had no holder for `graceMs`. */
@@ -45,7 +45,7 @@ export function isStale(lock: string, host: string, graceMs: number): boolean {
   const holder = holderOf(lock);
   if (holder !== undefined)
     return holder.host === host && !pidAlive(holder.pid);
-  const stat = fromThrowable(() => statSync(lock))();
+  const stat = onPath(lock, () => statSync(lock));
   return (
     stat.isOk() &&
     Temporal.Now.instant().epochMilliseconds - stat.value.mtimeMs > graceMs
@@ -65,9 +65,9 @@ export function tryAcquire(
   mkdirSync(dirname(lock), { recursive: true });
   if (isStale(lock, me.host, graceMs))
     rmSync(lock, { recursive: true, force: true });
-  const made = fromThrowable(() => {
+  const made = onPath(lock, () => {
     mkdirSync(lock, { mode: 0o700 });
-  })();
+  });
   if (made.isErr()) return { ok: false, holder: holderOf(lock) };
   writeFileSync(ownerFile(lock), `${JSON.stringify(me)}\n`, { mode: 0o600 });
   return {

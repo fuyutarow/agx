@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { stat } from "node:fs/promises";
 import { cli as cleyeCli } from "cleye";
 import { standardCli } from "@agx/shared/cli.ts";
-import { fromThrowable } from "neverthrow";
+import { parseInstant } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import pkg from "#package.json" with { type: "json" };
 
@@ -175,9 +175,9 @@ async function readActions(
         run.workspace === repo ||
         run.workspace.startsWith(`${repo}/`) ||
         run.workspace.startsWith(`${repo}.ws/`));
-    const endedAt = fromThrowable(
-      () => Temporal.Instant.from(run.ended_at ?? "").epochMilliseconds,
-    )().unwrapOr(Number.NaN);
+    const endedAt = parseInstant(run.ended_at ?? "")
+      .map((at) => at.epochMilliseconds)
+      .unwrapOr(Number.NaN);
     const recent = endedAt >= cutoff && endedAt <= now;
     if (run.judgment === null && recent && belongs) repository++;
     if (run.judgment === null && recent && run.dispatcher_session !== null)

@@ -6,7 +6,7 @@ import {
   realpathSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { exitWithError } from "#src/next/exit.ts";
 import {
@@ -23,14 +23,14 @@ export function ownSuiteDirectory(
 ): string | undefined {
   if (!main.startsWith("/$bunfs/")) return undefined;
   return (
-    fromThrowable(() => {
+    onPath(execPath, () => {
       const executable = realpathSync(execPath);
       if (!["agx", "agx-worker"].includes(basename(executable))) return null;
       const directory = dirname(executable);
       accessSync(join(directory, "agx"), constants.X_OK);
       accessSync(join(directory, "agx-worker"), constants.X_OK);
       return directory;
-    })().unwrapOr(null) ?? undefined
+    }).unwrapOr(null) ?? undefined
   );
 }
 

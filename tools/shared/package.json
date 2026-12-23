@@ -15,9 +15,9 @@
   },
   "dependencies": {
     "cleye": "catalog:",
-    "neverthrow": "catalog:",
     "type-flag": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "better-result": "catalog:"
   },
   "devDependencies": {
     "@agx/agx": "workspace:*",

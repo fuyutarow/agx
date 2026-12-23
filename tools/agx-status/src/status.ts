@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { join } from "node:path";
 import { stat } from "node:fs/promises";
-import { fromThrowable } from "neverthrow";
+import { parseInstant } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import pkg from "#package.json" with { type: "json" };
 
@@ -116,9 +116,9 @@ async function readActions(
       workspace.startsWith(`${repo}/`) ||
       workspace.startsWith(`${repo}.ws/`));
   for (const run of published?.endedRuns ?? []) {
-    const endedAt = fromThrowable(
-      () => Temporal.Instant.from(run.ended_at).epochMilliseconds,
-    )().unwrapOr(Number.NaN);
+    const endedAt = parseInstant(run.ended_at)
+      .map((at) => at.epochMilliseconds)
+      .unwrapOr(Number.NaN);
     const recent = endedAt >= cutoff && endedAt <= now;
     if (run.judgment !== null || !recent) continue;
     if (belongs(run.workspace)) repository++;

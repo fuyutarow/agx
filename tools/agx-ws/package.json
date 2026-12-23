@@ -18,7 +18,6 @@
   },
   "dependencies": {
     "@agx/shared": "workspace:*",
-    "cleye": "catalog:",
-    "neverthrow": "catalog:"
+    "cleye": "catalog:"
   }
 }

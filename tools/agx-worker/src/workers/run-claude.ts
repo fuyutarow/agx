@@ -1,10 +1,10 @@
+import { Result, TaggedError } from "better-result";
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { cli as cleyeCli } from "cleye";
 import { standardCli } from "@agx/shared/cli.ts";
 import cliPackage from "#package.json" with { type: "json" };
-import { err, ok, type Result } from "neverthrow";
 import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
 import { interimReturnWriter } from "#src/report.ts";
 import {
@@ -92,6 +92,11 @@ export type RunConfig = Readonly<{
   resume?: string | undefined;
   claudeBin: string;
 }>;
+
+/** An option the wrapper cannot start with; the message names the option. */
+class OptionInvalid extends TaggedError("OptionInvalid")<{
+  message: string;
+}> {}
 
 export type RunResult = Readonly<{
   exitCode: number;
@@ -492,12 +497,15 @@ export function toRelay(run: RunResult): Relay {
 function requiredValue(
   value: string | undefined,
   option: string,
-): Result<string, Error> {
-  if (value === "") return err(new Error(`${option} requires a value`));
+): Result<string, OptionInvalid> {
+  if (value === "")
+    return Result.err(
+      new OptionInvalid({ message: `${option} requires a value` }),
+    );
   if (value === undefined) {
-    return err(new Error(`${option} is required`));
+    return Result.err(new OptionInvalid({ message: `${option} is required` }));
   }
-  return ok(value);
+  return Result.ok(value);
 }
 
 // Cleye's Number flag parser never throws on malformed input: it hands back a non-finite
@@ -507,46 +515,54 @@ function requiredValue(
 function positiveNumber(
   value: number | null | undefined,
   label: string,
-): Result<number, Error> {
+): Result<number, OptionInvalid> {
   if (
     value === null ||
     value === undefined ||
     !Number.isFinite(value) ||
     value <= 0
   )
-    return err(new Error(`${label} must be a positive number`));
-  return ok(value);
+    return Result.err(
+      new OptionInvalid({ message: `${label} must be a positive number` }),
+    );
+  return Result.ok(value);
 }
 
 function positiveInteger(
   value: number | null | undefined,
   label: string,
-): Result<number, Error> {
+): Result<number, OptionInvalid> {
   const parsed = positiveNumber(value, label);
   if (parsed.isErr()) return parsed;
   if (!Number.isInteger(parsed.value))
-    return err(new Error(`${label} must be an integer`));
+    return Result.err(
+      new OptionInvalid({ message: `${label} must be an integer` }),
+    );
   return parsed;
 }
 
-function directory(path: string): Result<string, Error> {
+function directory(path: string): Result<string, OptionInvalid> {
   if (!existsSync(path) || !statSync(path).isDirectory())
-    return err(new Error(`target is not a directory: ${path}`));
-  return ok(path);
+    return Result.err(
+      new OptionInvalid({ message: `target is not a directory: ${path}` }),
+    );
+  return Result.ok(path);
 }
 
 function parsePrice(
   raw: string | undefined,
   name: string,
-): Result<number | undefined, Error> {
-  if (raw === undefined) return ok(undefined);
+): Result<number | undefined, OptionInvalid> {
+  if (raw === undefined) return Result.ok(undefined);
   const value = Number(raw);
   return Number.isFinite(value) && value >= 0
-    ? ok(value)
-    : err(new Error(`${name} must be a non-negative number`));
+    ? Result.ok(value)
+    : Result.err(
+        new OptionInvalid({ message: `${name} must be a non-negative number` }),
+      );
 }
 
-async function configFromCli(): Promise<Result<RunConfig, Error>> {
+async function configFromCli(): Promise<Result<RunConfig, OptionInvalid>> {
   // Schema keys are camelCase; Cleye accepts the kebab-case spelling on the command
   // line (e.g. `promptFile` here is set by `--prompt-file`) — the CLI spelling is unchanged.
   const parsed = cli(
@@ -584,13 +600,15 @@ async function configFromCli(): Promise<Result<RunConfig, Error>> {
   );
 
   if (emptyStringFlag !== undefined)
-    return err(new Error(`${emptyStringFlag} requires a value`));
+    return Result.err(
+      new OptionInvalid({ message: `${emptyStringFlag} requires a value` }),
+    );
 
   if (parsed._.length > 0) {
-    return err(
-      new Error(
-        `Unexpected argument '${parsed._[0]}'. This command does not take positional arguments`,
-      ),
+    return Result.err(
+      new OptionInvalid({
+        message: `Unexpected argument '${parsed._[0]}'. This command does not take positional arguments`,
+      }),
     );
   }
 
@@ -598,43 +616,51 @@ async function configFromCli(): Promise<Result<RunConfig, Error>> {
   const priceIn = parsePrice(values.priceIn, "--price-in");
   const priceCachedIn = parsePrice(values.priceCachedIn, "--price-cached-in");
   const priceOut = parsePrice(values.priceOut, "--price-out");
-  if (priceIn.isErr()) return err(priceIn.error);
-  if (priceCachedIn.isErr()) return err(priceCachedIn.error);
-  if (priceOut.isErr()) return err(priceOut.error);
+  if (priceIn.isErr()) return Result.err(priceIn.error);
+  if (priceCachedIn.isErr()) return Result.err(priceCachedIn.error);
+  if (priceOut.isErr()) return Result.err(priceOut.error);
   const targetValue = requiredValue(values.target, "--target");
-  if (targetValue.isErr()) return err(targetValue.error);
+  if (targetValue.isErr()) return Result.err(targetValue.error);
   const target = directory(targetValue.value);
-  if (target.isErr()) return err(target.error);
+  if (target.isErr()) return Result.err(target.error);
   const promptFileValue = requiredValue(values.promptFile, "--prompt-file");
-  if (promptFileValue.isErr()) return err(promptFileValue.error);
+  if (promptFileValue.isErr()) return Result.err(promptFileValue.error);
   const promptFile = promptFileValue.value;
   if (!existsSync(promptFile))
-    return err(new Error(`prompt file does not exist: ${promptFile}`));
+    return Result.err(
+      new OptionInvalid({
+        message: `prompt file does not exist: ${promptFile}`,
+      }),
+    );
   const modelValue = requiredValue(values.model, "--model");
-  if (modelValue.isErr()) return err(modelValue.error);
+  if (modelValue.isErr()) return Result.err(modelValue.error);
   const model = modelValue.value;
   const permissionMode = values.permissionMode ?? "plan";
   if (!permissionModes.has(permissionMode))
-    return err(new Error(`unsupported permission mode: ${permissionMode}`));
+    return Result.err(
+      new OptionInvalid({
+        message: `unsupported permission mode: ${permissionMode}`,
+      }),
+    );
   const maxTurnsResult = positiveInteger(
     Number(values.maxTurns ?? "12"),
     "--max-turns",
   );
-  if (maxTurnsResult.isErr()) return err(maxTurnsResult.error);
+  if (maxTurnsResult.isErr()) return Result.err(maxTurnsResult.error);
   const timeoutResult = positiveInteger(
     Number(values.timeoutMs ?? "300000"),
     "--timeout-ms",
   );
-  if (timeoutResult.isErr()) return err(timeoutResult.error);
+  if (timeoutResult.isErr()) return Result.err(timeoutResult.error);
   const maxBudgetResult =
     values.maxBudgetUsd === undefined
       ? undefined
       : positiveNumber(Number(values.maxBudgetUsd), "--max-budget-usd");
   if (maxBudgetResult !== undefined && maxBudgetResult.isErr())
-    return err(maxBudgetResult.error);
+    return Result.err(maxBudgetResult.error);
   const route = values.route;
   if (route !== "claude-api" && route !== "claude-session")
-    return err(new Error("invalid Claude route"));
+    return Result.err(new OptionInvalid({ message: "invalid Claude route" }));
   const jsonSchemaFile = values.jsonSchemaFile;
   const jsonSchema =
     jsonSchemaFile === undefined
@@ -642,7 +668,11 @@ async function configFromCli(): Promise<Result<RunConfig, Error>> {
       : await Bun.file(jsonSchemaFile).text();
   const claudeBin = values.claudeBin ?? "claude";
   if (Bun.which(claudeBin) === null)
-    return err(new Error(`claude binary is not runnable: ${claudeBin}`));
+    return Result.err(
+      new OptionInvalid({
+        message: `claude binary is not runnable: ${claudeBin}`,
+      }),
+    );
   // Refuse before spawning rather than let every sandboxed Bash call fail inside the session.
   const sandboxed =
     values.settings !== undefined &&
@@ -653,14 +683,19 @@ async function configFromCli(): Promise<Result<RunConfig, Error>> {
     sandboxed && process.platform === "linux"
       ? claudeSandboxTempProblem(tmpdir())
       : undefined;
-  if (tempProblem !== undefined) return err(new Error(tempProblem));
+  if (tempProblem !== undefined)
+    return Result.err(new OptionInvalid({ message: tempProblem }));
   const bare = values.bare ?? false;
   const safeMode = values.safeMode ?? false;
   if (bare && safeMode)
-    return err(new Error("--bare and --safe-mode are mutually exclusive"));
+    return Result.err(
+      new OptionInvalid({
+        message: "--bare and --safe-mode are mutually exclusive",
+      }),
+    );
 
   const prompt = await Bun.file(promptFile).text();
-  return ok({
+  return Result.ok({
     target: target.value,
     prompt,
     model,

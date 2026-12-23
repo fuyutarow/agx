@@ -211,7 +211,7 @@ const installProductionRun: typeof productionRun = async (
   if (cmd[0] === "gh" && cmd[1] === "release" && cmd[2] === "view") {
     await record(cmd.slice(1));
     const assets = suiteTargets.map((target) => ({
-      name: suiteArchiveName("2.3.4", target)._unsafeUnwrap(),
+      name: suiteArchiveName("2.3.4", target).unwrap(),
       state: "uploaded",
       size: 32,
     }));
@@ -349,7 +349,9 @@ test("brew update completes while a descendant holds output pipes for five minut
       await (async () => {
         const started = performance.now();
         const result = await complete();
-        expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+        expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(
+          true,
+        );
         expect(performance.now() - started).toBeLessThan(1500);
         const pid = Number(await Bun.file(pidPath).text());
         expect(pid).toBeGreaterThan(0);
@@ -388,7 +390,9 @@ test("publish and machine survive a three-minute fake brew update", async () => 
       ),
     ]);
     for (const result of results)
-      expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+      expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(
+        true,
+      );
     if (realTime) expect(performance.now() - started).toBeGreaterThan(120_000);
   })().finally(() => {
     if (oldDelay === undefined) delete process.env.RELEASE_TEST_BREW_DELAY_MS;
@@ -462,12 +466,16 @@ test("post-push failure reports recovery and rerun does not republish", async ()
   const first = await publish("suite", true, undefined, f.root, runner);
   expect(first.isErr()).toBe(true);
   if (first.isErr()) {
-    expect(first.error).toContain("Published v2.3.4 and usehooks-v2.3.4");
-    expect(first.error).toContain("mise run release:publish -- suite --yes");
+    expect(first.error.message).toContain(
+      "Published v2.3.4 and usehooks-v2.3.4",
+    );
+    expect(first.error.message).toContain(
+      "mise run release:publish -- suite --yes",
+    );
   }
   fail = false;
   const second = await publish("suite", true, undefined, f.root, runner);
-  expect(second.isOk(), second.isErr() ? second.error : "").toBe(true);
+  expect(second.isOk(), second.isErr() ? second.error.message : "").toBe(true);
   expect(
     calls.filter((cmd) => cmd[0] === "git" && cmd[1] === "push"),
   ).toHaveLength(1);
@@ -491,7 +499,7 @@ test("formula timeout reports the target version before Homebrew", async () => {
     );
     expect(result.isErr()).toBe(true);
     if (result.isErr()) {
-      expect(result.error).toContain(
+      expect(result.error.message).toContain(
         "Formula/agx.rb on alpha did not name 2.3.4 within 50 ms",
       );
     }
@@ -504,7 +512,7 @@ test("formula timeout reports the target version before Homebrew", async () => {
           expect.unreachable("invalid input must not spawn");
         },
       );
-      expect(invalid.isErr() && invalid.error).toContain(
+      expect(invalid.isErr() && invalid.error.message).toContain(
         "invalid formula interval",
       );
     }
@@ -536,7 +544,9 @@ test("publish and machine allow three-minute fake CI with a scaled command clock
       () => machineSwap("2.3.4", {}, f.root, completionRun),
     ]) {
       const result = await complete();
-      expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+      expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(
+        true,
+      );
     }
     expect(limits).toHaveLength(2);
     expect(limits.every((limit) => limit > 899_000 && limit <= 900_000)).toBe(
@@ -576,7 +586,7 @@ test("fake gh starts the tap formula workflow before brew and PATH checks", asyn
     f.root,
     runner,
   );
-  expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+  expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(true);
   expect(brewEnvironments).toEqual([{ HOMEBREW_NO_INSTALL_CLEANUP: "1" }]);
   const calls = (await Bun.file(join(f.root, "calls")).text())
     .trim()
@@ -630,9 +640,9 @@ test("asset deadline bounds a stuck fake gh and names the command", async () => 
     );
     expect(result.isErr()).toBe(true);
     if (result.isErr()) {
-      expect(result.error).toContain("timed out after 50 ms");
-      expect(result.error).toContain("fake-gh.ts");
-      expect(result.error).toContain("'release' 'view' 'v2.3.4'");
+      expect(result.error.message).toContain("timed out after 50 ms");
+      expect(result.error.message).toContain("fake-gh.ts");
+      expect(result.error.message).toContain("'release' 'view' 'v2.3.4'");
     }
   })().finally(() => {
     if (previous === undefined) delete process.env.RELEASE_TEST_CI_DELAY_MS;
@@ -865,7 +875,7 @@ for (const mode of ["success", "retry"]) {
     expect(state.assets).toHaveLength(4);
     expect(state.assets.map((asset) => asset.name).toSorted()).toEqual(
       suiteTargets
-        .map((target) => suiteArchiveName("2.3.4", target)._unsafeUnwrap())
+        .map((target) => suiteArchiveName("2.3.4", target).unwrap())
         .toSorted(),
     );
     const libraryState = await ghState(f.root, true);
@@ -948,7 +958,7 @@ for (const mode of ["failure", "silent"]) {
         f.root,
       );
     for (const asset of suiteTargets.map((target) =>
-      suiteArchiveName("2.3.4", target)._unsafeUnwrap(),
+      suiteArchiveName("2.3.4", target).unwrap(),
     )) {
       const uploaded = await recover([
         "upload",
@@ -1075,7 +1085,9 @@ test(
       fixtureRun(cmd, cwd, false, libraryCommandTimeout);
     const f = await libraryFixture();
     const result = await productionBuild(f.pkg, undefined, f.root, libraryRun);
-    expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+    expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(
+      true,
+    );
     if (result.isErr()) return;
     expect(result.value.archive).toEndWith("agx-usehooks-2.3.4.tgz");
     expect(result.value.sha256).toMatch(/^[a-f\d]{64}$/u);
@@ -1124,7 +1136,6 @@ test(
         (name) => name.startsWith("@types/") || name === "typescript",
       ),
     ).toEqual([]);
-    expect(manifest.data.dependencies.neverthrow).toBe("8.2.0");
     expect(manifest.data.dependencies.zod).toBe("4.6.5");
     expect(manifest.data.peerDependencies["@types/node"]).toBe("*");
     expect(manifest.data.peerDependenciesMeta["@types/node"]).toEqual({
@@ -1153,11 +1164,6 @@ test(
         name: "@types/node",
         version: "22.20.2",
         directory: nodePackage,
-      },
-      {
-        name: "neverthrow",
-        version: "8.2.0",
-        directory: join(repository, "node_modules/neverthrow"),
       },
       {
         name: "zod",
@@ -1372,7 +1378,7 @@ test("release contract: dist holds only the built version", async () => {
   await Bun.write(note, "keep non-archive files");
 
   const result = await build("suite", undefined, f.root);
-  expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+  expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(true);
   if (result.isErr()) return;
 
   const archives = (await readdir(dist, { withFileTypes: true }))
@@ -1414,13 +1420,13 @@ test("release contract: size", async () => {
   };
   const result = await productionBuild("suite", undefined, root, inspectStage);
   expect(reasonTransportStaged).toBe(true);
-  expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+  expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(true);
   if (result.isErr()) return;
 
   const archiveSize = (await stat(result.value.archive)).size;
   expect(archiveSize).toBeLessThan(100_000_000);
   const info = await packageInfo("agx", root);
-  expect(info.isOk(), info.isErr() ? info.error : "").toBe(true);
+  expect(info.isOk(), info.isErr() ? info.error.message : "").toBe(true);
   if (info.isErr()) return;
 
   const names = [...packages].filter((pkg) => pkg !== "agx-usehooks");
@@ -1442,7 +1448,7 @@ test("release contract: size", async () => {
 test("suite archive contains all commands with member versions and only its platform asset", async () => {
   const f = await suiteFixture();
   const result = await build("suite", undefined, f.root);
-  expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+  expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(true);
   if (result.isErr()) return;
   expect(result.value.assets).toHaveLength(1);
   const listing = await run(["tar", "-tzf", result.value.archive], f.root);
@@ -1496,9 +1502,7 @@ test("suite notes reject unavailable history", async () => {
 
 test("suite archive names carry mise OS and architecture tokens", () => {
   expect(
-    suiteTargets.map((target) =>
-      suiteArchiveName("2.3.4", target)._unsafeUnwrap(),
-    ),
+    suiteTargets.map((target) => suiteArchiveName("2.3.4", target).unwrap()),
   ).toEqual([
     "agx-2.3.4-linux-x64.tar.gz",
     "agx-2.3.4-linux-arm64.tar.gz",
@@ -1529,7 +1533,7 @@ test("local publication pushes once and never builds or uploads", async () => {
     if (priorMode === undefined) delete process.env.RELEASE_TEST_GH_MODE;
     else process.env.RELEASE_TEST_GH_MODE = priorMode;
   });
-  expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+  expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(true);
   const calls = (await Bun.file(join(f.root, "calls")).text())
     .trim()
     .split("\n");
@@ -1630,7 +1634,7 @@ for (const mode of ["success", "machine-missing"]) {
       if (priorNoRun === undefined) delete process.env.RELEASE_TEST_NO_RUN;
       else process.env.RELEASE_TEST_NO_RUN = priorNoRun;
     });
-    expect(result.isOk(), result.isErr() ? result.error : "").toBe(
+    expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(
       mode === "success",
     );
     const calls = (await Bun.file(join(f.root, "calls")).text())
@@ -1658,7 +1662,7 @@ for (const tag of ["v2.3.4", "usehooks-v2.3.4"]) {
       library
         ? ["agx-usehooks-2.3.4.tgz"]
         : suiteTargets
-            .map((target) => suiteArchiveName("2.3.4", target)._unsafeUnwrap())
+            .map((target) => suiteArchiveName("2.3.4", target).unwrap())
             .toSorted(),
     );
     const calls = await Bun.file(join(f.root, "calls")).text();
@@ -1712,7 +1716,7 @@ test("tap workflow dispatch failure warns but does not fail machine brew complet
       delete process.env.RELEASE_TEST_WORKFLOW_FAIL;
     else process.env.RELEASE_TEST_WORKFLOW_FAIL = priorFailure;
   });
-  expect(result.isOk(), result.isErr() ? result.error : "").toBe(true);
+  expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(true);
   const calls = (await Bun.file(join(f.root, "calls")).text())
     .trim()
     .split("\n");

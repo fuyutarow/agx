@@ -1,6 +1,8 @@
+import { Result } from "better-result";
+import { CommandNotStarted } from "@agx/shared/system.ts";
+import { errorMessage } from "@agx/shared/attempt.ts";
 import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { fromPromise } from "neverthrow";
 import { resolveAgxConfig } from "@agx/shared/agx-config.ts";
 import {
   AgxConfigError,
@@ -27,8 +29,8 @@ export async function treeRead(
   timeoutMs = TREE_READ_TIMEOUT_MS,
 ) {
   const invocation = readonlyCommand(argv, cwd);
-  const result = await fromPromise(
-    (async () => {
+  const result = await Result.tryPromise({
+    try: async () => {
       const started = performance.now();
       const child = Bun.spawn(invocation.cmd, {
         cwd,
@@ -68,12 +70,17 @@ export async function treeRead(
               : err.trim().replaceAll(/[\r\n]+/gu, "; "),
         };
       return { exit, out, err };
-    })(),
-    (error) => error,
-  );
+    },
+    catch: (cause) =>
+      new CommandNotStarted({
+        command: argv.join(" "),
+        message: errorMessage(cause),
+        cause,
+      }),
+  });
   return result.isOk()
     ? result.value
-    : { exit: 2, out: "", err: String(result.error) };
+    : { exit: 2, out: "", err: result.error.message };
 }
 
 async function repositoryKind(root: string) {

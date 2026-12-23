@@ -1,9 +1,10 @@
 import { cli } from "cleye";
 import { unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { err, ok, type Result } from "neverthrow";
+import { Result } from "better-result";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
+  ChangesetRefused,
   changesetDiagnostic,
   parseChangeset,
   readPackage,
@@ -47,20 +48,22 @@ async function readGit(root: string, args: string[]) {
 
 async function readSuiteHistory(
   root: string,
-): Promise<Result<SuiteHistory, Error>> {
+): Promise<Result<SuiteHistory, ChangesetRefused>> {
   const { exit, stdout, stderr } = await readGit(root, ["tag", "--list"]);
   // Library fixtures and new source trees may not have Git history yet.
   if (exit !== 0) {
-    if (stderr.includes("not a git repository")) return ok({ tags: [] });
-    return err(
-      new Error(`Cannot inspect suite release tags: ${stderr.trim()}`),
+    if (stderr.includes("not a git repository")) return Result.ok({ tags: [] });
+    return Result.err(
+      new ChangesetRefused({
+        message: `Cannot inspect suite release tags: ${stderr.trim()}`,
+      }),
     );
   }
   const tags = stdout.trim().split("\n");
   if (
     tags.some((tag) => tag.startsWith("v") && versionPattern.test(tag.slice(1)))
   )
-    return ok({ tags });
+    return Result.ok({ tags });
   // Before suite v-tags, releases were recorded under the agx package tag.
   const legacy = tags
     .filter((tag) => tag.startsWith("agx@"))
@@ -84,17 +87,17 @@ async function readSuiteHistory(
       release.exit !== 0 &&
       release.stderr.includes("does not have any commits yet")
     )
-      return ok({ tags });
+      return Result.ok({ tags });
     if (release.exit !== 0)
-      return err(
-        new Error(
-          `Cannot inspect suite release commits: ${release.stderr.trim()}`,
-        ),
+      return Result.err(
+        new ChangesetRefused({
+          message: `Cannot inspect suite release commits: ${release.stderr.trim()}`,
+        }),
       );
     const commit = release.stdout.trim();
     revision = commit.length === 0 ? undefined : commit;
   }
-  if (revision === undefined) return ok({ tags });
+  if (revision === undefined) return Result.ok({ tags });
   const manifest = await readGit(root, [
     "show",
     `${revision}:tools/agx/package.json`,
@@ -103,10 +106,12 @@ async function readSuiteHistory(
     z.object({ version: z.string().regex(versionPattern) }),
   ).safeParse(manifest.stdout);
   if (manifest.exit !== 0 || !parsed.success)
-    return err(
-      new Error(`Cannot read suite version on release commit ${revision}`),
+    return Result.err(
+      new ChangesetRefused({
+        message: `Cannot read suite version on release commit ${revision}`,
+      }),
     );
-  return ok({ tags, lastReleaseVersion: parsed.data.version });
+  return Result.ok({ tags, lastReleaseVersion: parsed.data.version });
 }
 
 function suiteVersion(
@@ -125,7 +130,7 @@ function suiteVersion(
   const released = tagged ?? history.lastReleaseVersion ?? saved ?? current;
   const next = bumpedVersion(released, bump);
   if (next.isErr()) return next;
-  return ok({
+  return Result.ok({
     version: compareVersions(current, next.value) > 0 ? current : next.value,
     baseline: released,
     rememberBaseline:
@@ -133,14 +138,21 @@ function suiteVersion(
   });
 }
 
-function bumpedVersion(current: string, bump: Bump): Result<string, Error> {
+function bumpedVersion(
+  current: string,
+  bump: Bump,
+): Result<string, ChangesetRefused> {
   const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u.exec(current);
   if (match === null)
-    return err(new Error(`invalid SemVer package version: ${current}`));
+    return Result.err(
+      new ChangesetRefused({
+        message: `invalid SemVer package version: ${current}`,
+      }),
+    );
   const [major = 0n, minor = 0n, patch = 0n] = match.slice(1).map(BigInt);
-  if (bump === "major") return ok(`${major + 1n}.0.0`);
-  if (bump === "minor") return ok(`${major}.${minor + 1n}.0`);
-  return ok(`${major}.${minor}.${patch + 1n}`);
+  if (bump === "major") return Result.ok(`${major + 1n}.0.0`);
+  if (bump === "minor") return Result.ok(`${major}.${minor + 1n}.0`);
+  return Result.ok(`${major}.${minor}.${patch + 1n}`);
 }
 
 async function prepareChangesets(
@@ -151,7 +163,9 @@ async function prepareChangesets(
   history?: SuiteHistory,
 ) {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(date))
-    return err(new Error(`invalid release date: ${date}`));
+    return Result.err(
+      new ChangesetRefused({ message: `invalid release date: ${date}` }),
+    );
   const info = await readPackage(root, pkg);
   if (info.isErr()) return info;
   const { dir, manifest } = info.value;
@@ -167,16 +181,21 @@ async function prepareChangesets(
     .flat()
     .toSorted();
   if (names.length === 0)
-    return err(
-      new Error(
-        'No pending suite changesets; create one with mise run changeset -- <patch|minor|major> "<entry>"',
-      ),
+    return Result.err(
+      new ChangesetRefused({
+        message:
+          'No pending suite changesets; create one with mise run changeset -- <patch|minor|major> "<entry>"',
+      }),
     );
   const changes: Changeset[] = [...extra];
   for (const name of names) {
     const parsed = parseChangeset(await Bun.file(join(root, name)).text());
     if (parsed.isErr())
-      return err(new Error(changesetDiagnostic(name, parsed.error.message)));
+      return Result.err(
+        new ChangesetRefused({
+          message: changesetDiagnostic(name, parsed.error.message),
+        }),
+      );
     changes.push(parsed.value);
   }
   const bump = changes.reduce<Bump>(
@@ -191,8 +210,10 @@ async function prepareChangesets(
     ? await changelog.text()
     : "# Changelog\n";
   if (!previous.startsWith("# Changelog\n"))
-    return err(
-      new Error(`tools/${pkg}/CHANGELOG.md: expected # Changelog preamble`),
+    return Result.err(
+      new ChangesetRefused({
+        message: `tools/${pkg}/CHANGELOG.md: expected # Changelog preamble`,
+      }),
     );
   let older = previous.slice("# Changelog\n".length).trim();
   let retained = "";
@@ -200,7 +221,7 @@ async function prepareChangesets(
   if (history !== undefined) {
     const suite = suiteVersion(manifest.version, bump, previous, history);
     if (suite.isErr()) return suite;
-    next = ok(suite.value.version);
+    next = Result.ok(suite.value.version);
     if (suite.value.rememberBaseline)
       baseline = `\n\n<!-- agx release baseline: ${suite.value.baseline} -->`;
     const heading = /^## ([\d.]+) — [^\n]+\n/u.exec(older);
@@ -219,7 +240,7 @@ async function prepareChangesets(
   if (next.isErr()) return next;
   const entries = changes.map(({ entry }) => `- ${entry}`).join("\n");
   const section = `## ${next.value} — ${date}\n\n${[retained, entries].filter(Boolean).join("\n")}${baseline}`;
-  return ok({
+  return Result.ok({
     pkg,
     version: next.value,
     entries: changes.length,
@@ -243,7 +264,7 @@ export async function applyChangesets(
   history?: SuiteHistory,
 ) {
   const resolved =
-    history === undefined ? await readSuiteHistory(root) : ok(history);
+    history === undefined ? await readSuiteHistory(root) : Result.ok(history);
   if (resolved.isErr()) return resolved;
   const suiteHistory = resolved.value;
   if (pkg !== "suite" && pkg !== "agx") {
@@ -271,7 +292,11 @@ export async function applyChangesets(
     await Bun.write(join(root, manifest.path), manifest.text);
   await Bun.write(join(root, "CHANGELOG.md"), plan.changelog);
   for (const name of plan.names) await unlink(join(root, name));
-  return ok({ pkg: "suite", version: plan.version, entries: plan.entries });
+  return Result.ok({
+    pkg: "suite",
+    version: plan.version,
+    entries: plan.entries,
+  });
 }
 
 async function main() {

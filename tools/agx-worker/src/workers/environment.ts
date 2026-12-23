@@ -1,7 +1,7 @@
 import { lstatSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import { AGX_WORKER_ENV, AGX_WORKER_VALUE } from "@agx/shared/worker-env.ts";
 
 const WORKER_ENV_KEYS = [
@@ -169,12 +169,12 @@ export function removeClaudeSandboxStubs(
   for (const path of CLAUDE_SANDBOX_PROTECTED_PATHS) {
     if (before.has(path)) continue;
     const absolute = join(resolve(cwd), path);
-    const done = fromThrowable(() => {
+    const done = onPath(absolute, () => {
       const stat = lstatSync(absolute);
       if (!stat.isFile() || stat.size > 0) return false;
       unlinkSync(absolute);
       return true;
-    })();
+    });
     if (done.isOk() && done.value) removed.push(path);
   }
   return removed.toSorted();

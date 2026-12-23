@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { fromThrowable } from "neverthrow";
+import { sendSignal } from "@agx/shared/system.ts";
 import { mkdtemp, rm, mkdir, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -25,7 +25,7 @@ async function cleanupRoot(root: string) {
       (await leaseFor(parsed.data.lease.pid, null)).start ===
         parsed.data.lease.start
     ) {
-      fromThrowable(() => process.kill(parsed.data.lease.pid, "SIGTERM"))();
+      sendSignal(parsed.data.lease.pid, "SIGTERM");
     }
   }
   const pids = jsonOf(z.array(z.number())).safeParse(
@@ -35,7 +35,7 @@ async function cleanupRoot(root: string) {
   );
   if (pids.success)
     for (const pid of pids.data) {
-      fromThrowable(() => process.kill(pid, "SIGKILL"))();
+      sendSignal(pid, "SIGKILL");
     }
 }
 const roots: string[] = [];

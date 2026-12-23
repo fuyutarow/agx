@@ -1,6 +1,6 @@
 import { watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import {
   recordCursor,
   recordPath,
@@ -31,7 +31,7 @@ function notifications(root: string) {
   };
   const add = (path: string) => {
     if (watchers.has(path)) return;
-    const result = fromThrowable(() => watch(path, changed))();
+    const result = onPath(path, () => watch(path, changed));
     if (result.isErr()) return;
     const watcher = result.value;
     watcher.on("error", () => {

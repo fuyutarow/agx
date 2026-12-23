@@ -12,8 +12,8 @@
         "@agx/agx-ws": "workspace:*",
         "@agx/jex": "workspace:*",
         "@agx/shared": "workspace:*",
+        "better-result": "catalog:",
         "cleye": "catalog:",
-        "neverthrow": "catalog:",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -43,7 +43,6 @@
         "@agx/agx": "workspace:*",
         "@agx/shared": "workspace:*",
         "cleye": "catalog:",
-        "neverthrow": "catalog:",
       },
       "devDependencies": {
         "@agx/agx-worker": "workspace:*",
@@ -64,7 +63,6 @@
       "name": "agx-usehooks",
       "version": "11.7.0",
       "dependencies": {
-        "neverthrow": "8.2.0",
         "zod": "4.6.5",
       },
       "devDependencies": {
@@ -88,8 +86,8 @@
         "@agx/agx-ws": "workspace:*",
         "@agx/reason-transport": "workspace:*",
         "@agx/shared": "workspace:*",
+        "better-result": "catalog:",
         "cleye": "catalog:",
-        "neverthrow": "catalog:",
         "type-flag": "catalog:",
       },
     },
@@ -102,7 +100,6 @@
       "dependencies": {
         "@agx/shared": "workspace:*",
         "cleye": "catalog:",
-        "neverthrow": "catalog:",
       },
     },
     "tools/jex": {
@@ -121,15 +118,14 @@
       "version": "11.7.0",
       "dependencies": {
         "@agx/shared": "workspace:*",
-        "neverthrow": "catalog:",
       },
     },
     "tools/shared": {
       "name": "@agx/shared",
       "version": "11.7.0",
       "dependencies": {
+        "better-result": "catalog:",
         "cleye": "catalog:",
-        "neverthrow": "catalog:",
         "type-flag": "catalog:",
         "zod": "catalog:",
       },
@@ -140,8 +136,8 @@
     },
   },
   "catalog": {
+    "better-result": "3.0.1",
     "cleye": "2.6.0",
-    "neverthrow": "8.2.0",
     "type-flag": "4.5.0",
     "zod": "4.6.5",
   },
@@ -248,8 +244,6 @@
 
     "@oxc-resolver/binding-win32-x64-msvc": ["@oxc-resolver/binding-win32-x64-msvc@11.25.0", "", { "os": "win32", "cpu": "x64" }, "sha512-vukJUQ2tuOM1ehXru42gOYFfDkX7/1SN7sPKs4CoBQILWH65mXIS3c3UQCmnWv/xdjQuIpyGFgREsPQIzQow2A=="],
 
-    "@rollup/rollup-linux-x64-gnu": ["@rollup/rollup-linux-x64-gnu@4.65.0", "", { "os": "linux", "cpu": "x64" }, "sha512-GExdD15WPvu/x/drELjVam7vX8EsPgvTMOa/iJL/p/4m/oOqzbb7JXZg8fXR4hlXtg/sF2zyTZ3bR0AEtEMlhQ=="],
-
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.4", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A=="],
@@ -259,6 +253,8 @@
     "@types/node": ["@types/node@26.6.5", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-uMzsv9stDdofIZBx4UGh4Z9ZgXnGC9seRDscilBcTHAeOFk67MZg/k9bWVfO+bk4qZmG+l52hRnLwUiH2LnJTg=="],
 
     "agx-usehooks": ["agx-usehooks@workspace:tools/agx-usehooks"],
+
+    "better-result": ["better-result@3.0.1", "", {}, "sha512-rnCeqEXkKPHmz5MO5ZroPRDyHe4YvlNPyy7qj8cVcWs/GnvSvC3086G74/220W+wWcIWlXgzvcjskFV0A4blUQ=="],
 
     "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
@@ -275,8 +271,6 @@
     "jiti": ["jiti@2.7.0", "", { "bin": { "jiti": "lib/jiti-cli.mjs" } }, "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ=="],
 
     "knip": ["knip@6.57.0", "", { "dependencies": { "formatly": "^0.12.3", "get-tsconfig": "4.14.7", "globster": "^1.0.2", "jiti": "^2.7.0", "oxc-parser": "^0.162.0", "oxc-resolver": "11.25.0", "picomatch": "^4.0.7", "smol-toml": "^1.9.1", "strip-json-comments": "5.0.3", "unbash": "^6.0.6", "yaml": "^2.9.1" }, "bin": { "knip": "bin/knip.js", "knip-bun": "bin/knip-bun.js" } }, "sha512-F/cqjUy10RKqdWN241Qx4CGNmifNr+Evk7NKp9fO8dLfTOjVqjfkpzZdzMdvkObHD+wtc1kvjP/HXCT6WLzXog=="],
-
-    "neverthrow": ["neverthrow@8.2.0", "", { "optionalDependencies": { "@rollup/rollup-linux-x64-gnu": "^4.24.0" } }, "sha512-kOCT/1MCPAxY5iUV3wytNFUMUolzuwd/VF/1KCx7kf6CutrOsTie+84zTGTpgQycjvfLdBBdvBvFLqFD2c0wkQ=="],
 
     "nostics": ["nostics@1.4.0", "", {}, "sha512-WjXHOuNuzY3MPKOoCT2zL1Sa3cS2mOUe4o8F94JvBOH2cGfyNItbQmCb2pNHIxoodd5O+vtmmHq7PoSZVGgCHA=="],
 

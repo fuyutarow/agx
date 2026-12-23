@@ -30,7 +30,8 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pidAlive } from "#src/dir-lock.ts";
-import { fromThrowable } from "neverthrow";
+import { Result } from "better-result";
+import { onPath } from "#src/system.ts";
 
 // Signal 0 can only establish liveness inside this PID namespace. Codex sandboxes share /tmp
 // but can each have PID 3: a sweeper must never treat another namespace's live owner as dead.
@@ -61,20 +62,20 @@ function restoreDirectoryAccess(path: string): void {
   chmodSync(path, stat.mode | 0o700);
   for (const name of readdirSync(path)) {
     // One inaccessible entry must not prevent repairing its siblings.
-    fromThrowable(() => {
+    onPath(join(path, name), () => {
       restoreDirectoryAccess(join(path, name));
-    })();
+    });
   }
 }
 
 /** Remove a tree even when a fixture left it read-only; false when it still exists. */
 export function removeTree(path: string): boolean {
-  fromThrowable(() => {
+  onPath(path, () => {
     restoreDirectoryAccess(path);
-  })();
-  const removed = fromThrowable(() => {
+  });
+  const removed = onPath(path, () => {
     rmSync(path, { recursive: true, force: true });
-  })();
+  });
   if (removed.isOk()) return true;
   process.stderr.write(`WARNING: could not remove test temp path ${path}\n`);
   return false;
@@ -82,7 +83,7 @@ export function removeTree(path: string): boolean {
 
 /** Remove run parents of `root` whose owner process is gone; returns the names removed. */
 export function sweepStaleRuns(root: string): string[] {
-  const listed = fromThrowable(() => readdirSync(root))();
+  const listed = onPath(root, () => readdirSync(root));
   if (listed.isErr()) return [];
   const uid = process.getuid?.();
   const removed: string[] = [];
@@ -90,7 +91,7 @@ export function sweepStaleRuns(root: string): string[] {
     const pid = ownerPidOf(name);
     if (pid === undefined && !ANY_RUN.test(name)) continue;
     const path = join(root, name);
-    const stat = fromThrowable(() => statSync(path))();
+    const stat = onPath(path, () => statSync(path));
     if (stat.isErr() || (uid !== undefined && stat.value.uid !== uid)) continue;
     const old = Temporal.Now.instant().epochMilliseconds - stat.value.mtimeMs;
     // Foreign namespaces and legacy names have no locally meaningful PID. Only age can
@@ -142,6 +143,11 @@ export function createTestTmp(
   };
 }
 
+/** bun:test's hooks throw outside `bun test`; a script that imports this module goes without them. */
+function underBunTest(register: () => void): void {
+  Result.try(register);
+}
+
 /** Install the cleanup at the end of the test run, on exit, and on the terminating signals. */
 export function installTestTmp(
   env: Record<string, string | undefined> = process.env,
@@ -149,10 +155,10 @@ export function installTestTmp(
 ): TestTmp {
   const tmp = createTestTmp(env, root);
   process.on("exit", tmp.cleanup);
-  // afterAll throws outside `bun test` (a plain script importing this module); exit covers that.
-  fromThrowable(() => {
+  // A plain script imports this module too; there the exit handler alone cleans up.
+  underBunTest(() => {
     afterAll(tmp.cleanup);
-  })();
+  });
   for (const [signal, number] of Object.entries(SIGNALS)) {
     process.once(signal, () => {
       tmp.cleanup();
@@ -178,9 +184,9 @@ process.env.BUN_INSTALL_CACHE_DIR ??= join(homedir(), ".bun/install/cache");
  * is listed, with its reason, in tools/agx-worker/tests/timing-contract.json.
  */
 export const HANG_DETECTION_MS = 30_000;
-fromThrowable(() => {
+underBunTest(() => {
   setDefaultTimeout(HANG_DETECTION_MS);
-})();
+});
 
 const originalEnv = new Map<string, string | undefined>();
 let testRoot: string | undefined;
@@ -212,7 +218,7 @@ async function isolatedPaths(root: string) {
 Object.assign(process.env, await isolatedPaths(processTmp.dir));
 
 /** Give each test and every process it starts an isolated home and temp tree. */
-fromThrowable(() => {
+underBunTest(() => {
   beforeEach(async () => {
     const root = await mkdtemp(join(processTmp.dir, "agx-test-"));
     testRoot = root;
@@ -221,9 +227,9 @@ fromThrowable(() => {
       originalEnv.set(key, process.env[key]);
     Object.assign(process.env, paths);
   });
-})();
+});
 
-fromThrowable(() => {
+underBunTest(() => {
   afterEach(() => {
     for (const [key, value] of originalEnv) {
       if (value === undefined) delete process.env[key];
@@ -234,4 +240,4 @@ fromThrowable(() => {
     testRoot = undefined;
     if (root !== undefined) removeTree(root);
   });
-})();
+});

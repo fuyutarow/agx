@@ -1,4 +1,4 @@
-import { fromThrowable } from "neverthrow";
+import { sendSignal, startCommand } from "@agx/shared/system.ts";
 import { spawn } from "node:child_process";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
@@ -51,27 +51,25 @@ export async function lookupAddress(options: {
   if (options.vendor === "codex") agent = "codex";
   if (agent === undefined)
     return { kind: "usage", text: "vendor must be claude or codex" };
-  const started = fromThrowable(
-    () =>
-      spawn(options.binary, ["who", "--json"], {
-        env: {
-          ...process.env,
-          REASON_NETWORK_AGENT: agent,
-          REASON_NETWORK_SESSION: options.session,
-        },
-        stdio: "pipe",
-        detached: true,
-      }),
-    textOf,
-  )();
-  if (started.isErr()) return { kind: "unavailable", text: started.error };
+  const started = startCommand(options.binary, () =>
+    spawn(options.binary, ["who", "--json"], {
+      env: {
+        ...process.env,
+        REASON_NETWORK_AGENT: agent,
+        REASON_NETWORK_SESSION: options.session,
+      },
+      stdio: "pipe",
+      detached: true,
+    }),
+  );
+  if (started.isErr())
+    return { kind: "unavailable", text: started.error.message };
   const child = started.value;
   const { pid } = child;
   child.stdin.end();
   child.stderr.resume();
   child.on("exit", () => {
-    if (pid !== undefined)
-      fromThrowable(() => process.kill(-pid, "SIGKILL"), textOf)();
+    if (pid !== undefined) sendSignal(-pid, "SIGKILL");
   });
   let output = "";
   child.stdout.setEncoding("utf8");
@@ -83,8 +81,7 @@ export async function lookupAddress(options: {
     let error: string | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
-      if (pid !== undefined)
-        fromThrowable(() => process.kill(-pid, "SIGKILL"), textOf)();
+      if (pid !== undefined) sendSignal(-pid, "SIGKILL");
       child.kill("SIGKILL");
     }, options.deadlineMs);
     child.on("error", (cause) => {

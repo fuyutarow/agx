@@ -1,3 +1,6 @@
+import { Result } from "better-result";
+import { onPath, parseInstant, PathMissing } from "@agx/shared/system.ts";
+import { errorMessage } from "@agx/shared/attempt.ts";
 import {
   appendFileSync,
   mkdirSync,
@@ -6,13 +9,12 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
-import { fromPromise, fromThrowable } from "neverthrow";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import type { JevPost } from "@agx/shared/jev-client.ts";
 import { loadRoster, type Roster } from "#src/roster/index.ts";
 import { stateDir } from "#src/state.ts";
 import { exitWithError } from "#src/next/exit.ts";
-import { statsWindow } from "#src/next/stats-window.ts";
+import { StatsUnavailable, statsWindow } from "#src/next/stats-window.ts";
 
 const Tokens = z.object({
   input_tokens: z.number().int().nonnegative(),
@@ -88,9 +90,9 @@ type Journal = {
  * journals are immutable history, so a damaged line is skipped and counted instead.
  */
 function journal(path: string, lenient = false): Journal {
-  const read = fromThrowable(() => readFileSync(path, "utf8"))();
+  const read = onPath(path, () => readFileSync(path, "utf8"));
   if (read.isErr()) {
-    if (z.object({ code: z.literal("ENOENT") }).safeParse(read.error).success)
+    if (PathMissing.is(read.error))
       return {
         path,
         rows: [],
@@ -100,7 +102,7 @@ function journal(path: string, lenient = false): Journal {
         read: false,
       };
     return exitWithError(
-      `agx worker stats: cannot read ${path}: ${String(read.error)}\n`,
+      `agx worker stats: cannot read ${path}: ${read.error.message}\n`,
       2,
     );
   }
@@ -145,26 +147,21 @@ const DATED_RUNS = /^runs-(\d{4}-\d{2}-\d{2})\.jsonl$/u;
 function mayHoldWindow(name: string, path: string, startMs: number): boolean {
   const date = DATED_RUNS.exec(name)?.[1];
   if (date !== undefined) {
-    const day = fromThrowable(() => Temporal.PlainDate.from(date))();
-    if (day.isOk()) {
-      const latestMs = Temporal.Instant.from(
-        `${day.value.add({ days: 2 }).toString()}T00:00:00Z`,
-      ).epochMilliseconds;
-      return latestMs > startMs;
-    }
+    const day = parseInstant(`${date}T00:00:00Z`);
+    if (day.isOk())
+      return day.value.add({ hours: 48 }).epochMilliseconds > startMs;
   }
-  const stat = fromThrowable(() => statSync(path))();
+  const stat = onPath(path, () => statSync(path));
   return stat.isErr() || stat.value.mtimeMs >= startMs;
 }
 
 function legacyJournals(root: string, startMs: number) {
   return [root, join(root, "legacy-v1")].flatMap((dir) => {
-    const read = fromThrowable(() => readdirSync(dir))();
+    const read = onPath(dir, () => readdirSync(dir));
     if (read.isErr()) {
-      if (z.object({ code: z.literal("ENOENT") }).safeParse(read.error).success)
-        return [];
+      if (PathMissing.is(read.error)) return [];
       return exitWithError(
-        `agx worker stats: cannot inspect legacy usage: ${String(read.error)}\n`,
+        `agx worker stats: cannot inspect legacy usage: ${read.error.message}\n`,
         2,
       );
     }
@@ -215,8 +212,8 @@ export async function jevUsageStats(window: string): Promise<number> {
     );
     return 2;
   }
-  const result = await fromPromise(
-    (async () => {
+  const result = await Result.tryPromise({
+    try: async () => {
       const loaded = await loadRoster();
       if (!loaded.ok)
         return exitWithError(`agx worker stats: ${loaded.error}\n`, 2);
@@ -392,12 +389,13 @@ export async function jevUsageStats(window: string): Promise<number> {
             "pre-capture runs without usage are unknown; unretained history and manual versus routed historical runs cannot be established",
         },
       };
-    })(),
-    String,
-  );
+    },
+    catch: (cause) =>
+      new StatsUnavailable({ message: errorMessage(cause), cause }),
+  });
   if (result.isErr()) {
     process.stderr.write(
-      `agx worker stats: cannot collect Jev usage: ${result.error}\n`,
+      `agx worker stats: cannot collect Jev usage: ${result.error.message}\n`,
     );
     return 2;
   }

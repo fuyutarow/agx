@@ -266,8 +266,8 @@ describe("agx worker run owns its temp space", () => {
 
   test("reclaim only removes recorded ended runs", async () => {
     const f = await fixture(DONE, "true");
-    const live = createRunTemp("live", f.tempRoot)._unsafeUnwrap();
-    const ended = createRunTemp("ended", f.tempRoot)._unsafeUnwrap();
+    const live = createRunTemp("live", f.tempRoot).unwrap();
+    const ended = createRunTemp("ended", f.tempRoot).unwrap();
     append(
       {
         kind: "started",
@@ -370,9 +370,12 @@ describe("agx worker run owns its temp space", () => {
 
 describe("createRunTemp", () => {
   test("refuses a temp root that is /tmp itself and leaves /tmp untouched", () => {
-    expect(createRunTemp("run-1", "/tmp")._unsafeUnwrapErr()).toContain(
-      "refusing",
-    );
+    expect(
+      createRunTemp("run-1", "/tmp").match({
+        ok: () => "",
+        err: (error) => error.message,
+      }),
+    ).toContain("refusing");
     expect(existsSync("/tmp/run-1")).toBe(false);
     expect(existsSync("/tmp/run-1.pid")).toBe(false);
   });
@@ -380,15 +383,18 @@ describe("createRunTemp", () => {
   test("refuses ids that would escape the root", () => {
     const root = scratch("ids-");
     for (const id of ["", ".", "..", "a/b"])
-      expect(createRunTemp(id, root)._unsafeUnwrapErr()).toContain(
-        "invalid run id",
-      );
+      expect(
+        createRunTemp(id, root).match({
+          ok: () => "",
+          err: (error) => error.message,
+        }),
+      ).toContain("invalid run id");
   });
 
   test("only a recorded ended lifetime permits cleanup", () => {
     const root = scratch("lifetime-");
     const records = join(root, "records");
-    const temp = createRunTemp("run-1", root)._unsafeUnwrap();
+    const temp = createRunTemp("run-1", root).unwrap();
     append(
       {
         kind: "started",
@@ -467,7 +473,10 @@ describe("run temp path length", () => {
     const root = scratch("prefix-");
     expect(createRunTemp("aaaaaaaaaaaaaaaa-1", root).isOk()).toBe(true);
     expect(
-      createRunTemp("aaaaaaaaaaaaaaaa-2", root)._unsafeUnwrapErr(),
+      createRunTemp("aaaaaaaaaaaaaaaa-2", root).match({
+        ok: () => "",
+        err: (error) => error.message,
+      }),
     ).toContain("cannot create run temp directory");
   });
 });

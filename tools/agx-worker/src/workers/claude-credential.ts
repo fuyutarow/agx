@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import { join } from "node:path";
 import { resolveSecret, type KeyLookup } from "@agx/shared/typesafe-key.ts";
 import { stateDir } from "#src/state.ts";
@@ -119,12 +119,12 @@ export function recordAttemptCredential(
       : { credential_source: details.credential_source }),
   };
   const temporary = `${file}.${process.pid}.tmp`;
-  const written = fromThrowable((): void => {
+  const written = onPath(file, () => {
     writeFileSync(temporary, `${JSON.stringify(next)}\n`);
     renameSync(temporary, file);
-  }, String)();
+  });
   if (written.isErr())
     process.stderr.write(
-      `agx: attempt credential record not written: ${written.error}\n`,
+      `agx: attempt credential record not written: ${written.error.message}\n`,
     );
 }

@@ -1,4 +1,4 @@
-import { fromThrowable } from "neverthrow";
+import { sendSignal } from "@agx/shared/system.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import {
   afterAll,
@@ -256,10 +256,7 @@ console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [],
     for (const child of children) child.kill();
     await Promise.all(children.map((child) => child.exited));
     for (const pid of workerPids) {
-      const killed = fromThrowable(
-        () => process.kill(pid, "SIGKILL"),
-        (error) => error,
-      )();
+      const killed = sendSignal(pid, "SIGKILL");
       if (killed.isErr())
         expect(
           z.object({ code: z.literal("ESRCH") }).safeParse(killed.error)

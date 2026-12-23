@@ -4,7 +4,7 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 import { VerifyResult } from "#src/next/verify.ts";
 import { listingProgress } from "#src/next/listing-progress.ts";
 import { userInfo } from "node:os";
-import { fromThrowable } from "neverthrow";
+import { sendSignal } from "@agx/shared/system.ts";
 import { leaseFor } from "#src/next/lease.ts";
 import { measureRunDir, type ListedRun } from "#src/next/run-state.ts";
 import { ReapResult, reapRun } from "#src/next/reap.ts";
@@ -153,9 +153,9 @@ async function stopOwnedRun(run: ListedRun): Promise<number> {
     // Revalidate immediately before the signal; never fall back to an unverified PID.
     if ((await leaseFor(lease.pid, null)).start !== lease.start)
       return refuse(`run ${run.id} owner changed; no signal sent`);
-    const sent = fromThrowable(() => process.kill(lease.pid, "SIGTERM"))();
+    const sent = sendSignal(lease.pid, "SIGTERM");
     if (sent.isErr())
-      return refuse(`cannot signal run ${run.id}: ${String(sent.error)}`);
+      return refuse(`cannot signal run ${run.id}: ${sent.error.message}`);
   }
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const currentEnd = events().findLast(

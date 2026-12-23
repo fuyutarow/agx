@@ -1,39 +1,55 @@
-import { ResultAsync as AsyncResult } from "neverthrow";
+import { Result, TaggedError } from "better-result";
+import { onPathAsync } from "@agx/shared/system.ts";
 import { access as accessPath } from "node:fs/promises";
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { cli } from "cleye";
-import { err, ok, type Result } from "neverthrow";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
 export const repository = resolve(import.meta.dir, "../..");
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+/** The changeset, its package or its version is not usable; the message says what to repair. */
+export class ChangesetRefused extends TaggedError("ChangesetRefused")<{
+  message: string;
+}> {}
+
 /** Directory names identify packages; manifest names may be scoped. */
 export async function readPackage(root: string, pkg: string) {
   if (!/^[a-z0-9][a-z0-9-]*$/u.test(pkg))
-    return err(new Error(`Unknown package: ${pkg}`));
+    return Result.err(
+      new ChangesetRefused({ message: `Unknown package: ${pkg}` }),
+    );
   const dir = join(root, "tools", pkg);
   const manifest = Bun.file(join(dir, "package.json"));
   if (!(await manifest.exists()))
-    return err(
-      new Error(`Unknown package: ${pkg} (expected tools/${pkg}/package.json)`),
+    return Result.err(
+      new ChangesetRefused({
+        message: `Unknown package: ${pkg} (expected tools/${pkg}/package.json)`,
+      }),
     );
   const parsed = jsonOf(z.record(z.string(), z.unknown())).safeParse(
     await manifest.text(),
   );
   if (!parsed.success)
-    return err(
-      new Error(
-        `tools/${pkg}/package.json: invalid package JSON or missing version`,
-      ),
+    return Result.err(
+      new ChangesetRefused({
+        message: `tools/${pkg}/package.json: invalid package JSON or missing version`,
+      }),
     );
   const version = z.string().safeParse(parsed.data.version);
   if (!version.success)
-    return err(new Error(`tools/${pkg}/package.json: missing version`));
-  return ok({ dir, manifest: { ...parsed.data, version: version.data } });
+    return Result.err(
+      new ChangesetRefused({
+        message: `tools/${pkg}/package.json: missing version`,
+      }),
+    );
+  return Result.ok({
+    dir,
+    manifest: { ...parsed.data, version: version.data },
+  });
 }
 
 const pathExists = (path: Parameters<typeof accessPath>[0]) =>
@@ -59,7 +75,9 @@ export const ChangesetSchema = z.strictObject({
 
 export type Changeset = z.infer<typeof ChangesetSchema>;
 
-export function parseChangeset(text: string): Result<Changeset, Error> {
+export function parseChangeset(
+  text: string,
+): Result<Changeset, ChangesetRefused> {
   const lines = text.replaceAll("\r\n", "\n").split("\n");
   if (lines.at(-1) === "") lines.pop();
 
@@ -68,13 +86,21 @@ export function parseChangeset(text: string): Result<Changeset, Error> {
 
   const bumpLine = lines.shift();
   if (bumpLine === undefined || !bumpLine.startsWith("bump: "))
-    return err(new Error("expected bump: patch|minor|major"));
+    return Result.err(
+      new ChangesetRefused({ message: "expected bump: patch|minor|major" }),
+    );
   const bump = BumpSchema.safeParse(bumpLine.slice("bump: ".length));
   if (!bump.success)
-    return err(new Error("bump must be patch, minor, or major"));
+    return Result.err(
+      new ChangesetRefused({ message: "bump must be patch, minor, or major" }),
+    );
 
   if (hasOpeningDelimiter && lines.shift() !== "---")
-    return err(new Error("expected closing --- delimiter after bump"));
+    return Result.err(
+      new ChangesetRefused({
+        message: "expected closing --- delimiter after bump",
+      }),
+    );
   if (lines[0] === "") lines.shift();
 
   const checked = ChangesetSchema.safeParse({
@@ -83,9 +109,11 @@ export function parseChangeset(text: string): Result<Changeset, Error> {
   });
   if (!checked.success) {
     const issue = checked.error.issues[0];
-    return err(new Error(issue?.message ?? "invalid changeset"));
+    return Result.err(
+      new ChangesetRefused({ message: issue?.message ?? "invalid changeset" }),
+    );
   }
-  return ok(checked.data);
+  return Result.ok(checked.data);
 }
 
 /** The canonical Markdown form retained by the repository formatter. */
@@ -131,28 +159,27 @@ export async function writeChangeset(
   tool: string,
   bump: string,
   entry: string,
-): Promise<Result<string, Error>> {
+): Promise<Result<string, ChangesetRefused>> {
   const checked = ChangesetSchema.safeParse({ bump, entry });
   if (!checked.success) {
     const issue = checked.error.issues[0];
-    return err(new Error(issue?.message ?? "invalid changeset"));
+    return Result.err(
+      new ChangesetRefused({ message: issue?.message ?? "invalid changeset" }),
+    );
   }
 
   const info = await readPackage(root, tool);
   if (info.isErr()) return info;
   const changesDir = join(root, ".changes");
-  const written = await fromAsyncThrowable(
-    async () => {
+  return (
+    await onPathAsync(changesDir, async () => {
       await mkdir(changesDir, { recursive: true });
       const slug = await uniqueSlug(changesDir, slugOf(checked.data.entry));
       const path = join(changesDir, `${slug}.md`);
       await writeFile(path, formatChangeset(checked.data), { flag: "wx" });
       return `.changes/${slug}.md`;
-    },
-    (error) => new Error(errorMessage(error)),
-  )();
-  if (written.isErr()) return err(written.error);
-  return ok(written.value);
+    })
+  ).mapError((error) => new ChangesetRefused({ message: error.message }));
 }
 
 async function main() {
@@ -184,20 +211,9 @@ if (import.meta.main)
     process.exitCode = 2;
   });
 
-function writeResult(result: Result<string, Error>): void {
+function writeResult(result: Result<string, ChangesetRefused>): void {
   if (result.isErr()) {
     process.stderr.write(`FATAL: ${result.error.message}\n`);
     process.exitCode = 2;
   } else process.stdout.write(`WROTE ${result.value}\n`);
-}
-
-function fromAsyncThrowable<A extends unknown[], T, E = unknown>(
-  fn: (...args: A) => Promise<T>,
-  mapError: (error: unknown) => E,
-) {
-  return (...args: A) =>
-    AsyncResult.fromPromise(
-      Promise.resolve().then(() => fn(...args)),
-      (error: unknown) => mapError(error),
-    );
 }

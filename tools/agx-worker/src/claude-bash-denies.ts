@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
 const SettingsSchema = z.object({
@@ -22,7 +22,7 @@ function settingsFiles(cwd: string, home: string): string[] {
 
 /** The deny entries of one settings file; a missing or malformed file contributes none. */
 function denyEntries(file: string): unknown[] {
-  const text = fromThrowable(() => readFileSync(file, "utf8"))();
+  const text = onPath(file, () => readFileSync(file, "utf8"));
   if (text.isErr()) return [];
   const json = jsonOf(z.unknown()).safeParse(text.value);
   if (!json.success) return [];

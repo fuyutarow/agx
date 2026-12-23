@@ -22,7 +22,7 @@
     "@agx/reason-transport": "workspace:*",
     "@agx/shared": "workspace:*",
     "cleye": "catalog:",
-    "neverthrow": "catalog:",
-    "type-flag": "catalog:"
+    "type-flag": "catalog:",
+    "better-result": "catalog:"
   }
 }

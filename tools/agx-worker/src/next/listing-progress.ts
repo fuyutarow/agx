@@ -1,7 +1,7 @@
+import { onPathAsync, parseInstant, PathMissing } from "@agx/shared/system.ts";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { fromPromise, fromThrowable } from "neverthrow";
-import { jsonOf, z } from "@agx/shared/zod.ts";
+import { jsonOf } from "@agx/shared/zod.ts";
 import {
   ActiveMarkerReaderSchema,
   ProgressReaderSchema,
@@ -10,20 +10,16 @@ import { stateDir } from "#src/state.ts";
 import type { ListedRun } from "#src/next/run-state.ts";
 
 async function readProgress(path: string) {
-  const read = await fromPromise(readFile(path, "utf8"), (error) => error);
+  const read = await onPathAsync(path, async () => readFile(path, "utf8"));
   if (read.isErr()) {
-    const error = z.object({ code: z.literal("ENOENT") }).safeParse(read.error);
-    const missing = error.success;
+    const missing = PathMissing.is(read.error);
     return {
       status: missing ? "missing" : "unreadable",
       progress: null,
     } as const;
   }
   const parsed = jsonOf(ProgressReaderSchema).safeParse(read.value);
-  if (
-    !parsed.success ||
-    fromThrowable(() => Temporal.Instant.from(parsed.data.at))().isErr()
-  )
+  if (!parsed.success || parseInstant(parsed.data.at).isErr())
     return { status: "invalid", progress: null } as const;
   const value = parsed.data;
   const usage =
@@ -122,9 +118,7 @@ export async function listingProgress<
 // A missing directory proves its children absent without one failed open per run.
 // Other errors fall back to the ordinary read so unreadable remains observable.
 async function entries(path: string) {
-  const result = await fromPromise(readdir(path), (error) => error);
+  const result = await onPathAsync(path, async () => readdir(path));
   if (result.isOk()) return new Set(result.value);
-  return z.object({ code: z.literal("ENOENT") }).safeParse(result.error).success
-    ? new Set<string>()
-    : undefined;
+  return PathMissing.is(result.error) ? new Set<string>() : undefined;
 }

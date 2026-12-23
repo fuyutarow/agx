@@ -1,3 +1,4 @@
+import { onPath, PathMissing } from "@agx/shared/system.ts";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { hostname } from "node:os";
@@ -5,7 +6,6 @@ import { join } from "node:path";
 import { stateDir } from "#src/state.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { exitWithError } from "#src/next/exit.ts";
-import { fromThrowable } from "neverthrow";
 
 export const PickAuditSchema = z.object({
   audit: z.record(z.string(), z.unknown()).optional(),
@@ -115,14 +115,11 @@ export function recordRoutingRefusal(input: {
 }
 
 function routingFiles(root: string): string[] {
-  const entries = fromThrowable(() => readdirSync(root))();
+  const entries = onPath(root, () => readdirSync(root));
   if (entries.isErr()) {
-    if (
-      z.object({ code: z.literal("ENOENT") }).safeParse(entries.error).success
-    )
-      return [];
+    if (PathMissing.is(entries.error)) return [];
     return exitWithError(
-      `agx: cannot read routing statistics: ${String(entries.error)}\n`,
+      `agx: cannot read routing statistics: ${entries.error.message}\n`,
       2,
     );
   }
@@ -133,12 +130,14 @@ function routingFiles(root: string): string[] {
 }
 
 function readRoutingFile(root: string, name: string) {
-  const read = fromThrowable(() => readFileSync(join(root, name), "utf8"))();
+  const read = onPath(join(root, name), () =>
+    readFileSync(join(root, name), "utf8"),
+  );
   if (read.isErr()) {
-    if (z.object({ code: z.literal("ENOENT") }).safeParse(read.error).success)
+    if (PathMissing.is(read.error))
       return { events: [], trailingPartial: false, present: false };
     return exitWithError(
-      `agx: cannot read routing statistics: ${String(read.error)}\n`,
+      `agx: cannot read routing statistics: ${read.error.message}\n`,
       2,
     );
   }

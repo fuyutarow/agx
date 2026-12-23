@@ -331,7 +331,7 @@ test("warm fold reads exactly appended record bytes and zero for unchanged histo
 test("freeing an ended run reuses the warm recorded fold", async () => {
   const root = fixture();
   const tempRoot = join(root, "temps");
-  const temp = createRunTemp("run", tempRoot)._unsafeUnwrap();
+  const temp = createRunTemp("run", tempRoot).unwrap();
   append(started("run"), root, false);
   fs.appendFileSync(
     recordPath(root),

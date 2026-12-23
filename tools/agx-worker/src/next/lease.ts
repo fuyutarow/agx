@@ -1,4 +1,4 @@
-import { fromThrowable } from "neverthrow";
+import { sendSignal } from "@agx/shared/system.ts";
 import { z } from "@agx/shared/zod.ts";
 
 export const StopSignal = z.enum(["SIGTERM", "SIGINT", "SIGHUP"]);
@@ -52,8 +52,7 @@ export async function leaseFor(pid: number, unit: string | null) {
 export async function lossEvidence(
   lease: z.output<typeof Lease>,
 ): Promise<z.output<typeof Evidence> | undefined> {
-  const alive =
-    lease.pid > 0 && fromThrowable(() => process.kill(lease.pid, 0))().isOk();
+  const alive = lease.pid > 0 && sendSignal(lease.pid, 0).isOk();
   const observed = alive ? await processStart(lease.pid) : null;
   if (
     alive &&

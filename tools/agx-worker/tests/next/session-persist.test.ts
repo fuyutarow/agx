@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { sendSignal } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { foldedRuns } from "#src/next/store.ts";
 import { createTempTracker } from "#tests/temp.ts";
@@ -32,8 +32,7 @@ const cleanup = async () => {
   await Promise.all(children.map((child) => child.exited));
   for (const server of servers.splice(0)) await server.stop(true);
   // A pid that already exited makes kill fail; that is the outcome wanted here.
-  for (const pid of vendorPids)
-    void fromThrowable(() => process.kill(pid, "SIGKILL"))();
+  for (const pid of vendorPids) void sendSignal(pid, "SIGKILL");
   vendorPids.clear();
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 };
@@ -190,7 +189,7 @@ process.stdout.write(JSON.stringify({ exit: 0, report: { summary: "done", change
 };
 
 const killProcess = (pid: number): void => {
-  const killed = fromThrowable(() => process.kill(pid, "SIGKILL"))();
+  const killed = sendSignal(pid, "SIGKILL");
   if (killed.isErr()) assert.fail(`could not kill fixture process ${pid}`);
 };
 

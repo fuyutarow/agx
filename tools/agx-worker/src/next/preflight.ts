@@ -1,5 +1,12 @@
+import { Result } from "better-result";
+import {
+  CommandNotStarted,
+  onPathAsync,
+  secondsBetween,
+  sendSignal,
+} from "@agx/shared/system.ts";
+import { errorMessage } from "@agx/shared/attempt.ts";
 import { fatalMessages } from "#src/next/exit.ts";
-import { fromPromise, fromThrowable } from "neverthrow";
 import { createHash, randomUUID } from "node:crypto";
 import { inspectSandboxNeeds } from "#src/next/sandbox-needs.ts";
 import { existsSync } from "node:fs";
@@ -105,8 +112,8 @@ async function repositoryCheck(
   timeoutMs: number,
   budgetMs: number,
 ): Promise<string | null> {
-  const run = await fromPromise(
-    (async () => {
+  const run = await Result.tryPromise({
+    try: async () => {
       let timedOut = false;
       const child = Bun.spawn(["sh", "-c", command], {
         cwd,
@@ -118,10 +125,7 @@ async function repositoryCheck(
       });
       const timer = setTimeout(() => {
         timedOut = true;
-        const killed = fromThrowable(
-          () => process.kill(-child.pid, "SIGKILL"),
-          (error) => error,
-        )();
+        const killed = sendSignal(-child.pid, "SIGKILL");
         if (killed.isErr()) child.kill("SIGKILL");
       }, timeoutMs);
       const [exit, out, err] = await Promise.all([
@@ -133,12 +137,13 @@ async function repositoryCheck(
       });
       if (!timedOut && exit === 0) return null;
       return `repository check ${JSON.stringify(command)} ${timedOut ? `timed out after ${budgetMs}ms total command budget` : `exited ${exit}`}; output: ${out}${err}`;
-    })(),
-    (error) => error,
-  );
+    },
+    catch: (cause) =>
+      new CommandNotStarted({ command, message: errorMessage(cause), cause }),
+  });
   return run.isOk()
     ? run.value
-    : `repository check ${JSON.stringify(command)} could not run: ${String(run.error)}`;
+    : `repository check ${JSON.stringify(command)} could not run: ${run.error.message}`;
 }
 
 async function repositoryChecks(
@@ -209,17 +214,10 @@ export async function earlyQuitRows(
             reportPath === null
           )
             return [];
-          const duration = fromThrowable(
-            () =>
-              Temporal.Instant.from(endedAt)
-                .since(Temporal.Instant.from(priorRun.started_at))
-                .total({ unit: "seconds" }),
-            (error) => error,
-          )();
+          const duration = secondsBetween(priorRun.started_at, endedAt);
           if (!duration.isOk() || duration.value >= 120) return [];
-          const text = await fromPromise(
+          const text = await onPathAsync(reportPath, async () =>
             readFile(reportPath, "utf8"),
-            (error) => error,
           );
           if (!text.isOk()) return [];
           const report = jsonOf(LegacyReport).safeParse(text.value);

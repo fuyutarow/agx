@@ -47,7 +47,7 @@ import { join, resolve } from "node:path";
 import { cli as cleyeCli } from "cleye";
 import { standardCli } from "@agx/shared/cli.ts";
 import cliPackage from "#package.json" with { type: "json" };
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
 import { attempt, errorMessage } from "@agx/shared/attempt.ts";
 import { loadRoster } from "#src/roster/index.ts";
@@ -255,23 +255,20 @@ function emit(
   };
   const dir = argv.flags.receiptDir;
   const path = join(dir, `${runId}.json`);
-  const saved = fromThrowable(
-    () => {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(
-        path,
-        `${JSON.stringify({ ...receipt, receipt_file: path })}\n`,
-      );
-    },
-    (e) => errorMessage(e),
-  )();
+  const saved = onPath(path, () => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      path,
+      `${JSON.stringify({ ...receipt, receipt_file: path })}\n`,
+    );
+  });
   const shown = saved.isOk()
     ? { ...receipt, receipt_file: path }
     : { ...receipt, receipt_file: null };
   writeSync(1, `${JSON.stringify(shown)}\n`);
   say(
     diagnostic ??
-      `${outcome} after ${elapsed()} s${saved.isOk() ? ` — receipt ${path}` : ` — receipt file not written (${saved.error})`}`,
+      `${outcome} after ${elapsed()} s${saved.isOk() ? ` — receipt ${path}` : ` — receipt file not written (${saved.error.message})`}`,
   );
   return process.exit(EXIT[outcome]);
 }
@@ -382,14 +379,11 @@ if (argv.flags.emitEnvelope !== undefined) {
     cleanup: { mode: "term-then-kill", grace_seconds: 10 },
   };
   const path = resolve(argv.flags.emitEnvelope);
-  const written = fromThrowable(
-    () => {
-      writeFileSync(path, `${JSON.stringify(envelope, null, 2)}\n`);
-    },
-    (e) => errorMessage(e),
-  )();
+  const written = onPath(path, () => {
+    writeFileSync(path, `${JSON.stringify(envelope, null, 2)}\n`);
+  });
   if (written.isErr())
-    refuse(`cannot write the envelope ${path}: ${written.error}`);
+    refuse(`cannot write the envelope ${path}: ${written.error.message}`);
   writeSync(
     1,
     `${JSON.stringify({ envelope_file: path, job_id: jobId, walltime_seconds: envelope.walltime_seconds })}\n`,

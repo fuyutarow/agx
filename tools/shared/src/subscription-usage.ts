@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "#src/system.ts";
 import { jsonOf, z } from "#src/zod.ts";
 
 const UsageWindowSchema = z.object({
@@ -53,9 +53,9 @@ export function subscriptionUsagePath(
 export function readSubscriptionUsageSnapshot(
   env: NodeJS.ProcessEnv = process.env,
 ): SubscriptionUsageSnapshot | undefined {
-  const text = fromThrowable(() =>
+  const text = onPath(subscriptionUsagePath(env), () =>
     readFileSync(subscriptionUsagePath(env), "utf8"),
-  )().unwrapOr(undefined);
+  ).unwrapOr(undefined);
   if (text === undefined) return undefined;
   const parsed = jsonOf(SubscriptionUsageSnapshotSchema).safeParse(text);
   return parsed.success ? parsed.data : undefined;
@@ -70,16 +70,14 @@ export function writeSubscriptionUsageSnapshot(
   if (!parsed.success) return false;
   const path = subscriptionUsagePath(env);
   const temp = `${path}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  const written = fromThrowable(() => {
+  const written = onPath(path, () => {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(temp, `${JSON.stringify(parsed.data)}\n`, { mode: 0o600 });
     renameSync(temp, path);
-  })();
-  if (written.isErr()) {
-    fromThrowable(() => {
-      unlinkSync(temp);
-    })();
-    return false;
-  }
-  return true;
+  });
+  if (written.isOk()) return true;
+  onPath(temp, () => {
+    unlinkSync(temp);
+  });
+  return false;
 }

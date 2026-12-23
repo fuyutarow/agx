@@ -7,13 +7,13 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { type Attempt } from "@agx/shared/attempt.ts";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 
 export type JjWorkspace = { root: string; repo: string; backingRoot: string };
 
 /** Resolve metadata without invoking jj: even a root probe must not snapshot a store. */
 export function jjWorkspace(cwd: string): Attempt<JjWorkspace> {
-  const result = fromThrowable(() => {
+  const result = onPath(cwd, () => {
     let root = realpathSync(cwd);
     while (!existsSync(join(root, ".jj"))) {
       const parent = dirname(root);
@@ -38,7 +38,7 @@ export function jjWorkspace(cwd: string): Attempt<JjWorkspace> {
     )
       return null;
     return { root, repo, backingRoot: dirname(dirname(repo)) };
-  })();
+  });
   if (result.isErr()) return { ok: false, error: result.error };
   return result.value === null
     ? { ok: false, error: `${cwd} is not a valid local jj workspace` }
@@ -47,7 +47,7 @@ export function jjWorkspace(cwd: string): Attempt<JjWorkspace> {
 
 /** Git lockfiles carry no PID. Detect and name them; never guess ownership or delete them. */
 export function refLocks(workspace: JjWorkspace): Attempt<string[]> {
-  const result = fromThrowable(() => {
+  const result = onPath(workspace.repo, () => {
     const store = join(workspace.repo, "store");
     const target = join(store, "git_target");
     const git = existsSync(target)
@@ -80,7 +80,7 @@ export function refLocks(workspace: JjWorkspace): Attempt<string[]> {
       else if (path.endsWith(".lock")) locks.add(path);
     }
     return [...locks].toSorted();
-  })();
+  });
   if (result.isErr()) return { ok: false, error: result.error };
   return result.value === null
     ? { ok: false, error: "cannot safely inspect Git ref lock paths" }

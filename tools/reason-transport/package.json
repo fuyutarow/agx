@@ -12,7 +12,6 @@
     "./*": "./src/*"
   },
   "dependencies": {
-    "@agx/shared": "workspace:*",
-    "neverthrow": "catalog:"
+    "@agx/shared": "workspace:*"
   }
 }

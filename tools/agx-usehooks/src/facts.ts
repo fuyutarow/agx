@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { attemptOr } from "@agx/shared/attempt.ts";
-import { fromThrowable } from "neverthrow";
+import { parseInstant } from "@agx/shared/system.ts";
 import {
   DEFAULT_JSONL_TAIL_BYTES,
   jsonlLines,
@@ -33,10 +33,7 @@ const MINUTES_MS = 60_000;
 
 function instant(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
-  const parsed = fromThrowable(
-    () => Temporal.Instant.from(value),
-    (error) => error,
-  )();
+  const parsed = parseInstant(value);
   return parsed.isOk() && Number.isFinite(parsed.value.epochMilliseconds)
     ? parsed.value.epochMilliseconds
     : undefined;

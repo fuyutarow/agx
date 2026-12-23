@@ -1,10 +1,11 @@
+import { Result } from "better-result";
+import { errorMessage } from "@agx/shared/attempt.ts";
 import { hostname } from "node:os";
-import { fromPromise } from "neverthrow";
 import { loadRoster, exhaustionPolicy } from "#src/roster/index.ts";
 import { readRouteUsage, type RouteUsageState } from "#src/next/usage.ts";
 import { routingEvents } from "#src/next/routing-events.ts";
 import { exitWithError } from "#src/next/exit.ts";
-import { statsWindow } from "#src/next/stats-window.ts";
+import { StatsUnavailable, statsWindow } from "#src/next/stats-window.ts";
 
 function capability(
   local: boolean,
@@ -41,8 +42,8 @@ export async function routingStats(
     );
     return 2;
   }
-  const result = await fromPromise(
-    (async () => {
+  const result = await Result.tryPromise({
+    try: async () => {
       const journal = routingEvents();
       const selected = journal.events.filter((event) => {
         const at = Temporal.Instant.from(event.at).epochMilliseconds;
@@ -169,12 +170,13 @@ export async function routingStats(
           subscription_max_age_ms: 900_000,
         },
       };
-    })(),
-    String,
-  );
+    },
+    catch: (cause) =>
+      new StatsUnavailable({ message: errorMessage(cause), cause }),
+  });
   if (result.isErr()) {
     process.stderr.write(
-      `agx worker stats: cannot collect routing statistics: ${result.error}\n`,
+      `agx worker stats: cannot collect routing statistics: ${result.error.message}\n`,
     );
     return 2;
   }

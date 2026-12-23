@@ -23,9 +23,9 @@
     ],
     "catalog": {
       "cleye": "2.6.0",
-      "neverthrow": "8.2.0",
       "zod": "4.6.5",
-      "type-flag": "4.5.0"
+      "type-flag": "4.5.0",
+      "better-result": "3.0.1"
     }
   },
   "dependencies": {
@@ -37,7 +37,7 @@
     "@agx/jex": "workspace:*",
     "@agx/shared": "workspace:*",
     "cleye": "catalog:",
-    "neverthrow": "catalog:"
+    "better-result": "catalog:"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",

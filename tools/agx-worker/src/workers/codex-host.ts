@@ -9,8 +9,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { fromThrowable } from "neverthrow";
-import { errorMessage } from "@agx/shared/attempt.ts";
+import { onPath, parseToml, PathMissing } from "@agx/shared/system.ts";
 import { z } from "@agx/shared/zod.ts";
 
 const HostDeclaration = z
@@ -40,14 +39,6 @@ export function codexHostDeclarationPath(): string {
   );
 }
 
-function fileError(error: unknown) {
-  const parsed = z.object({ code: z.string() }).safeParse(error);
-  return {
-    code: parsed.success ? parsed.data.code : undefined,
-    reason: errorMessage(error),
-  };
-}
-
 function retiredHostPath(path: string): string | undefined {
   const directory = dirname(path);
   return basename(directory) === "agx"
@@ -58,25 +49,25 @@ function retiredHostPath(path: string): string | undefined {
 function missingHostDeclaration(path: string): CodexHostDeclarationResult {
   const legacyPath = retiredHostPath(path);
   if (legacyPath === undefined) return { kind: "absent" };
-  const legacy = fromThrowable(() => lstatSync(legacyPath), fileError)();
+  const legacy = onPath(legacyPath, () => lstatSync(legacyPath));
   if (legacy.isOk())
     return {
       kind: "invalid",
       reason: `legacy host declaration found; run: mv "${legacyPath}" "${path}"`,
     };
-  return legacy.error.code === "ENOENT"
+  return PathMissing.is(legacy.error)
     ? { kind: "absent" }
-    : { kind: "invalid", reason: legacy.error.reason };
+    : { kind: "invalid", reason: legacy.error.message };
 }
 
 /** Parse the one agx host declaration schema. */
 export function readCodexHostDeclaration(
   path: string,
 ): CodexHostDeclarationResult {
-  const metadata = fromThrowable(() => lstatSync(path), fileError)();
+  const metadata = onPath(path, () => lstatSync(path));
   if (metadata.isErr()) {
-    if (metadata.error.code !== "ENOENT")
-      return { kind: "invalid", reason: metadata.error.reason };
+    if (!PathMissing.is(metadata.error))
+      return { kind: "invalid", reason: metadata.error.message };
     return missingHostDeclaration(path);
   }
   if (!metadata.value.isFile())
@@ -84,25 +75,19 @@ export function readCodexHostDeclaration(
       kind: "invalid",
       reason: `${path} must be a regular file, not a symlink or directory`,
     };
-  const hostText = fromThrowable(
-    () => readFileSync(path, "utf8"),
-    (error) => errorMessage(error),
-  )();
+  const hostText = onPath(path, () => readFileSync(path, "utf8"));
   if (hostText.isErr()) {
-    return { kind: "invalid", reason: hostText.error };
+    return { kind: "invalid", reason: hostText.error.message };
   }
 
-  const toml = fromThrowable(
-    () => Bun.TOML.parse(hostText.value),
-    errorMessage,
-  )();
+  const toml = parseToml(hostText.value);
   const parsed = toml.isOk()
     ? HostDeclaration.safeParse(toml.value)
     : undefined;
   if (parsed?.success !== true)
     return {
       kind: "invalid",
-      reason: `${path} is not a valid host declaration (want exactly: schema = 1, unsandboxed_reason = "<why this box is itself the isolation>"): ${toml.isOk() ? (parsed?.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") ?? "") : toml.error}`,
+      reason: `${path} is not a valid host declaration (want exactly: schema = 1, unsandboxed_reason = "<why this box is itself the isolation>"): ${toml.isOk() ? (parsed?.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") ?? "") : toml.error.message}`,
     };
 
   return {
@@ -134,7 +119,7 @@ export function declareCodexHost(
           ? existing.reason
           : `${path} already exists; declaration was not changed`,
     };
-  const written = fromThrowable(() => {
+  const written = onPath(path, () => {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     const fd = openSync(
       path,
@@ -153,7 +138,8 @@ export function declareCodexHost(
       fd,
       `schema = 1\nunsandboxed_reason = ${JSON.stringify(parsed.data.unsandboxed_reason)}\n`,
     );
-  }, errorMessage)();
-  if (written.isErr()) return { kind: "invalid", reason: written.error };
+  });
+  if (written.isErr())
+    return { kind: "invalid", reason: written.error.message };
   return readCodexHostDeclaration(path);
 }

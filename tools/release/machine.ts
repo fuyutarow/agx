@@ -1,6 +1,10 @@
-import { err } from "neverthrow";
+import { Result } from "better-result";
 import { cli } from "cleye";
-import { machineSwap, packageInfo } from "#tools/release/release.ts";
+import {
+  machineSwap,
+  packageInfo,
+  ReleaseStopped,
+} from "#tools/release/release.ts";
 
 const args = cli({
   name: "release:machine",
@@ -30,7 +34,8 @@ const args = cli({
 });
 
 async function main() {
-  if (args._.length > 0) return err("Expected flags only");
+  if (args._.length > 0)
+    return Result.err(new ReleaseStopped({ message: "Expected flags only" }));
   const info = await packageInfo("agx");
   if (info.isErr()) return info;
   return machineSwap(info.value.version, args.flags);
@@ -38,7 +43,7 @@ async function main() {
 await main()
   .then((result) => {
     if (result.isErr()) {
-      process.stderr.write(`FATAL: ${result.error}\n`);
+      process.stderr.write(`FATAL: ${result.error.message}\n`);
       process.exitCode = 1;
     }
   })

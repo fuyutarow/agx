@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import { jsonOf } from "@agx/shared/zod.ts";
 import { DispatchBindingSchema } from "@agx/shared/agx-dispatch-binding.ts";
 import { stateDir } from "#src/state.ts";
@@ -37,10 +37,11 @@ export function guardPreLaunch(rawBinding: string | undefined): {
         ? `agx worker run exited ${code} before the run started; no stderr was produced`
         : `agx worker run exited ${code} before the run started: ${stderr.trim().split("\n").at(-1) ?? ""}`;
     const dir = resolve(stateDir(), "runs", binding.id);
-    fromThrowable(() => {
+    // The record below carries the same cause, so a failed copy loses nothing.
+    onPath(dir, () => {
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, "launch-failure.txt"), `${cause}\n\n${stderr}`);
-    })();
+    });
     append(
       {
         kind: "ended",

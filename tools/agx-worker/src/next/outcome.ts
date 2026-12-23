@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import { z } from "@agx/shared/zod.ts";
 import { stateDir } from "#src/state.ts";
 import { verifyKind, type VerifyKind } from "#src/next/verify.ts";
@@ -35,7 +35,7 @@ const isWithin = (root: string, path: string): boolean => {
 
 /** Compare workspace files, excluding VCS, dependencies, and worker-owned scratch. */
 export const workspaceSnapshot = (cwd: string) =>
-  fromThrowable(() => {
+  onPath(cwd, () => {
     const workspaceRoot = resolve(cwd);
     const internalDirectories = [stateDir()]
       .map((path) => resolve(path))
@@ -72,7 +72,7 @@ export const workspaceSnapshot = (cwd: string) =>
       );
     }
     return files;
-  })();
+  });
 
 export function changedFiles(
   before: Map<string, string>,

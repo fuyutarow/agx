@@ -4,8 +4,7 @@
 // `.then(onOk, onErr)` maps to a value.
 //
 // Zero-dep (not even node:), so hooks and bootstrap scripts — which run before `mise run deps`
-// has necessarily restored node_modules — can import it. Code that already depends on
-// neverthrow may keep fromThrowable; this is the floor for code that cannot.
+// has necessarily restored node_modules — can import it.
 //
 // The price is `await`: the result is a promise even when `fn` is synchronous.
 

@@ -1,6 +1,6 @@
 import { lookupAddress, parseProse } from "@agx/reason-transport/index.ts";
 import { z } from "@agx/shared/zod.ts";
-import { fromThrowable } from "neverthrow";
+import { sendSignal, startCommand } from "@agx/shared/system.ts";
 import { stableSelfCommand } from "#src/self-command.ts";
 import { EndNoticeResult } from "#src/next/run-state.ts";
 import { ReapResult } from "#src/next/reap.ts";
@@ -91,22 +91,20 @@ export function scheduleEndNotice(
     startOutsideUnit(noticeCommand, noticeEnv, request.id, deadlineMs)
   )
     return pending;
-  const spawned = fromThrowable(
-    () =>
-      Bun.spawn(noticeCommand, {
-        stdin: "ignore",
-        stdout: "ignore",
-        stderr: "ignore",
-        detached: true,
-        env: noticeEnv,
-      }),
-    (error) => error,
-  )();
+  const spawned = startCommand(noticeCommand[0] ?? "", () =>
+    Bun.spawn(noticeCommand, {
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "ignore",
+      detached: true,
+      env: noticeEnv,
+    }),
+  );
   if (spawned.isErr())
     return {
       status: "unreachable",
       exit: 127,
-      receipt: `could not start notice worker: ${String(spawned.error).slice(0, receiptLimit)}`,
+      receipt: `could not start notice worker: ${spawned.error.message.slice(0, receiptLimit)}`,
     };
   spawned.value.unref();
   return pending;
@@ -133,40 +131,35 @@ function startOutsideUnit(
   const runtimeMaxSec = Math.ceil(
     (parentWaitLimitMs + deadlineMs + hardExitSlackMs) / 1_000,
   );
-  const started = fromThrowable(
-    () =>
-      Bun.spawnSync(
-        [
-          systemdRun,
-          "--user",
-          "--quiet",
-          "--collect",
-          `--unit=agx-end-notice-${id}`,
-          "-p",
-          `RuntimeMaxSec=${runtimeMaxSec}`,
-          `--working-directory=${process.cwd()}`,
-          ...Object.entries(env).flatMap(([name, value]) =>
-            value === undefined || !environmentName.test(name)
-              ? []
-              : [`--setenv=${name}=${value}`],
-          ),
-          "--",
-          ...command,
-        ],
-        { stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: 5_000 },
-      ),
-    (error) => error,
-  )();
+  const started = startCommand(systemdRun, () =>
+    Bun.spawnSync(
+      [
+        systemdRun,
+        "--user",
+        "--quiet",
+        "--collect",
+        `--unit=agx-end-notice-${id}`,
+        "-p",
+        `RuntimeMaxSec=${runtimeMaxSec}`,
+        `--working-directory=${process.cwd()}`,
+        ...Object.entries(env).flatMap(([name, value]) =>
+          value === undefined || !environmentName.test(name)
+            ? []
+            : [`--setenv=${name}=${value}`],
+        ),
+        "--",
+        ...command,
+      ],
+      { stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: 5_000 },
+    ),
+  );
   return started.isOk() && started.value.exitCode === 0;
 }
 
 export async function waitForParentExit(parentPid: number): Promise<void> {
   const deadline = performance.now() + parentWaitLimitMs;
   while (performance.now() < deadline) {
-    const alive = fromThrowable(
-      () => process.kill(parentPid, 0),
-      (error) => error,
-    )();
+    const alive = sendSignal(parentPid, 0);
     if (alive.isErr()) return;
     await Bun.sleep(20);
   }
@@ -297,26 +290,27 @@ async function sendOnce(
   remaining: () => number,
   deadline: () => EndNotice,
 ): Promise<EndNotice> {
-  const started = fromThrowable(
-    () =>
-      Bun.spawn([executable, "send", address, message], {
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-        detached: true,
-        env,
-      }),
-    String,
-  )();
+  const started = startCommand(executable, () =>
+    Bun.spawn([executable, "send", address, message], {
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      detached: true,
+      env,
+    }),
+  );
   if (started.isErr())
     return {
       status: "unknown",
       exit: 1,
-      receipt: `send could not start: ${started.error}`.slice(0, receiptLimit),
+      receipt: `send could not start: ${started.error.message}`.slice(
+        0,
+        receiptLimit,
+      ),
     };
   const child = started.value;
   const kill = () => {
-    fromThrowable(() => process.kill(-child.pid, "SIGKILL"), String)();
+    sendSignal(-child.pid, "SIGKILL");
     child.kill("SIGKILL");
   };
   let timedOut = false;

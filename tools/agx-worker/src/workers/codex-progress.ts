@@ -9,7 +9,7 @@
 // web_search (query). Any other line — not JSON, or another event — leaves the state as it was.
 import { renameSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
-import { fromThrowable } from "neverthrow";
+import { onPath } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { STATE_SCHEMA, type Progress } from "#src/state.ts";
 import { costUsd } from "#src/token-cost.ts";
@@ -313,10 +313,10 @@ export function progressWriter(
       ...progress,
       ...(computedCostUsd === undefined ? {} : { cost_usd: computedCostUsd }),
     });
-    const done = fromThrowable(() => {
+    const done = onPath(path, () => {
       writeFileSync(tmp, body);
       renameSync(tmp, path);
-    })();
+    });
     if (done.isErr()) failed++;
     lastWrite = performance.now();
     lastWrittenCommands = tally.commands;

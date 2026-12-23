@@ -21,7 +21,7 @@ async function main() {
   }
   const result = await build(args._.pkg, args.flags.target);
   if (result.isErr()) {
-    process.stderr.write(`FATAL: ${result.error}\n`);
+    process.stderr.write(`FATAL: ${result.error.message}\n`);
     process.exitCode = 2;
     return;
   }

@@ -1,19 +1,18 @@
 import type { ListedRun } from "#src/next/run-state.ts";
-import { fromThrowable } from "neverthrow";
+import { Result } from "better-result";
+import { parseInstant } from "@agx/shared/system.ts";
 import { completionFor } from "#src/next/completion.ts";
 /** Observation-time elapsed values belong to the machine producer, not its reader. */
 export function listingRows(rows: ListedRun[], at = Temporal.Now.instant()) {
   return rows.map((row) => {
-    const elapsed = fromThrowable(() =>
-      Math.max(
-        0,
-        Math.floor(
-          (row.ended_at === null ? at : Temporal.Instant.from(row.ended_at))
-            .since(Temporal.Instant.from(row.started_at))
-            .total("seconds"),
-        ),
-      ),
-    )().unwrapOr(undefined);
+    const elapsed = Result.all([
+      parseInstant(row.started_at),
+      row.ended_at === null ? Result.ok(at) : parseInstant(row.ended_at),
+    ])
+      .map(([started, ended]) =>
+        Math.max(0, Math.floor(ended.since(started).total("seconds"))),
+      )
+      .unwrapOr(undefined);
     const listed = { ...row };
     delete listed.dispatcher_address;
     delete listed.end_notice;

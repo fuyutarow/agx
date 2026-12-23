@@ -1,4 +1,4 @@
-import { fromThrowable } from "neverthrow";
+import { Result } from "better-result";
 import {
   hardExitSlackMs,
   sendEndNotice,
@@ -19,22 +19,19 @@ export async function completeEndNotice(
   const hard = setTimeout(() => {
     if (!recorded) {
       recorded = true;
-      fromThrowable(
-        () => {
-          append({
-            kind: "end-notice",
-            id: input.id,
-            at: now(),
-            notice: {
-              status: "deadline",
-              exit: 4,
-              receipt: `notice deadline exceeded after ${input.deadlineMs} ms`,
-            },
-          });
-          return true;
-        },
-        (error) => error,
-      )();
+      // The process ends below whether or not the log could be written.
+      Result.try(() => {
+        append({
+          kind: "end-notice",
+          id: input.id,
+          at: now(),
+          notice: {
+            status: "deadline",
+            exit: 4,
+            receipt: `notice deadline exceeded after ${input.deadlineMs} ms`,
+          },
+        });
+      });
     }
     process.exit(4);
   }, input.deadlineMs + hardExitSlackMs);

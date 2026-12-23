@@ -1,3 +1,10 @@
+import { Result, TaggedError } from "better-result";
+import {
+  CommandNotStarted,
+  onPathAsync,
+  PathMissing,
+} from "@agx/shared/system.ts";
+import { errorMessage } from "@agx/shared/attempt.ts";
 import { homedir } from "node:os";
 import {
   mkdir,
@@ -11,7 +18,6 @@ import {
   symlink,
 } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { err, ok, fromPromise } from "neverthrow";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
 export const repository = resolve(import.meta.dir, "../..");
@@ -106,19 +112,19 @@ export async function run(
 }
 
 export async function packageInfo(pkg: string, root = repository) {
-  if (!packages.has(pkg)) return err(`Unknown package: ${pkg}`);
+  if (!packages.has(pkg)) return refuse(`Unknown package: ${pkg}`);
   const dir = join(root, "tools", pkg);
   const parsed = jsonOf(manifestSchema).safeParse(
     await Bun.file(join(dir, "package.json")).text(),
   );
   if (!parsed.success)
-    return err(`Invalid package.json for ${pkg}: ${parsed.error.message}`);
+    return refuse(`Invalid package.json for ${pkg}: ${parsed.error.message}`);
   const suite = jsonOf(manifestSchema).safeParse(
     await Bun.file(join(root, "tools/agx/package.json")).text(),
   );
-  if (!suite.success) return err("Invalid suite manifest");
+  if (!suite.success) return refuse("Invalid suite manifest");
   const commands = { ...parsed.data.bin };
-  return ok({
+  return Result.ok({
     pkg,
     dir,
     version: suite.data.version,
@@ -130,7 +136,7 @@ export async function packageInfo(pkg: string, root = repository) {
 
 export function platform(target?: string) {
   if (target === undefined)
-    return ok({ os: process.platform, arch: process.arch });
+    return Result.ok({ os: process.platform, arch: process.arch });
   const match =
     /^bun-(linux|darwin|windows)-(x64|arm64)(?:-(?:baseline|modern|musl))*$/u.exec(
       target,
@@ -138,8 +144,8 @@ export function platform(target?: string) {
   const os = match?.[1];
   const arch = match?.[2];
   if (os === undefined || arch === undefined)
-    return err(`Invalid Bun target: ${target}`);
-  return ok({ os: os === "windows" ? "win32" : os, arch });
+    return refuse(`Invalid Bun target: ${target}`);
+  return Result.ok({ os: os === "windows" ? "win32" : os, arch });
 }
 
 export const suiteTargets = [
@@ -152,10 +158,38 @@ export const suiteTargets = [
 export function suiteArchiveName(version: string, target: string) {
   const parsed = platform(target);
   if (parsed.isErr()) return parsed;
-  return ok(`agx-${version}-${parsed.value.os}-${parsed.value.arch}.tar.gz`);
+  return Result.ok(
+    `agx-${version}-${parsed.value.os}-${parsed.value.arch}.tar.gz`,
+  );
 }
 
 export type CommandRunner = typeof run;
+
+/** The release stops here; the message says what is published already and how to go on. */
+export class ReleaseStopped extends TaggedError("ReleaseStopped")<{
+  message: string;
+}> {}
+
+const refuse = (message: string) => Result.err(new ReleaseStopped({ message }));
+
+/** A command that could not start counts as one that failed; its reason is the stderr. */
+async function runOrFail(
+  runner: CommandRunner,
+  ...call: Parameters<CommandRunner>
+): ReturnType<CommandRunner> {
+  const ran = await Result.tryPromise({
+    try: async () => runner(...call),
+    catch: (cause) =>
+      new CommandNotStarted({
+        command: call[0].join(" "),
+        message: errorMessage(cause),
+        cause,
+      }),
+  });
+  return ran.isOk()
+    ? ran.value
+    : { exit: 1, stdout: "", stderr: ran.error.message };
+}
 
 export async function build(
   pkg: string,
@@ -179,20 +213,12 @@ function isArchiveForVersion(name: string, version: string) {
 
 async function removeOtherVersionArchives(root: string, version: string) {
   const dist = join(root, "dist");
-  const listed = await fromPromise(
+  const listed = await onPathAsync(dist, async () =>
     readdir(dist, { withFileTypes: true }),
-    (error: unknown) => error,
   );
   if (listed.isErr()) {
-    const missing = z
-      .object({ code: z.literal("ENOENT") })
-      .safeParse(listed.error);
-    if (missing.success) return ok();
-    return err(
-      listed.error instanceof Error
-        ? listed.error.message
-        : String(listed.error),
-    );
+    if (PathMissing.is(listed.error)) return Result.ok(undefined);
+    return refuse(listed.error.message);
   }
   const entries = listed.value;
   for (const entry of entries) {
@@ -202,18 +228,12 @@ async function removeOtherVersionArchives(root: string, version: string) {
       isArchiveForVersion(entry.name, version)
     )
       continue;
-    const removed = await fromPromise(
+    const removed = await onPathAsync(join(dist, entry.name), async () =>
       rm(join(dist, entry.name), { force: true }),
-      (error: unknown) => error,
     );
-    if (removed.isErr())
-      return err(
-        removed.error instanceof Error
-          ? removed.error.message
-          : String(removed.error),
-      );
+    if (removed.isErr()) return refuse(removed.error.message);
   }
-  return ok();
+  return Result.ok();
 }
 
 async function buildMember(
@@ -258,13 +278,13 @@ async function buildMember(
     if (target !== undefined) args.push("--target", target);
     const result = await runner(args, root);
     if (result.exit !== 0)
-      return err(
+      return refuse(
         `Build failed for ${command}: ${result.stderr}${result.stdout}`,
       );
     compiled.set(entry, outfile);
   }
   if (suiteBin !== undefined)
-    return ok({ archive: "", sha256: "", assets: [] });
+    return Result.ok({ archive: "", sha256: "", assets: [] });
   const archive = join(
     root,
     "dist",
@@ -274,11 +294,11 @@ async function buildMember(
     ["tar", "-czf", archive, "-C", stage, "bin"],
     root,
   );
-  if (packed.exit !== 0) return err(`Archive failed: ${packed.stderr}`);
+  if (packed.exit !== 0) return refuse(`Archive failed: ${packed.stderr}`);
   const sha256 = new Bun.CryptoHasher("sha256")
     .update(await Bun.file(archive).arrayBuffer())
     .digest("hex");
-  return ok({ archive, sha256, assets: [{ archive, sha256 }] });
+  return Result.ok({ archive, sha256, assets: [{ archive, sha256 }] });
 }
 
 async function buildSuite(
@@ -344,7 +364,7 @@ async function buildSuite(
   if (target !== undefined) args.push("--target", target);
   const compiled = await runner(args, root);
   if (compiled.exit !== 0)
-    return err(
+    return refuse(
       `Build failed for suite launcher: ${compiled.stderr}${compiled.stdout}`,
     );
   for (const command of commands) {
@@ -367,11 +387,11 @@ async function buildSuite(
     ["tar", "-czf", archive, "-C", stage, "bin"],
     root,
   );
-  if (packed.exit !== 0) return err(`Archive failed: ${packed.stderr}`);
+  if (packed.exit !== 0) return refuse(`Archive failed: ${packed.stderr}`);
   const sha256 = new Bun.CryptoHasher("sha256")
     .update(await Bun.file(archive).arrayBuffer())
     .digest("hex");
-  return ok({
+  return Result.ok({
     archive,
     sha256,
     assets: [{ archive, sha256 }],
@@ -414,16 +434,16 @@ export async function suiteNotes(
     ["git", "show", previousTag + ":tools/agx/package.json"],
     root,
   );
-  if (prior.exit !== 0) return err("Cannot read previous suite version");
+  if (prior.exit !== 0) return refuse("Cannot read previous suite version");
   const parsed = jsonOf(manifestSchema).safeParse(prior.stdout);
-  if (!parsed.success) return err("Invalid previous suite manifest");
+  if (!parsed.success) return refuse("Invalid previous suite manifest");
   if (parsed.data.version === info.value.version) return current;
   const old = changelogSection(text, parsed.data.version);
   if (old.isErr()) return old;
   const start = text.indexOf(current.value.trim());
   const end = text.indexOf(old.value.trim());
-  if (end <= start) return err("Invalid suite changelog order");
-  return ok(text.slice(start, end).trim() + "\n");
+  if (end <= start) return refuse("Invalid suite changelog order");
+  return Result.ok(text.slice(start, end).trim() + "\n");
 }
 
 /** `#src/…` and `@agx/…` resolve only in this repository: name the emitted file by its path instead. */
@@ -480,7 +500,7 @@ async function buildLibrary(
 ) {
   const { pkg, dir, version, source } = info;
   if (source === undefined)
-    return err(`Package ${pkg} has no library source entry`);
+    return refuse(`Package ${pkg} has no library source entry`);
   const cleaned = await removeOtherVersionArchives(root, version);
   if (cleaned.isErr()) return cleaned;
   const stage = join(root, "dist", pkg);
@@ -501,7 +521,7 @@ async function buildLibrary(
     root,
   );
   if (bundled.exit !== 0)
-    return err(`Library build failed: ${bundled.stderr}${bundled.stdout}`);
+    return refuse(`Library build failed: ${bundled.stderr}${bundled.stdout}`);
   const declarations = await runner(
     [
       process.execPath,
@@ -515,7 +535,7 @@ async function buildLibrary(
     root,
   );
   if (declarations.exit !== 0)
-    return err(
+    return refuse(
       `Declaration build failed: ${declarations.stderr}${declarations.stdout}`,
     );
   // tsc references existing declarations but does not copy them (e.g. vendored types).
@@ -548,7 +568,7 @@ async function buildLibrary(
   const manifest = jsonOf(z.record(z.string(), z.unknown())).safeParse(
     await Bun.file(join(stage, "package.json")).text(),
   );
-  if (!manifest.success) return err("Invalid library manifest");
+  if (!manifest.success) return refuse("Invalid library manifest");
   await Bun.write(
     join(stage, "package.json"),
     JSON.stringify(
@@ -567,11 +587,11 @@ async function buildLibrary(
     stage,
   );
   if (packed.exit !== 0)
-    return err(`Package archive failed: ${packed.stderr}${packed.stdout}`);
+    return refuse(`Package archive failed: ${packed.stderr}${packed.stdout}`);
   const sha256 = new Bun.CryptoHasher("sha256")
     .update(await Bun.file(archive).arrayBuffer())
     .digest("hex");
-  return ok({ archive, sha256, assets: [{ archive, sha256 }] });
+  return Result.ok({ archive, sha256, assets: [{ archive, sha256 }] });
 }
 
 export function changelogSection(text: string, version: string) {
@@ -580,7 +600,7 @@ export function changelogSection(text: string, version: string) {
     const heading = /^##\s+\[?([^\]\s]+)\]?(?:\s|$)/u.exec(line);
     return heading?.[1] === version;
   });
-  if (start === -1) return err(`CHANGELOG.md has no entry for ${version}`);
+  if (start === -1) return refuse(`CHANGELOG.md has no entry for ${version}`);
   const next = lines.findIndex(
     (line, index) => index > start && /^##\s/u.test(line),
   );
@@ -589,8 +609,8 @@ export function changelogSection(text: string, version: string) {
     .join("\n")
     .trim();
   if (section.split("\n").slice(1).join("\n").trim().length === 0)
-    return err(`CHANGELOG.md entry for ${version} is empty`);
-  return ok(`${section}\n`);
+    return refuse(`CHANGELOG.md entry for ${version} is empty`);
+  return Result.ok(`${section}\n`);
 }
 
 /** Shell quoting is for the preview only; execution always uses argument vectors. */
@@ -627,10 +647,10 @@ async function uploadAsset(
   for (let attempt = 1; attempt <= 3; attempt++) {
     const args = attempt === 1 ? command : [...command, "--clobber"];
     const result = await runner(args, root);
-    if (result.exit === 0) return ok(undefined);
+    if (result.exit === 0) return Result.ok(undefined);
     failures.push(`Attempt ${attempt}: ${commandFailure(args, result)}`);
   }
-  return err(failures.join("\n"));
+  return refuse(failures.join("\n"));
 }
 
 async function canResume(
@@ -672,13 +692,13 @@ export async function publish(
   runner: CommandRunner = run,
   machine: MachineOptions = {},
 ) {
-  if (pkg !== "suite") return err("Use release:publish -- suite");
+  if (pkg !== "suite") return refuse("Use release:publish -- suite");
   const info = await packageInfo("agx", root);
   if (info.isErr()) return info;
   const tag = `v${info.value.version}`;
   const libraryTag = `usehooks-v${info.value.version}`;
   if (target !== undefined)
-    return err(
+    return refuse(
       "Suite publishing always builds all supported platforms; omit --target",
     );
   const status = await runner(
@@ -686,9 +706,9 @@ export async function publish(
     root,
   );
   if (status.exit !== 0)
-    return err(`Cannot inspect working copy: ${status.stderr}`);
+    return refuse(`Cannot inspect working copy: ${status.stderr}`);
   if (status.stdout.trim().length > 0)
-    return err(
+    return refuse(
       "Working copy is dirty; record or remove changes before publishing",
     );
   const existingTags: string[] = [];
@@ -699,28 +719,28 @@ export async function publish(
     );
     if (existing.exit === 0) existingTags.push(checkedTag);
     else if (existing.exit !== 1)
-      return err(`Cannot inspect tag ${checkedTag}: ${existing.stderr}`);
+      return refuse(`Cannot inspect tag ${checkedTag}: ${existing.stderr}`);
   }
   const head = await runner(["git", "rev-parse", "HEAD"], root);
-  if (head.exit !== 0) return err(`Cannot resolve HEAD: ${head.stderr}`);
+  if (head.exit !== 0) return refuse(`Cannot resolve HEAD: ${head.stderr}`);
   const alpha = await runner(
     ["git", "rev-parse", "--verify", "refs/heads/alpha"],
     root,
   );
   if (alpha.exit !== 0)
-    return err(`Cannot resolve refs/heads/alpha: ${alpha.stderr}`);
+    return refuse(`Cannot resolve refs/heads/alpha: ${alpha.stderr}`);
   const headCommit = head.stdout.trim();
   const alphaCommit = alpha.stdout.trim();
   if (headCommit !== alphaCommit)
-    return err(
+    return refuse(
       `Publish requires HEAD ${headCommit} to match refs/heads/alpha ${alphaCommit}`,
     );
   let resume = false;
   if (existingTags.length > 0) {
     if (existingTags.length !== 2)
-      return err(`Tag already exists: ${existingTags[0]}`);
+      return refuse(`Tag already exists: ${existingTags[0]}`);
     if (!(await canResume(existingTags, headCommit, root, runner)))
-      return err(
+      return refuse(
         `Tag already exists: ${existingTags[0]}; cannot confirm both remote tags at HEAD`,
       );
     resume = true;
@@ -749,35 +769,30 @@ export async function publish(
       command[1] === "push" &&
       (await canResume([tag, libraryTag], headCommit, root, runner))
     )
-      return err(
+      return refuse(
         `Release stopped at ${commandFailure(command, result)}\nPublished ${tag} and ${libraryTag} at ${headCommit}. Resume installation: ${resumeInstallCommand(machine)}`,
       );
     if (result.exit !== 0)
-      return err(`Release stopped at ${commandFailure(command, result)}`);
+      return refuse(`Release stopped at ${commandFailure(command, result)}`);
   }
   if (yes) {
-    const inspectedRuns = await fromPromise(
-      runner(
-        [
-          "gh",
-          "run",
-          "list",
-          "--workflow",
-          "release.yml",
-          "--commit",
-          headCommit,
-          "--json",
-          "url",
-          "--limit",
-          "1",
-        ],
-        root,
-      ),
-      () => "Workflow run is not available yet",
+    const runs = await runOrFail(
+      runner,
+      [
+        "gh",
+        "run",
+        "list",
+        "--workflow",
+        "release.yml",
+        "--commit",
+        headCommit,
+        "--json",
+        "url",
+        "--limit",
+        "1",
+      ],
+      root,
     );
-    const runs = inspectedRuns.isOk()
-      ? inspectedRuns.value
-      : { exit: 1, stdout: "" };
     const parsed = jsonOf(z.array(z.object({ url: z.url() }))).safeParse(
       runs.stdout,
     );
@@ -800,12 +815,12 @@ export async function publish(
       runner,
     );
     if (installed.isErr()) {
-      return err(
-        `${installed.error}\nPublished ${tag} and ${libraryTag} at ${headCommit}. Resume installation: ${resumeInstallCommand(machine)}`,
+      return refuse(
+        `${installed.error.message}\nPublished ${tag} and ${libraryTag} at ${headCommit}. Resume installation: ${resumeInstallCommand(machine)}`,
       );
     }
   }
-  return ok({
+  return Result.ok({
     commands: (resume ? [] : commands).map((command) => shellCommand(command)),
     workflowUrl,
     dryRun: !yes,
@@ -827,15 +842,15 @@ export async function publishCI(
     releaseTag !== tag &&
     releaseTag !== libraryTag
   )
-    return err(`Tag does not match suite version: ${releaseTag}`);
+    return refuse(`Tag does not match suite version: ${releaseTag}`);
   const head = await runner(["git", "rev-parse", "HEAD"], root);
-  if (head.exit !== 0) return err("Cannot resolve HEAD");
+  if (head.exit !== 0) return refuse("Cannot resolve HEAD");
   const previous = await runner(
     ["git", "describe", "--tags", "--match", "v[0-9]*", "--abbrev=0", "HEAD^"],
     root,
   );
   if (previous.exit !== 0 && previous.exit !== 128)
-    return err("Cannot resolve previous suite tag");
+    return refuse("Cannot resolve previous suite tag");
   const section = await suiteNotes(
     root,
     previous.exit === 0 ? previous.stdout.trim() : undefined,
@@ -850,7 +865,7 @@ export async function publishCI(
   }
   const library =
     releaseTag === tag
-      ? ok({ assets: [] })
+      ? Result.ok({ assets: [] })
       : await build("agx-usehooks", undefined, root, runner);
   if (library.isErr()) return library;
   const notes = join(root, "dist/suite/release-notes.md");
@@ -874,7 +889,7 @@ export async function publishCI(
     if (published.isErr()) return published;
     commands.push(...published.value);
   }
-  return ok({
+  return Result.ok({
     archive: suiteAssets[0]?.archive ?? "",
     sha256: suiteAssets[0]?.sha256 ?? "",
     assets: [...suiteAssets, ...library.value.assets],
@@ -936,7 +951,7 @@ async function publishAssets(
     view,
     edit,
   ];
-  if (!yes) return ok(commands.map((command) => shellCommand(command)));
+  if (!yes) return Result.ok(commands.map((command) => shellCommand(command)));
   const recovery = [
     `Recover the existing draft ${tag}; do not re-create the release or rerun publish:`,
     ...assets.map((asset) => shellCommand(upload(asset.archive, true))),
@@ -947,25 +962,25 @@ async function publishAssets(
   for (const command of [...tags, create]) {
     const result = await runner(command, root);
     if (result.exit !== 0)
-      return err(
+      return refuse(
         `Release stopped at ${commandFailure(command, result)}${command === create ? `\nCreation may have left a draft; inspect it first.\n${recovery}` : ""}`,
       );
   }
   for (const asset of assets) {
     const uploaded = await uploadAsset(upload(asset.archive), root, runner);
     if (uploaded.isErr())
-      return err(
-        `Asset upload failed for ${asset.name} after 3 attempts. Draft ${tag} retained.\n${uploaded.error}\n${recovery}`,
+      return refuse(
+        `Asset upload failed for ${asset.name} after 3 attempts. Draft ${tag} retained.\n${uploaded.error.message}\n${recovery}`,
       );
   }
   const inspected = await runner(view, root);
   if (inspected.exit !== 0)
-    return err(
+    return refuse(
       `Cannot verify assets ${assets.map((asset) => asset.name).join(", ")}. Draft ${tag} retained.\n${commandFailure(view, inspected)}\n${recovery}`,
     );
   const remote = jsonOf(releaseAssetsSchema).safeParse(inspected.stdout);
   if (!remote.success)
-    return err(
+    return refuse(
       `Cannot verify assets ${assets.map((asset) => asset.name).join(", ")}: invalid gh release view response: ${remote.error.message}. Draft ${tag} retained.\n${recovery}`,
     );
   for (const asset of assets) {
@@ -978,16 +993,16 @@ async function publishAssets(
       found?.state !== "uploaded" ||
       found.size !== asset.size
     )
-      return err(
+      return refuse(
         `Asset verification failed for ${asset.name}: expected uploaded, ${asset.size} bytes; got ${JSON.stringify(matches)}. Draft ${tag} retained.\n${recovery}`,
       );
   }
   const published = await runner(edit, root);
   if (published.exit !== 0)
-    return err(
+    return refuse(
       `Release finalization failed for ${tag}. Assets verified; inspect the release state before recovery.\n${commandFailure(edit, published)}\n${recovery}`,
     );
-  return ok(commands.map((command) => shellCommand(command)));
+  return Result.ok(commands.map((command) => shellCommand(command)));
 }
 
 export type MachineOptions = {
@@ -1005,15 +1020,8 @@ export async function machineSwap(
   runner: CommandRunner = run,
 ) {
   const home = homedir();
-  const execute: CommandRunner = (cmd, cwd, commandOptions) =>
-    fromPromise(
-      Promise.resolve().then(() => runner(cmd, cwd, commandOptions)),
-      (error: unknown) =>
-        error instanceof Error ? error.message : String(error),
-    ).match(
-      (value) => value,
-      (stderr) => ({ exit: 1, stdout: "", stderr }),
-    );
+  const execute: CommandRunner = async (cmd, cwd, commandOptions) =>
+    runOrFail(runner, cmd, cwd, commandOptions);
   const waitSeconds = options.waitSeconds ?? 900;
   const pollSeconds = options.pollSeconds ?? 5;
   const formulaSeconds = options.formulaSeconds ?? 900;
@@ -1022,7 +1030,7 @@ export async function machineSwap(
     formulaSeconds <= 0 ||
     formulaSeconds * 1000 > 2_147_483_647
   )
-    return err(
+    return refuse(
       `formula-wait in ${root}: invalid formula interval (expected positive seconds, at most 2147483.647)`,
     );
   if (
@@ -1031,9 +1039,9 @@ export async function machineSwap(
     !Number.isFinite(pollSeconds) ||
     pollSeconds <= 0
   )
-    return err(`asset-wait in ${root}: invalid wait or poll interval`);
+    return refuse(`asset-wait in ${root}: invalid wait or poll interval`);
   const expected = suiteTargets.map((target) =>
-    suiteArchiveName(version, target)._unsafeUnwrap(),
+    suiteArchiveName(version, target).unwrap(),
   );
   const deadline = performance.now() + waitSeconds * 1000;
   while (true) {
@@ -1073,7 +1081,7 @@ export async function machineSwap(
     } else detail = `${view.stderr} ${view.stdout}`.trim();
     if (detail === "ready") break;
     if (performance.now() >= deadline)
-      return err(
+      return refuse(
         `asset-wait in ${root}: v${version}: timed out after ${waitSeconds * 1000} ms: ${detail}`,
       );
     await Bun.sleep(
@@ -1131,7 +1139,7 @@ export async function machineSwap(
   );
   const defaultBranch = branch.stdout.trim();
   if (branch.exit !== 0 || !/^[\w.-]+$/u.test(defaultBranch))
-    return err(
+    return refuse(
       `formula-wait in ${root}: cannot resolve tap default branch: ${branch.stderr}${branch.stdout}`,
     );
   const formulaUrl = `https://raw.githubusercontent.com/fuyutarow/homebrew-tap/${defaultBranch}/Formula/agx.rb`;
@@ -1147,7 +1155,7 @@ export async function machineSwap(
     )?.[1];
     if (fetched.exit === 0 && formulaVersion === version) break;
     if (performance.now() >= formulaDeadline)
-      return err(
+      return refuse(
         `formula-wait in ${root}: Formula/agx.rb on ${defaultBranch} did not name ${version} within ${formulaSeconds * 1000} ms; ${fetched.stderr}${fetched.stdout}`,
       );
     await Bun.sleep(
@@ -1160,7 +1168,7 @@ export async function machineSwap(
   const brew = "/home/linuxbrew/.linuxbrew/bin/brew";
   const updated = await execute([brew, "update"], home);
   if (updated.exit !== 0)
-    return err(`brew update in ${home}: ${updated.stderr}${updated.stdout}`);
+    return refuse(`brew update in ${home}: ${updated.stderr}${updated.stdout}`);
   const installed = await execute([brew, "list", "--formula", "agx"], home);
   const upgrading = installed.exit === 0;
   const install = await execute(
@@ -1169,13 +1177,13 @@ export async function machineSwap(
     { env: { HOMEBREW_NO_INSTALL_CLEANUP: "1" } },
   );
   if (install.exit !== 0)
-    return err(
+    return refuse(
       `brew ${upgrading ? "upgrade" : "install"} in ${home}: ${install.stderr}${install.stdout}`,
     );
   const prefix = await execute([brew, "--prefix"], home);
   const brewPrefix = resolve(prefix.stdout.trim());
   if (prefix.exit !== 0 || prefix.stdout.trim() === "")
-    return err(`brew prefix in ${home}: ${prefix.stderr}${prefix.stdout}`);
+    return refuse(`brew prefix in ${home}: ${prefix.stderr}${prefix.stdout}`);
   const directories = [
     ...new Set([
       home,
@@ -1190,21 +1198,19 @@ export async function machineSwap(
       executable === "" ||
       !resolve(executable).startsWith(`${brewPrefix}/`)
     )
-      return err(
+      return refuse(
         `verify in ${dir}: PATH resolves agx to non-Homebrew location ${executable.length > 0 ? executable : "<missing>"} (Homebrew prefix ${brewPrefix})`,
       );
-    const resolved = await fromPromise(
+    const resolved = await onPathAsync(executable, async () =>
       realpath(executable),
-      (error: unknown) =>
-        error instanceof Error ? error.message : String(error),
     );
     if (resolved.isErr())
-      return err(
-        `verify in ${dir}: PATH resolves agx to ${executable}, which Homebrew cannot resolve: ${resolved.error}`,
+      return refuse(
+        `verify in ${dir}: PATH resolves agx to ${executable}, which Homebrew cannot resolve: ${resolved.error.message}`,
       );
     const resolvedExecutable = resolved.value;
     if (!resolvedExecutable.startsWith(`${brewPrefix}/`))
-      return err(
+      return refuse(
         `verify in ${dir}: PATH resolves agx to non-Homebrew location ${resolvedExecutable} (Homebrew prefix ${brewPrefix})`,
       );
     const checked = await execute(["agx", "-V"], dir);
@@ -1214,10 +1220,10 @@ export async function machineSwap(
       (checked.stdout !== `agx ${version}\n` &&
         checked.stdout !== `agx ${version}`)
     )
-      return err(
+      return refuse(
         `verify in ${dir}: expected agx ${version}; exit ${checked.exit}; stdout=${JSON.stringify(checked.stdout)} stderr=${JSON.stringify(checked.stderr)}`,
       );
     process.stdout.write(`OK ${dir}: agx ${version}\n`);
   }
-  return ok(undefined);
+  return Result.ok(undefined);
 }

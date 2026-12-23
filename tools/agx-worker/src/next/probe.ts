@@ -1,11 +1,18 @@
+import { Result, TaggedError } from "better-result";
+import { onPath, sendSignal, startCommand } from "@agx/shared/system.ts";
 import { realpathSync, statSync } from "node:fs";
-import { fromPromise, fromThrowable } from "neverthrow";
 import { errorMessage } from "@agx/shared/attempt.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   codexHostDeclarationPath,
   readCodexHostDeclaration,
 } from "#src/workers/codex-host.ts";
+
+/** The vendor's output streams broke before they ended. */
+class VendorOutputUnread extends TaggedError("VendorOutputUnread")<{
+  message: string;
+  cause: unknown;
+}> {}
 
 const Input = z.object({
   vendor: z.literal("codex"),
@@ -108,11 +115,11 @@ export async function probe(
   const { sandbox, cd, timeoutMs } = input.data;
   report.sandbox_requested = sandbox;
   report.timeout_ms = timeoutMs;
-  const directory = fromThrowable(() => {
+  const directory = onPath(cd, () => {
     const path = realpathSync(cd);
     return statSync(path).isDirectory() ? path : undefined;
-  }, errorMessage)();
-  if (directory.isErr()) return finish("refused", directory.error, 2);
+  });
+  if (directory.isErr()) return finish("refused", directory.error.message, 2);
   if (directory.value === undefined)
     return finish("refused", "--cd must be a directory", 2);
   const cwd = directory.value;
@@ -130,42 +137,40 @@ export async function probe(
     return finish("unavailable", "Codex executable was not found", 2);
   report.executable = executable;
   const deadline = AbortSignal.timeout(timeoutMs);
-  const launched = fromThrowable(
-    () =>
-      Bun.spawn(
-        [
-          executable,
-          "exec",
-          "--sandbox",
-          effective,
-          "-C",
-          cwd,
-          "--json",
-          "--skip-git-repo-check",
-          "-c",
-          'approval_policy="never"',
-          PROMPT,
-        ],
-        {
-          cwd: cwd,
-          stdin: "ignore",
-          stdout: "pipe",
-          stderr: "pipe",
-          detached: true,
-          signal: deadline,
-          killSignal: "SIGKILL",
-        },
-      ),
-    errorMessage,
-  )();
-  if (launched.isErr()) return finish("unavailable", launched.error, 2);
+  const launched = startCommand(executable, () =>
+    Bun.spawn(
+      [
+        executable,
+        "exec",
+        "--sandbox",
+        effective,
+        "-C",
+        cwd,
+        "--json",
+        "--skip-git-repo-check",
+        "-c",
+        'approval_policy="never"',
+        PROMPT,
+      ],
+      {
+        cwd: cwd,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        detached: true,
+        signal: deadline,
+        killSignal: "SIGKILL",
+      },
+    ),
+  );
+  if (launched.isErr()) return finish("unavailable", launched.error.message, 2);
   const child = launched.value;
   report.sandbox_effective = effective;
   report.started_at = Temporal.Now.instant().toString();
   report.start_ms = performance.now() - clock;
   // Own a process group so descendants cannot retain pipes after timeout/exit.
   const cleanup = () => {
-    fromThrowable(() => process.kill(-child.pid, "SIGKILL"), errorMessage)();
+    sendSignal(-child.pid, "SIGKILL");
   };
   deadline.addEventListener("abort", cleanup, { once: true });
   let invalid = false;
@@ -238,17 +243,19 @@ export async function probe(
     }
     if (stdout) event(pending + decoder.decode());
   };
-  const result = await fromPromise(
-    Promise.all([
-      drain(child.stdout, true),
-      drain(child.stderr, false),
-      child.exited.then((exit) => {
-        cleanup();
-        return exit;
-      }),
-    ]),
-    errorMessage,
-  );
+  const result = await Result.tryPromise({
+    try: async () =>
+      Promise.all([
+        drain(child.stdout, true),
+        drain(child.stderr, false),
+        child.exited.then((exit) => {
+          cleanup();
+          return exit;
+        }),
+      ]),
+    catch: (cause) =>
+      new VendorOutputUnread({ message: errorMessage(cause), cause }),
+  });
   cleanup();
   deadline.removeEventListener("abort", cleanup);
   report.timed_out = deadline.aborted;
@@ -256,7 +263,7 @@ export async function probe(
   report.signal = child.signalCode;
   if (deadline.aborted)
     return finish("timeout", "execution deadline exceeded", 1);
-  if (result.isErr()) return finish("failed", result.error, 1);
+  if (result.isErr()) return finish("failed", result.error.message, 1);
   if (invalid)
     return finish("invalid_output", "malformed or excessive vendor output", 1);
   if (child.exitCode !== 0 || failed)

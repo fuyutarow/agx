@@ -1,6 +1,6 @@
 // The repository's one way into zod: import `z` and `jsonOf` from here, never from "zod" (bunfig.toml refuses it), so
 // JSON text is decoded in one step and JSON.parse stays in the codec below.
-import { fromThrowable } from "neverthrow";
+import { Result } from "better-result";
 import { z } from "zod";
 
 export { z };
@@ -11,10 +11,12 @@ export { z };
  */
 export const jsonText = z.codec(z.string(), z.unknown(), {
   decode: (text, ctx) => {
-    const parsed = fromThrowable(
-      (): unknown => JSON.parse(text),
-      (e) => (e instanceof Error ? e.message : String(e)),
-    )();
+    const parsed = Result.try({
+      try: (): unknown => JSON.parse(text),
+      // zod carries the refusal: the issue below is what a caller sees.
+      catch: (cause) =>
+        cause instanceof Error ? cause.message : String(cause),
+    });
     if (parsed.isOk()) return parsed.value;
     ctx.issues.push({
       code: "invalid_format",

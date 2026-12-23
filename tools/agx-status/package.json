@@ -18,8 +18,7 @@
   "dependencies": {
     "@agx/agx": "workspace:*",
     "@agx/shared": "workspace:*",
-    "cleye": "catalog:",
-    "neverthrow": "catalog:"
+    "cleye": "catalog:"
   },
   "devDependencies": {
     "@agx/agx-worker": "workspace:*"

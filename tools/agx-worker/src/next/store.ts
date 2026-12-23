@@ -1,3 +1,11 @@
+import { Result } from "better-result";
+import {
+  onPath,
+  onPathAsync,
+  parseInstant,
+  secondsBetween,
+  sendSignal,
+} from "@agx/shared/system.ts";
 import {
   appendFileSync,
   chmodSync,
@@ -25,7 +33,6 @@ import {
 } from "node:fs/promises";
 import { dlopen, FFIType, read as ffiRead } from "bun:ffi";
 import { basename, dirname, join, resolve } from "node:path";
-import { err, fromPromise, fromThrowable, type Result } from "neverthrow";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { globsOverlap } from "#src/ticket.ts";
 import { exitWithError } from "#src/next/exit.ts";
@@ -52,7 +59,7 @@ import {
   type PickAudit,
 } from "#src/next/routing-events.ts";
 import { scheduleEndNotice } from "#src/next/end-notice.ts";
-import { agxTempRoot, runTempDir } from "#src/temp.ts";
+import { agxTempRoot, RunTempRefused, runTempDir } from "#src/temp.ts";
 
 let pendingPickAudit: PickAudit | undefined;
 export function setPendingPickAudit(audit: PickAudit): void {
@@ -404,10 +411,10 @@ function linuxDeviceNumbers(device: bigint) {
 }
 
 function processCommand(pid: number): string {
-  const fromProcResult = fromThrowable(() =>
-    readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ").trim(),
-  )();
-  const fromProc = fromProcResult.isOk() ? fromProcResult.value : "";
+  const commandLine = `/proc/${pid}/cmdline`;
+  const fromProc = onPath(commandLine, () =>
+    readFileSync(commandLine, "utf8").replaceAll("\0", " ").trim(),
+  ).unwrapOr("");
   if (fromProc !== "") return fromProc.slice(0, 300);
   const result = Bun.spawnSync({
     cmd: ["ps", "-p", String(pid), "-o", "command="],
@@ -470,23 +477,27 @@ export async function acquireWorkspaceLock(
 ): Promise<WorkspaceLock> {
   const errnoSymbol =
     process.platform === "darwin" ? "__error" : "__errno_location";
-  const library = fromThrowable(() =>
-    dlopen(process.platform === "darwin" ? "libSystem.B.dylib" : "libc.so.6", {
+  const libc =
+    process.platform === "darwin" ? "libSystem.B.dylib" : "libc.so.6";
+  const library = onPath(libc, () =>
+    dlopen(libc, {
       flock: { args: [FFIType.i32, FFIType.i32], returns: FFIType.i32 },
       [errnoSymbol]: { args: [], returns: FFIType.ptr },
     }),
-  )();
-  if (library.isErr())
-    return { ok: false, error: `cannot load flock: ${String(library.error)}` };
-  const opened = await fromPromise(
-    mkdir(join(root, "locks"), { recursive: true }).then(() =>
-      open(workspaceLockPath(workspace, root), "a"),
-    ),
-    String,
   );
+  if (library.isErr())
+    return { ok: false, error: `cannot load flock: ${library.error.message}` };
+  const lockPath = workspaceLockPath(workspace, root);
+  const opened = await onPathAsync(lockPath, async () => {
+    await mkdir(join(root, "locks"), { recursive: true });
+    return open(lockPath, "a");
+  });
   if (opened.isErr()) {
     library.value.close();
-    return { ok: false, error: `cannot open workspace lock: ${opened.error}` };
+    return {
+      ok: false,
+      error: `cannot open workspace lock: ${opened.error.message}`,
+    };
   }
   const file = opened.value;
   // LOCK_EX | LOCK_NB on both Linux and macOS. Node opens the descriptor close-on-exec,
@@ -550,8 +561,7 @@ export async function acquireWorkspaceLockUntilAvailable(
   // Make one last attempt at the deadline so a lock released at the boundary wins.
   lock = await acquireWorkspaceLock(workspace, root);
   if (lock.ok || lock.error !== WORKSPACE_LOCK_BUSY) return lock;
-  const ownerResult = fromThrowable(() => lockHolder(path))();
-  const owner = ownerResult.isOk() ? ownerResult.value : undefined;
+  const owner = onPath(path, () => lockHolder(path)).unwrapOr(undefined);
   return {
     ok: false,
     error: `workspace lock stayed busy past ${timeoutMs}ms; ${owner === undefined ? "holder pid and command unavailable" : `holder pid=${owner.pid} command=${JSON.stringify(owner.command)}`}`,
@@ -607,7 +617,7 @@ function endEventWithCredential(
   if (event.credential !== undefined) return event;
   if (!/^[a-zA-Z0-9_-]+$/u.test(event.id)) return event;
   const dir = join(root, "runs", event.id);
-  const last = fromThrowable(() =>
+  const last = onPath(dir, () =>
     readdirSync(dir)
       .filter((name) => /^spawn-\d+\.json$/u.test(name))
       .toSorted(
@@ -616,10 +626,12 @@ function endEventWithCredential(
           Math.trunc(Number(b.slice(6, -5))),
       )
       .at(-1),
-  )();
+  );
   if (last.isErr() || last.value === undefined) return event;
   const name = last.value;
-  const start = fromThrowable(() => readFileSync(join(dir, name), "utf8"))();
+  const start = onPath(join(dir, name), () =>
+    readFileSync(join(dir, name), "utf8"),
+  );
   if (start.isErr()) return event;
   const parsed = CredentialRecord.safeParse(start.value);
   if (!parsed.success || parsed.data.credential === undefined) return event;
@@ -640,9 +652,9 @@ function endEventWithSize(
     return event;
   if (!/^[a-zA-Z0-9_-]+$/u.test(event.id)) return event;
   const dir = join(root, "runs", event.id);
-  const measured = fromThrowable(() =>
+  const measured = onPath(dir, () =>
     existsSync(dir) ? measureRunDir(dir) : { bytes: 0 },
-  )();
+  );
   if (measured.isErr()) return event;
   const size = measured.value;
   const bytes = event.run_dir_bytes ?? size.bytes;
@@ -775,15 +787,15 @@ export function events(root = stateDir()): NextEvent[] {
   if (!existsSync(path)) return [];
   const fd = openSync(path, "r");
   const all: NextEvent[] = [];
-  const read = fromThrowable(() =>
+  const read = onPath(path, () =>
     readRecordBatches(fd, 0, fstatSync(fd).size, path, 1, (batch) => {
       for (const event of batch) all.push(event);
     }),
-  )();
+  );
   closeSync(fd);
   if (read.isErr())
     return exitWithError(
-      "agx: cannot read record log: " + String(read.error) + "\n",
+      "agx: cannot read record log: " + read.error.message + "\n",
       1,
     );
   return all;
@@ -803,10 +815,7 @@ export async function overlapWarnings(
       .map((run) => [run.id, run] as const),
   );
   for (const [id, run] of started) {
-    const live = fromThrowable(
-      () => process.kill(run.lease.pid, 0),
-      (error) => error,
-    )();
+    const live = sendSignal(run.lease.pid, 0);
     if (live.isErr()) continue;
     const sameRepository = async (path: string, isTicket = false) => {
       const context = await ticketContext(
@@ -1079,7 +1088,7 @@ function readRecordedFold(root: string, malformed?: Record<string, unknown>[]) {
     valid ? snapshot.runs.map((run) => [run.id, run]) : [],
   );
   const malformedRows = valid ? snapshot.malformed : [];
-  const read = fromThrowable(() =>
+  const read = onPath(path, () =>
     readRecordBatches(
       fd,
       offset,
@@ -1091,11 +1100,11 @@ function readRecordedFold(root: string, malformed?: Record<string, unknown>[]) {
       },
       malformedRows,
     ),
-  )();
+  );
   closeSync(fd);
   if (read.isErr())
     return exitWithError(
-      "agx: cannot read record log: " + String(read.error) + "\n",
+      "agx: cannot read record log: " + read.error.message + "\n",
       1,
     );
   const { consumed: complete, lineCount: readLines } = read.value;
@@ -1189,7 +1198,9 @@ function loadFoldFile(
   stat: { ino: number; dev: number; size: number },
   path: string,
 ): Snapshot | undefined {
-  const text = fromThrowable(() => readFileSync(foldFilePath(root), "utf8"))();
+  const text = onPath(foldFilePath(root), () =>
+    readFileSync(foldFilePath(root), "utf8"),
+  );
   if (text.isErr()) return undefined;
   const file = jsonOf(FoldFileSchema).safeParse(text.value);
   if (
@@ -1199,9 +1210,9 @@ function loadFoldFile(
     file.data.offset > stat.size
   )
     return undefined;
-  const hash = fromThrowable(() =>
+  const hash = onPath(path, () =>
     hashRange(fd, file.data.tailStart, file.data.offset),
-  )();
+  );
   if (hash.isErr() || hash.value !== file.data.tailHash) return undefined;
   persisted.set(path, { inode: file.data.inode, offset: file.data.offset });
   return {
@@ -1224,14 +1235,14 @@ async function publishFoldFile(root: string): Promise<void> {
   const done = persisted.get(path);
   if (done?.inode === cached.inode && done.offset === cached.offset) return;
   const fd = openSync(path, "r");
-  const prefix = fromThrowable(() => {
+  const prefix = onPath(path, () => {
     const info = fstatSync(fd);
     if (info.ino !== cached.inode || info.dev !== cached.device) return null;
     if (info.size < cached.offset) return null;
     const tailStart =
       cached.offset === 0 ? 0 : lastLineStart(fd, cached.offset);
     return { tailStart, tailHash: hashRange(fd, tailStart, cached.offset) };
-  })();
+  });
   closeSync(fd);
   if (prefix.isErr() || prefix.value === null) return;
   const target = foldFilePath(root);
@@ -1421,15 +1432,8 @@ async function liveRuns(
       run.changed_files !== 0 ||
       run.exit !== 0
         ? undefined
-        : fromThrowable(
-            () =>
-              Temporal.Instant.from(endedAt)
-                .since(Temporal.Instant.from(run.started_at))
-                .total({ unit: "seconds" }),
-            (error) => error,
-          )();
-    const elapsed =
-      elapsedResult?.isOk() === true ? elapsedResult.value : Infinity;
+        : secondsBetween(run.started_at, endedAt);
+    const elapsed = elapsedResult?.unwrapOr(Infinity) ?? Infinity;
     // A ticket that declares no writes ends with zero changed files when it succeeds, so a
     // short zero-change run says nothing about giving up there.
     run.failed_early_quit =
@@ -1552,9 +1556,9 @@ export async function endedFacts(runs: ListedRun[], at: number) {
     run.ended_at === null ? [] : [{ run, endedAt: run.ended_at }],
   );
   const endedRuns = ended.flatMap(({ run, endedAt }) => {
-    const ms = fromThrowable(
-      () => Temporal.Instant.from(endedAt).epochMilliseconds,
-    )().unwrapOr(Number.NaN);
+    const ms = parseInstant(endedAt)
+      .map((instant) => instant.epochMilliseconds)
+      .unwrapOr(Number.NaN);
     return ms >= at - ENDED_WINDOW_MS ? [endedRow(run, endedAt)] : [];
   });
   const accepted = ended.filter(
@@ -1609,28 +1613,35 @@ export function freeRunTemp(
   run: EndedRun,
   root = agxTempRoot(),
   recordRoot?: string,
-): Result<void, string> {
+): Result<void, RunTempRefused> {
+  const refuse = (message: string) =>
+    Result.err(new RunTempRefused({ id: run.id, message }));
   if (
     run.state !== "ended" ||
     !run[endedToken] ||
     recordedLifetime(run.id, recordRoot).state !== "ended"
   )
-    return err(`agx: cannot free a run that is not recorded ended: ${run.id}`);
+    return refuse(
+      `agx: cannot free a run that is not recorded ended: ${run.id}`,
+    );
   if (
     run.id === "" ||
     /[/\\]/u.test(run.id) ||
     run.id === "." ||
     run.id === ".."
   )
-    return err("agx: invalid run id");
+    return refuse("agx: invalid run id");
   const dir = runTempDir(run.id, root);
-  return fromThrowable(
-    () => {
-      makeDirectoriesWritable(dir);
-      rmSync(dir, { recursive: true, force: true });
-    },
-    (error) => `agx: cannot remove run temp directory ${dir}: ${String(error)}`,
-  )();
+  return onPath(dir, () => {
+    makeDirectoriesWritable(dir);
+    rmSync(dir, { recursive: true, force: true });
+  }).mapError(
+    (error) =>
+      new RunTempRefused({
+        id: run.id,
+        message: `agx: cannot remove run temp directory ${dir}: ${error.message}`,
+      }),
+  );
 }
 
 /** The workspace lock excludes the run owner while sealing a confirmed loss. */
@@ -1682,9 +1693,9 @@ async function sealWorkspaceLosses(
     );
     const lifetime = recordedLifetime(run.id, root);
     if (lifetime.state === "ended")
-      freeRunTemp(lifetime, undefined, root).mapErr((error) =>
-        process.stderr.write(`${error}\n`),
-      );
+      freeRunTemp(lifetime, undefined, root).tapError((error) => {
+        process.stderr.write(`${error.message}\n`);
+      });
   }
 }
 
@@ -1712,39 +1723,36 @@ export async function publishCurrentRuns(
   }
   const held = lock;
   let captured: z.output<typeof RecordIdentity> | null | undefined;
-  const result = await fromPromise(
-    (async () => {
-      const source = await recordIdentity(root);
-      const runs = await readFoldedRuns(root, undefined, probes);
-      captured = source;
-      const output = JSON.stringify({
-        runs: listingRows(
-          runs.filter(
-            (run) => run.state === "running" || run.health === "orphaned",
-          ),
+  const result = await onPathAsync(path, async () => {
+    const source = await recordIdentity(root);
+    const runs = await readFoldedRuns(root, undefined, probes);
+    captured = source;
+    const output = JSON.stringify({
+      runs: listingRows(
+        runs.filter(
+          (run) => run.state === "running" || run.health === "orphaned",
         ),
-        summary: runningSummary(runs),
-      });
-      const capturedAt = Temporal.Now.instant().epochMilliseconds;
-      const temp = path + "." + crypto.randomUUID() + ".tmp";
-      await writeFile(
-        temp,
-        JSON.stringify({
-          output,
-          capturedAt,
-          exit: 0,
-          ...(await endedFacts(runs, capturedAt)),
-        }),
-        { mode: 0o600 },
-      );
-      await rename(temp, path);
-    })(),
-    String,
-  );
+      ),
+      summary: runningSummary(runs),
+    });
+    const capturedAt = Temporal.Now.instant().epochMilliseconds;
+    const temp = path + "." + crypto.randomUUID() + ".tmp";
+    await writeFile(
+      temp,
+      JSON.stringify({
+        output,
+        capturedAt,
+        exit: 0,
+        ...(await endedFacts(runs, capturedAt)),
+      }),
+      { mode: 0o600 },
+    );
+    await rename(temp, path);
+  });
   if (ownership === undefined) await held.release();
   if (result.isErr())
     process.stderr.write(
-      "agx: cannot publish current runs: " + result.error + "\n",
+      `agx: cannot publish current runs: ${result.error.message}\n`,
     );
   // The per-workspace files are rewritten for every workspace in the log (thousands), so they
   // never sit under the lock: readers compare each file's source with the log and rescan when stale.

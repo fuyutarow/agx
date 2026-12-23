@@ -1,4 +1,4 @@
-import { fromThrowable } from "neverthrow";
+import { startCommand } from "#src/system.ts";
 
 /** The map literal used by workspace list requires jj 0.46.0. */
 export const MIN_JJ_VERSION = "0.46.0";
@@ -16,14 +16,14 @@ export function requireJjTemplateVersion(
     (!argv.includes("-T") && !argv.includes("--template"))
   )
     return;
-  const probe = fromThrowable(() =>
+  const probe = startCommand("jj", () =>
     Bun.spawnSync(["jj", "--version"], {
       env,
       stdout: "pipe",
       stderr: "pipe",
       timeout: 10_000,
     }),
-  )();
+  );
   const result = probe.isOk() ? probe.value : undefined;
   const found = (result?.stdout?.toString() ?? "")
     .trim()

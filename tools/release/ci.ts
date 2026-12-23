@@ -19,7 +19,7 @@ async function main() {
   }
   const result = await publishCI(args._.tag);
   if (result.isErr()) {
-    process.stderr.write(`FATAL: ${result.error}\n`);
+    process.stderr.write(`FATAL: ${result.error.message}\n`);
     process.exitCode = 2;
     return;
   }
