@@ -29,6 +29,7 @@ export const stateRootNames = [
   "routing.jsonl",
   "routing-refusals.jsonl",
   "runs",
+  "ws-stored.jsonl",
   "runs.jsonl",
   "tmp",
   "workspace-index.jsonl",

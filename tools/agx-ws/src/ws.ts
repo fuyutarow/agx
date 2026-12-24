@@ -7,6 +7,7 @@ import { enterStep, runAddCommand } from "#src/deadline.ts";
 import packageJson from "#package.json" with { type: "json" };
 import { gc, gcAll, remove, recordLanded } from "#src/workspace.ts";
 import { add, refresh } from "#src/create.ts";
+import { store } from "#src/store.ts";
 import {
   LegacyConfigFound,
   StepFailed,
@@ -219,6 +220,75 @@ const refreshCommand = command(
       return;
     }
     process.stdout.write(`refreshed\t${done.value}\n`);
+  },
+);
+
+const storeCommand = command(
+  {
+    name: "store",
+    parameters: [],
+    strictFlags: true,
+    ignoreArgv: rejectPrototypeFlag,
+    help: {
+      description:
+        "default: report; --apply stores. For each workspace whose runs all ended over 24 hours ago, put every file into the workspace's commit, compare, and remove the folder. A file that jj does not take keeps the folder, and so does an ignored one outside node_modules and [ws].regenerable. Print TSV: path, stored|due|kept, commit, how to get the folder back or why it stays. [ws].keep, live runs and working processes keep a workspace, as in gc.",
+    },
+    flags: {
+      repo: repoFlag,
+      apply: { type: Boolean, description: "store and remove the folders" },
+      json: { type: Boolean, description: "emit the rows as one JSON array" },
+      budgetSeconds: {
+        type: Number,
+        default: 600,
+        description:
+          "start no further workspace after this many seconds (1..86400)",
+      },
+      limit: {
+        type: Number,
+        description: "try at most this many workspaces (default: all)",
+      },
+      judgedOnly: {
+        type: Boolean,
+        description:
+          "keep workspaces whose latest run nobody has judged, however old",
+      },
+    },
+  },
+  async (argv) => {
+    const { budgetSeconds, limit = Number.MAX_SAFE_INTEGER } = argv.flags;
+    if (
+      !Number.isSafeInteger(budgetSeconds) ||
+      budgetSeconds < 1 ||
+      budgetSeconds > 86400
+    ) {
+      refused("--budget-seconds must be an integer from 1 to 86400");
+      return;
+    }
+    if (!Number.isSafeInteger(limit) || limit < 1) {
+      refused("--limit must be a positive integer");
+      return;
+    }
+    const done = await store({
+      repo: argv.flags.repo ?? process.cwd(),
+      apply: argv.flags.apply === true,
+      budgetSeconds,
+      limit,
+      judgedOnly: argv.flags.judgedOnly === true,
+    });
+    if (done.isErr()) {
+      fail(done.error);
+      return;
+    }
+    process.stdout.write(
+      argv.flags.json === true
+        ? `${JSON.stringify(done.value)}\n`
+        : done.value
+            .map(
+              (row) =>
+                `${row.workspace}\t${row.verdict}\t${row.commit ?? "-"}\t${row.reason.replaceAll(/\s+/gu, " ")}\n`,
+            )
+            .join(""),
+    );
   },
 );
 
@@ -512,6 +582,7 @@ void cli({
     refreshCommand,
     landedCommand,
     rmCommand,
+    storeCommand,
     gcCommand,
     doctorCommand,
   ],

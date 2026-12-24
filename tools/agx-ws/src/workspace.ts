@@ -81,7 +81,10 @@ type MissingWorkspaceForget = {
   trunk: string | null;
   owner?: "land";
   rm?: true;
+  storedIn?: undefined;
 };
+/** The commit that holds every file of the folder; agx ws store has compared them. */
+type StoredWorkspaceForget = { storedIn: string };
 
 /** jj string literals allow raw UTF-8; only backslashes and double quotes need escaping. */
 export const rootFileFileset = (path: string): string =>
@@ -114,7 +117,7 @@ export async function jjOut(
   args: string[],
   cwd: string,
   readonly: boolean,
-  missingWorkspace?: MissingWorkspaceForget,
+  missingWorkspace?: MissingWorkspaceForget | StoredWorkspaceForget,
 ): Promise<Result<string, WorkspaceError>> {
   // All forget callers, including readiness rollback, cross this boundary.
   if (args[0] === "workspace" && args[1] === "forget") {
@@ -246,11 +249,22 @@ async function guardWorkspaceForget(
   cwd: string,
   name: string,
   root: Result<string, WorkspaceError>,
-  missing?: MissingWorkspaceForget,
+  missing?: MissingWorkspaceForget | StoredWorkspaceForget,
 ): Promise<Result<void, WorkspaceError>> {
   if (missing === undefined) {
     if (root.isErr()) return root;
     return removalGuard(repo, resolve(cwd, root.value.trim()));
+  }
+  if (missing.storedIn !== undefined) {
+    const target = await jjOut(
+      ["log", "--no-graph", "-r", `${name}@`, "-T", "commit_id"],
+      repo.backing,
+      true,
+    );
+    if (target.isErr()) return target;
+    return target.value.trim() === missing.storedIn
+      ? Result.ok(undefined)
+      : refuse("the workspace moved on after its content was stored");
   }
   if (missing.name !== name)
     return refuse("missing workspace proof does not match forget target");
@@ -495,7 +509,7 @@ export function pidsInside(dir: string): number[] {
     .map(Number);
 }
 
-function busy(dir: string): string | undefined {
+export function busy(dir: string): string | undefined {
   const pids = pidsInside(dir);
   return pids.length === 0
     ? undefined
@@ -516,11 +530,11 @@ function brokenWorkspaceReason(error: WorkspaceError): string | undefined {
 
 type TombstonedWorkspace = { tombstone: string; immutable: boolean };
 
-async function forgetAndTombstone(
+export async function forgetAndTombstone(
   repo: Repo,
   name: string,
   dir: string,
-  abandon = false,
+  { abandon = false, storedIn }: { abandon?: boolean; storedIn?: string } = {},
 ): Promise<Result<TombstonedWorkspace, WorkspaceError>> {
   if (Bun.which("rip") === null)
     return refuse("rip is not on PATH: mise run install:tools");
@@ -553,6 +567,7 @@ async function forgetAndTombstone(
     ["workspace", "forget", name],
     repo.backing,
     false,
+    storedIn === undefined ? undefined : { storedIn },
   );
   if (forgot.isErr()) return forgot;
   if (abandon && !immutable && tipId !== undefined) {
@@ -575,7 +590,7 @@ async function forgetAndTombstone(
 
 /** Delete a detached tree only after releasing the store lock. */
 /** The checkout leaves under another name; the printed line is what leads back to it while the graveyard keeps it. */
-async function deleteTombstone(
+export async function deleteTombstone(
   graveyard: Graveyard,
   tombstone: string,
   dir: string,
@@ -603,7 +618,7 @@ async function collectWorkspace(
 ): Promise<Result<TombstonedWorkspace, WorkspaceError>> {
   const state = landState(ws);
   if (state === undefined)
-    return forgetAndTombstone(repo, ws.name, ws.dir, abandon);
+    return forgetAndTombstone(repo, ws.name, ws.dir, { abandon });
   const release = await acquire(
     join(state, "land.lock"),
     {
@@ -942,11 +957,13 @@ export async function remove(options: {
           includeUnrecorded: true,
           graceMinutes: 0,
           inventorySeconds: 60,
+          byName: true,
         },
         undefined,
         undefined,
         trunk.value.ref,
       );
+      if (decision.collect) await reportIgnored(current, cfg.value);
       if (!decision.collect && decision.reason.startsWith("unlanded change ")) {
         const pending = unlandedWorkspaceChange(current, graph.value);
         return refuse(
@@ -1457,7 +1474,7 @@ const RunRecord = z.looseObject({
 export type RunRecord = z.output<typeof RunRecord>;
 
 /** The runs whose judgment decides: the ends of the lineage, the newest of them when their start times can be read. */
-function decidingRuns(lineage: RunRecord[]): RunRecord[] {
+export function decidingRuns(lineage: RunRecord[]): RunRecord[] {
   // Continuations supersede their parents. Timestamps order unrelated runs, irrespective
   // of the order returned by the inventory. Missing/invalid dates retain all candidates.
   const parents = new Set(lineage.map((r) => r.continues));
@@ -1485,6 +1502,17 @@ const hadTimeForJudgment = (run: RunRecord): boolean =>
         JUDGMENT_TIME_MS,
     )
     .unwrapOr(false);
+
+/** Why the runs of a lineage still need their folder: one is going, or one has not had its time for a judgment. */
+export function judgmentTimeLeft(lineage: RunRecord[]): string | undefined {
+  const live = lineage.find((run) => !TERMINAL_STATES.has(run.state));
+  if (live !== undefined)
+    return `live or continuing run ${live.id} (${live.state})`;
+  const recent = lineage.find((run) => !hadTimeForJudgment(run));
+  return recent === undefined
+    ? undefined
+    : `run ${recent.id} ended less than 24 h ago, or its end is not recorded`;
+}
 
 /**
  * Why the runs keep the workspace, before anything looks at its content. A run that nobody judged in time no longer does:
@@ -1639,6 +1667,8 @@ export type GcOptions = {
   repoBudgetSeconds?: number;
   allBudgetSeconds?: number;
   abandoned?: boolean;
+  /** A person named this workspace: its ignored files are reported to them and are no reason to refuse. */
+  byName?: true;
   /** Nested all-repository inventories retain their historical main-row omission. */
   includeMain?: boolean;
   journal?: {
@@ -1713,7 +1743,7 @@ const gcInventoryTimeoutMs = (options: GcOptions): number =>
   (options.inventorySeconds ?? 10) * 1000;
 const MAX_PRESERVED_RESULT_BYTES = 16 * 1024 * 1024;
 
-function landState(ws: Workspace): string | undefined {
+export function landState(ws: Workspace): string | undefined {
   const root = realOr(join(stateDir(gcEnvironment.getStore()), "land"));
   const dir = realOr(ws.dir);
   const state = dirname(dir);
@@ -2111,7 +2141,7 @@ function keepEntries(
   });
 }
 
-function protectedWorkspace(
+export function protectedWorkspace(
   repo: Repo,
   cfg: Config,
   ws: Pick<Workspace, "name" | "dir">,
@@ -2164,7 +2194,9 @@ async function orphanFileDifference(
 }
 
 /** Compare tracked disk bytes with the saved working-copy tree without taking a jj snapshot. */
-async function workingCopyDifference(dir: string): Promise<string | undefined> {
+export async function workingCopyDifference(
+  dir: string,
+): Promise<string | undefined> {
   const listed = await jjOut(
     ["file", "list", "-r", "@", "-T", 'json(path) ++ "\\n"'],
     dir,
@@ -3011,6 +3043,33 @@ async function classifyGc(
       "keep",
       `untracked content: ${inventory.value.count} files (${inventory.value.paths.join(", ")})`,
     );
+  if (options.byName !== true) {
+    const ignored = await ignoredContent(
+      ws.dir,
+      cfg.regenerable,
+      gcInventoryTimeoutMs(options),
+      async (path) => {
+        const deadline = performance.now() + gcInventoryTimeoutMs(options);
+        if (
+          resultDirs.length > 0 &&
+          (await preservedResult(ws.dir, path, resultDirs, deadline))
+        )
+          return true;
+        const held = await commitFiles(repo, commits, trunk);
+        return (
+          held.isOk() &&
+          (await isHeldBy(objectsOf(held.value), join(ws.dir, path)))
+        );
+      },
+    );
+    if (ignored.isErr())
+      return verdict(
+        "unknown",
+        `ignored inventory failed: ${ignored.error.message}`,
+      );
+    if (ignored.value.length > 0)
+      return verdict("keep", ignoredReason(ignored.value));
+  }
   const remoteReason =
     pendingChange.remoteBookmarks.length === 0
       ? ""
@@ -3300,6 +3359,7 @@ export function gcCounts(lines: string[]) {
     unlanded: 0,
     unjudged_run: 0,
     untracked_content: 0,
+    ignored_content: 0,
     inventory_budget_exhausted: 0,
     broken: 0,
     removable: 0,
@@ -3320,6 +3380,7 @@ export function gcCounts(lines: string[]) {
     else if (reason.includes("unlanded change ")) kept.unlanded++;
     else if (reason.includes(" is unjudged; keep")) kept.unjudged_run++;
     else if (reason.includes("untracked content:")) kept.untracked_content++;
+    else if (reason.includes("ignored content:")) kept.ignored_content++;
     else if (reason.includes("inventory budget exhausted"))
       kept.inventory_budget_exhausted++;
     else if (row[2] === "removable") kept.removable++;
@@ -3471,6 +3532,106 @@ async function isHeldBy(objects: Set<string>, path: string): Promise<boolean> {
   return held.isOk() && held.value;
 }
 
+/** The files on disk that no index holds, as Git's ignore rules sort them. */
+async function listedByGit(
+  dir: string,
+  rules: string[],
+  excluded: string[],
+  timeoutMs: number,
+): Promise<Result<string[], WorkspaceError>> {
+  const owner = jjWorkspace(dir);
+  if (owner.isErr()) return owner;
+  const backing = join(owner.value.backingRoot, ".jj", "repo", "store");
+  const gitTarget = await onPathAsync(join(backing, "git_target"), async () =>
+    readFile(join(backing, "git_target"), "utf8"),
+  );
+  if (gitTarget.isErr())
+    return refuse(`cannot locate ignore rules: ${gitTarget.error.message}`);
+  // An empty index makes Git apply ignore rules independently of the backing
+  // checkout's index; jj's saved snapshot is the authority for tracked files.
+  const listing = await runStep(
+    [
+      "git",
+      `--git-dir=${resolve(backing, gitTarget.value.trim())}`,
+      `--work-tree=${dir}`,
+      "-c",
+      "core.excludesFile=/dev/null",
+      "ls-files",
+      "--others",
+      ...rules,
+      "-z",
+      "--",
+      ".",
+      ...excluded.map((root) => `:(exclude,literal)${root}`),
+    ],
+    dir,
+    {
+      env: {
+        GIT_INDEX_FILE: join(tmpdir(), `agx-empty-index-${randomUUID()}`),
+      },
+      timeoutMs,
+    },
+  );
+  if (listing.isErr()) return listing;
+  return listing.value.code === 0
+    ? Result.ok(listing.value.out.toString().split("\0").filter(Boolean))
+    : refuse(`ignore inventory failed: ${listing.value.err.trim()}`);
+}
+
+/** Ignored files that nobody declared regenerable, with their sizes; a key or a local database can be among them. */
+export async function ignoredContent(
+  dir: string,
+  regenerable: string[],
+  timeoutMs: number,
+  /** Whether the same bytes are kept elsewhere, so that nothing is lost with this copy. */
+  keptElsewhere?: (path: string) => Promise<boolean>,
+): Promise<Result<string[], WorkspaceError>> {
+  const listed = await listedByGit(
+    dir,
+    ["--ignored", "--exclude-standard"],
+    regenerable.map((path) => path.replace(/\/$/u, "")),
+    timeoutMs,
+  );
+  if (listed.isErr()) return listed;
+  const started = performance.now();
+  const lost: string[] = [];
+  for (const path of listed.value) {
+    if (isStore(path) || path.split("/").includes("node_modules")) continue;
+    // A file that nobody got to in time counts as lost and keeps the workspace.
+    if (
+      performance.now() - started < timeoutMs &&
+      (await keptElsewhere?.(path)) === true
+    )
+      continue;
+    lost.push(path);
+  }
+  return Result.ok(
+    await Promise.all(
+      lost.map(async (path) => {
+        const info = await onPathAsync(join(dir, path), async () =>
+          lstat(join(dir, path)),
+        );
+        return `${path} (${info.isOk() ? info.value.size : "unknown"} bytes)`;
+      }),
+    ),
+  );
+}
+
+/** Why ignored files keep a workspace, in the words of gc and store. */
+export function ignoredReason(files: string[]): string {
+  return `ignored content: ${files.length} files (${files.slice(0, 5).join(", ")}); declare what can be made again in [ws].regenerable`;
+}
+
+/** rm takes ignored files along; whoever misses one finds its name here and the file in the graveyard. */
+async function reportIgnored(ws: Workspace, cfg: Config): Promise<void> {
+  const ignored = await ignoredContent(ws.dir, cfg.regenerable, 10_000);
+  if (ignored.isErr() || ignored.value.length === 0) return;
+  writeSync(
+    2,
+    `ws: ${ws.name} takes ${ignored.value.length} ignored files along: ${ignored.value.slice(0, 20).join(", ")}\n`,
+  );
+}
+
 export async function untrackedContent(
   dir: string,
   regenerable: string[],
@@ -3528,52 +3689,20 @@ export async function untrackedContent(
     files = new Set(trackedFiles);
   }
   const roots = regenerable.map((path) => path.replace(/\/$/u, ""));
-  const owner = jjWorkspace(dir);
-  if (owner.isErr()) return owner;
-  const store = join(owner.value.backingRoot, ".jj", "repo", "store");
-  const gitTarget = await onPathAsync(join(store, "git_target"), async () =>
-    readFile(join(store, "git_target"), "utf8"),
-  );
-  if (gitTarget.isErr())
-    return refuse(`cannot locate ignore rules: ${gitTarget.error.message}`);
-  const gitDir = resolve(store, gitTarget.value.trim());
   const isRegenerable = (path: string): boolean =>
     roots.some((root) => path === root || path.startsWith(`${root}/`));
-  // An empty index makes Git apply ignore rules independently of the backing
-  // checkout's index; jj's saved snapshot is the authority for tracked files.
-  const listing = await runStep(
-    [
-      "git",
-      `--git-dir=${gitDir}`,
-      `--work-tree=${dir}`,
-      "-c",
-      "core.excludesFile=/dev/null",
-      "ls-files",
-      "--others",
-      "--exclude-standard",
-      "-z",
-      "--",
-      ".",
-      ...roots.map((root) => `:(exclude,literal)${root}`),
-    ],
+  const listing = await listedByGit(
     dir,
-    {
-      env: {
-        GIT_INDEX_FILE: join(tmpdir(), `agx-empty-index-${randomUUID()}`),
-      },
-      timeoutMs: Math.max(1, Math.ceil(deadline - performance.now())),
-    },
+    ["--exclude-standard"],
+    roots,
+    Math.max(1, Math.ceil(deadline - performance.now())),
   );
   if (listing.isErr())
     return performance.now() >= deadline ||
       listing.error.message.includes("deadline exceeded")
       ? timeoutFailure()
       : listing;
-  if (listing.value.code !== 0)
-    return refuse(`ignore inventory failed: ${listing.value.err.trim()}`);
-  const visible = new Set(
-    listing.value.out.toString().split("\0").filter(Boolean),
-  );
+  const visible = new Set(listing.value);
   if (performance.now() >= deadline) return timeoutFailure();
   // Git has named every file that is not ignored. One that jj does not track settles the question, so nothing is walked
   // and no tracked file is read. A nested repository is named with a slash at its end and counts as content too.

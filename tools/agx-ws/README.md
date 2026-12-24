@@ -35,6 +35,7 @@ agx ws add <slug> [--rev R] [--repo P] [--reuse] [--json]
 agx ws refresh <slug> [--repo P]
 agx ws landed <slug> <commit> [--repo P]
 agx ws rm  <slug> [--repo P]
+agx ws store [--apply] [--json] [--judged-only] [--limit N] [--budget-seconds N] [--repo P]
 agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [--repo P | --all]
 ```
 
@@ -61,10 +62,21 @@ agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [
   tracked files after checking the remaining files and untracked content. It saves a patch under
   `$AGX_STATE_DIR/ws-rm/`, or a note with the jj error if the missing objects prevent a complete
   diff. It refuses unsaved real edits it cannot preserve.
+- **store** — ends workspaces without a decision about their content. A workspace whose runs are all over for 24 hours
+  is a copy: `store` puts every file into its commit (new files too), compares the folder with the commit, forgets the
+  workspace and buries the folder. It prints `path <TAB> stored|due|kept <TAB> commit <TAB> how to get it back, or why it stays`.
+  `agx ws add <slug> --rev <commit>` creates the folder again. Before a folder goes, `$AGX_STATE_DIR/ws-stored.jsonl`
+  gets a line with its workspace, commit and runs. The commit stays a visible head of the repository: `jj util gc` keeps
+  it, also after `jj op abandon`; only `jj abandon` drops it. An unjudged run does not keep its folder: judge it from the
+  commit, or pass `--judged-only` where people read the folder first. Kept are `[ws].keep`, live runs, runs without a recorded end,
+  folders that a process works in or that no run is recorded for, and folders with a file that jj does not take
+  (`snapshot.max-new-file-size`, a nested repository) or an ignored file. Only `node_modules` and what `[ws].regenerable`
+  declares go without being stored. The commit is not on trunk: landing or dropping it
+  stays a decision, and `gc` removes what is landed.
 - **gc** — one line per registered candidate: `path <TAB> kind <TAB> verdict <TAB> change id <TAB> age <TAB> reason`.
   `--dry-run` removes no workspace and checks the same initial preconditions as a real run. Inventory and initial
   classification use saved jj snapshots without locking, snapshotting or repairing stale
-  workspaces. Untracked files are checked even in a dry run; files that `.gitignore` excludes are not, and go with the workspace. Unsnapshotted tracked edits can change a dry-run verdict; collection always snapshots and
+  workspaces. Untracked files are checked even in a dry run; so are ignored files outside `node_modules` and `[ws].regenerable`. Unsnapshotted tracked edits can change a dry-run verdict; collection always snapshots and
   re-checks the selected workspace under the lock before removal.
 
 To protect a workspace, set `keep = ["ws_<name>"]` under `[ws]` in the repository root
@@ -91,7 +103,7 @@ Missing or foreign workspace directories are kept. Ordinary collection requires:
    `--abandoned`. Rejected leaves do not require acceptance.
    Acceptance permits collection when the current workspace content has landed; run-end commit
    reachability is not required after squash or rebase integration.
-4. **No irreplaceable disk content.** Before any removable verdict (including abandoned and land-temporary checkouts), GC compares the files that Git lists as not ignored with jj's saved tracked-file inventory. It excludes `.jj`/`.git` metadata and regenerable paths. A file that `.gitignore` excludes keeps nothing: put a result that must survive where it is not ignored. An untracked file whose bytes trunk holds, at any path, does not count: nothing is lost with it. Any remaining untracked file keeps the workspace with `untracked content: N files (path, ...)`, naming up to five paths. The count includes symlinks and other non-directory entries; directory symlinks are never followed. Inventory read errors or timeouts yield `unknown`, prevent removal and make JSON/cache coverage `complete: false`. The inventory has a 10-second deadline. The same guard runs again under the removal lock for every layout and collection mode.
+4. **No irreplaceable disk content.** Before any removable verdict (including abandoned and land-temporary checkouts), GC compares the files that Git lists as not ignored with jj's saved tracked-file inventory. It excludes `.jj`/`.git` metadata and regenerable paths. A file that `.gitignore` excludes keeps the workspace too, with `ignored content: N files (path (size), ...)`, unless it is in `node_modules` or declared in `[ws].regenerable`. `agx ws rm` takes such files along and names them on stderr. An untracked file whose bytes trunk holds, at any path, does not count: nothing is lost with it. Any remaining untracked file keeps the workspace with `untracked content: N files (path, ...)`, naming up to five paths. The count includes symlinks and other non-directory entries; directory symlinks are never followed. Inventory read errors or timeouts yield `unknown`, prevent removal and make JSON/cache coverage `complete: false`. The inventory has a 10-second deadline. The same guard runs again under the removal lock for every layout and collection mode.
 5. **Nothing unlanded.** Ordinary GC compares the current workspace working-copy commit chain against
    trunk content, including changesets consumed by a release and matching historical release
    snapshots. Recorded `end_commit` values do not retain obsolete content superseded by a

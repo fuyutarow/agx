@@ -380,9 +380,9 @@ describe("AGX-GC-UNTRACKED-KEEP-1024", () => {
     expect((await untrackedContent(path, [], 0)).isOk()).toBe(false);
   });
 
-  // Since 1.22.32 ignored and declared regenerable paths do not retain a workspace.
+  // Only node_modules and declared regenerable paths do not retain a workspace; an ignored file can be the only copy.
   for (const [artifact, declaration, kept] of [
-    [".state/plan.json", "", false],
+    [".state/plan.json", "", true],
     ["loose.txt", "", true],
     ["nested/node_modules/pkg/index.js", "", false],
     ["cache/build.bin", 'regenerable = ["cache/"]\n', false],
@@ -415,8 +415,11 @@ describe("AGX-GC-UNTRACKED-KEEP-1024", () => {
         expect(result.code, result.err).toBe(0);
         if (kept) {
           expect(result.out).toContain("\tkeep\t");
-          expect(result.out).toContain(
-            `untracked content: 1 files (${artifact})`,
+          expect(result.out).toMatch(
+            new RegExp(
+              `(?:untracked|ignored) content: 1 files \\(${RegExp.escape(artifact)}`,
+              "u",
+            ),
           );
         } else expect(result.out).toContain("\tremovable\t");
       }

@@ -144,6 +144,28 @@ describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
     setRecords([]);
   });
 
+  test("ignored files keep a workspace from gc; rm names them and takes them along", async () => {
+    const path = await repo('trunk = "main"\n');
+    await Bun.write(join(path, ".gitignore"), "*.key\n");
+    expect((await jj(["commit", "-m", "ignore keys"], path)).code).toBe(0);
+    expect((await jj(["bookmark", "set", "main", "-r", "@-"], path)).code).toBe(
+      0,
+    );
+    setRecords([]);
+    expect((await ws(["add", "keyed"], path)).code).toBe(0);
+    const dir = wsDir(path, "keyed");
+    await Bun.write(join(dir, "only.key"), "secret\n");
+    const kept = await ws(["gc", "--apply", "--grace-minutes", "0"], path);
+    expect(kept.out).toContain("ignored content: 1 files (only.key (7 bytes))");
+    expect(existsSync(join(dir, "only.key"))).toBe(true);
+    const removed = await ws(["rm", "keyed"], path);
+    expect(removed.code, removed.err).toBe(0);
+    expect(removed.err).toContain(
+      "ws: ws_keyed takes 1 ignored files along: only.key (7 bytes)",
+    );
+    expect(existsSync(dir)).toBe(false);
+  });
+
   test("latest run wins regardless of inventory order; cwd and continuation links retain work", async () => {
     const path = await repo('trunk = "main"\n');
     setRecords([]);

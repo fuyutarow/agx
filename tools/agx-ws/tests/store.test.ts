@@ -1,0 +1,237 @@
+import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { jsonOf, z } from "@agx/shared/zod.ts";
+import {
+  baseEnv,
+  jj,
+  repo,
+  setRecords,
+  ws,
+  wsDir,
+} from "#tests/workspace-fixture.ts";
+
+const ended = (workspace: string, over: object = {}) => ({
+  id: "finished",
+  state: "ended",
+  started_at: "2026-10-23T01:00:00Z",
+  ended_at: "2026-10-23T02:00:00Z",
+  outcome: "ok",
+  workspace,
+  judgment: null,
+  ...over,
+});
+const Stored = jsonOf(
+  z.object({
+    workspace: z.string(),
+    commit: z.string(),
+    runs: z.array(z.string()),
+  }),
+);
+/** Made and forgotten like a stored commit, then abandoned. */
+async function droppedCommit(path: string): Promise<string> {
+  const dir = join(path, "..", "dropped");
+  await jj(["workspace", "add", "--name", "dropped", "-r", "main", dir], path);
+  await jj(["describe", "-m", "dropped"], dir);
+  const commit = (
+    await jj(["log", "--no-graph", "-r", "@", "-T", "commit_id"], dir)
+  ).out;
+  await jj(["workspace", "forget", "dropped"], path);
+  expect((await jj(["abandon", commit], path)).code).toBe(0);
+  for (const _ of [1, 2]) await jj(["new"], path);
+  return commit;
+}
+const hoursAgo = (hours: number) =>
+  Temporal.Now.instant().subtract({ hours }).toString();
+
+/** A workspace with an edit, a new file and an ignored one that is declared regenerable, in a repository that records no new file by itself. */
+async function finished(slug: string, policy = "") {
+  const path = await repo(
+    `trunk = "main"\nregenerable = ["scratch/"]\n${policy}`,
+  );
+  setRecords([]);
+  for (const [key, value] of [
+    ["snapshot.auto-track", "none()"],
+    ["snapshot.max-new-file-size", "1KiB"],
+  ] as const)
+    expect((await jj(["config", "set", "--repo", key, value], path)).code).toBe(
+      0,
+    );
+  expect((await ws(["add", slug], path)).code).toBe(0);
+  const dir = wsDir(path, slug);
+  await Bun.write(join(dir, "a.txt"), "edited\n");
+  await Bun.write(join(dir, "found/evidence.md"), "evidence\n");
+  await Bun.write(join(dir, ".gitignore"), "scratch/\nnode_modules/\n*.key\n");
+  await Bun.write(join(dir, "scratch/tmp.txt"), "ignored\n");
+  await Bun.write(join(dir, "node_modules/x/index.js"), "installed\n");
+  return { path, dir };
+}
+const rowOf = (out: string, dir: string) =>
+  out
+    .split("\n")
+    .find((line) => line.startsWith(`${dir}\t`))
+    ?.split("\t") ?? [];
+
+test("a finished workspace becomes a commit that holds every file, and comes back from it", async () => {
+  const { path, dir } = await finished("done");
+  setRecords([ended(dir)]);
+  const report = await ws(["store"], path);
+  expect(rowOf(report.out, dir)[1], report.err).toBe("due");
+  expect(existsSync(dir)).toBe(true);
+
+  const stored = await ws(["store", "--apply"], path);
+  expect(stored.code, stored.err).toBe(0);
+  const [, verdict, commit = "", reason = ""] = rowOf(stored.out, dir);
+  expect(verdict, stored.out).toBe("stored");
+  expect(existsSync(dir)).toBe(false);
+  expect(
+    (await jj(["--ignore-working-copy", "workspace", "list"], path)).out,
+  ).not.toContain("ws_done:");
+  const ledger = await Bun.file(
+    join(baseEnv()["AGX_STATE_DIR"] ?? "", "ws-stored.jsonl"),
+  ).text();
+  expect(
+    ledger
+      .trim()
+      .split("\n")
+      .map((line) => Stored.safeParse(line).data)
+      .at(-1),
+  ).toMatchObject({ workspace: "ws_done", commit, runs: ["finished"] });
+  // The history of operations goes and then what nothing refers to: a commit that somebody dropped, never a stored one.
+  const dropped = await droppedCommit(path);
+  for (const args of [
+    ["op", "abandon", "..@-"],
+    ["util", "gc", "--expire", "now"],
+  ])
+    expect((await jj(args, path)).code, args.join(" ")).toBe(0);
+  expect((await jj(["log", "-r", dropped], path)).code).not.toBe(0);
+  const show = async (file: string) =>
+    (await jj(["file", "show", "-r", commit, file], path)).out;
+  expect(await show("a.txt")).toBe("edited\n");
+  expect(await show("found/evidence.md")).toBe("evidence\n");
+
+  setRecords([]);
+  expect(reason).toStartWith("agx ws add done --rev ");
+  const back = await ws(reason.split(" ").slice(2), path);
+  expect(back.code, back.err).toBe(0);
+  expect(await Bun.file(join(dir, "found/evidence.md")).text()).toBe(
+    "evidence\n",
+  );
+});
+
+test("--limit leaves the rest for the next run", async () => {
+  const { path, dir } = await finished("first");
+  expect((await ws(["add", "second"], path)).code).toBe(0);
+  const second = wsDir(path, "second");
+  setRecords([ended(dir), ended(second, { id: "other" })]);
+  const some = await ws(["store", "--apply", "--limit", "1"], path);
+  expect(
+    new Set([rowOf(some.out, dir)[1], rowOf(some.out, second)[1]]),
+    some.out,
+  ).toStrictEqual(new Set(["due", "stored"]));
+  expect(some.out).toContain("beyond --limit 1");
+  expect(new Set([existsSync(dir), existsSync(second)])).toStrictEqual(
+    new Set([false, true]),
+  );
+  setRecords([]);
+});
+
+test("a finished workspace without a change names a commit that stays", async () => {
+  const path = await repo('trunk = "main"\n');
+  setRecords([]);
+  expect((await ws(["add", "idle"], path)).code).toBe(0);
+  const dir = wsDir(path, "idle");
+  setRecords([ended(dir)]);
+  const stored = await ws(["store", "--apply"], path);
+  const [, verdict, commit = ""] = rowOf(stored.out, dir);
+  expect(verdict, stored.out + stored.err).toBe("stored");
+  expect(existsSync(dir)).toBe(false);
+  const visible = await jj(
+    ["log", "--no-graph", "-r", `all() & ${commit}`, "-T", "commit_id"],
+    path,
+  );
+  expect(visible.out).toBe(commit);
+  setRecords([]);
+});
+
+test("an ignored file that nobody declared regenerable keeps the folder and is named", async () => {
+  const { path, dir } = await finished("secret");
+  await Bun.write(join(dir, "state/only.key"), "the only copy\n");
+  setRecords([ended(dir)]);
+  const kept = await ws(["store", "--apply"], path);
+  expect(rowOf(kept.out, dir)[1], kept.out).toBe("kept");
+  expect(kept.out).toContain(
+    "ignored content: 1 files (state/only.key (14 bytes))",
+  );
+  expect(await Bun.file(join(dir, "state/only.key")).text()).toBe(
+    "the only copy\n",
+  );
+  setRecords([]);
+});
+
+test("a file that jj does not take keeps the folder and is named", async () => {
+  const { path, dir } = await finished("large");
+  await Bun.write(join(dir, "found/large.bin"), "x".repeat(5_000));
+  setRecords([ended(dir)]);
+  const kept = await ws(["store", "--apply"], path);
+  expect(rowOf(kept.out, dir)[1], kept.out).toBe("kept");
+  expect(kept.out).toContain("found/large.bin");
+  expect(await Bun.file(join(dir, "found/large.bin")).text()).toHaveLength(
+    5_000,
+  );
+  setRecords([]);
+});
+
+test.each([
+  { state: "going", over: { state: "running" }, reason: "live or continuing" },
+  {
+    state: "over for an hour",
+    over: { ended_at: hoursAgo(1) },
+    reason: "less than 24 h ago",
+  },
+  {
+    state: "over without a recorded end",
+    over: { state: "orphaned", ended_at: null },
+    reason: "its end is not recorded",
+  },
+])("a run that is $state keeps its folder", async ({ over, reason }) => {
+  const { path, dir } = await finished("early");
+  setRecords([ended(dir, over)]);
+  const kept = await ws(["store", "--apply"], path);
+  expect(rowOf(kept.out, dir)[3], kept.out).toContain(reason);
+  expect(existsSync(join(dir, "found/evidence.md"))).toBe(true);
+  setRecords([]);
+});
+
+test("--judged-only leaves an unjudged run its folder until somebody judges it", async () => {
+  const { path, dir } = await finished("read-first");
+  setRecords([ended(dir)]);
+  const args = ["store", "--apply", "--judged-only"];
+  const waiting = await ws(args, path);
+  expect(rowOf(waiting.out, dir)[3], waiting.out).toBe(
+    "run finished is unjudged",
+  );
+  expect(existsSync(dir)).toBe(true);
+  setRecords([ended(dir, { judgment: { decision: "accept" } })]);
+  const judged = await ws(args, path);
+  expect(rowOf(judged.out, dir)[1], judged.out).toBe("stored");
+  setRecords([]);
+});
+
+test("a folder without a run stays", async () => {
+  const { path, dir } = await finished("alone");
+  const alone = await ws(["store", "--apply"], path);
+  expect(rowOf(alone.out, dir)[3], alone.out).toBe("no run is recorded here");
+  expect(existsSync(dir)).toBe(true);
+});
+
+test("a folder declared in [ws].keep stays", async () => {
+  const { path, dir } = await finished("mine", 'keep = ["ws_mine"]\n');
+  setRecords([ended(dir)]);
+  const declared = await ws(["store", "--apply"], path);
+  expect(rowOf(declared.out, dir)[3], declared.out).toBe(
+    "declared in [ws].keep",
+  );
+  expect(existsSync(dir)).toBe(true);
+  setRecords([]);
+});
