@@ -14,8 +14,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v5
-        with:
-          install_args: bun jj
       - run: brew install rm-improved
       - run: bun install --frozen-lockfile
       # The runner names a tree by its content, which it asks jj for.

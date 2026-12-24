@@ -124,7 +124,7 @@ test("a read-only claude dispatch starts with a run dir and plan permission, or 
   expect(run, result.stderr.toString()).toBeDefined();
   if (run?.row === "dispatching") {
     // refused: must carry a reason and never be lost
-    expect(run.outcome).toBe("refused");
+    expect(run.outcome, result.stderr.toString()).toBe("refused");
     expect(result.stderr.toString()).not.toBe("");
     return;
   }

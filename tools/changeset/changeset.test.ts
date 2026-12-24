@@ -121,7 +121,7 @@ test("generator supports suite and scoped forms, keeps duplicate summaries, and 
     ["sample", "patch", "Same summary"],
   ])
     expect((await invoke(f.root, "changeset.ts", args)).exit).toBe(0);
-  expect(await readdir(f.changes)).toStrictEqual([
+  expect((await readdir(f.changes)).toSorted()).toStrictEqual([
     "same-summary-2.md",
     "same-summary.md",
   ]);

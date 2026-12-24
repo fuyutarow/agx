@@ -17,7 +17,7 @@
 // are ever removed — nothing else in the temp directory is touched.
 
 import { afterAll, afterEach, beforeEach, setDefaultTimeout } from "bun:test";
-import { mkdir, mkdtemp, readlink } from "node:fs/promises";
+import { mkdir, mkdtemp, readlink, writeFile } from "node:fs/promises";
 import {
   chmodSync,
   existsSync,
@@ -153,7 +153,7 @@ function underBunTest(register: () => void): void {
 /** Install the cleanup at the end of the test run, on exit, and on the terminating signals. */
 export function installTestTmp(
   env: Record<string, string | undefined> = process.env,
-  root: string = tmpdir(),
+  root?: string,
 ): TestTmp {
   const tmp = createTestTmp(env, root);
   process.on("exit", tmp.cleanup);
@@ -171,6 +171,34 @@ export function installTestTmp(
 }
 
 const processTmp = installTestTmp();
+
+/**
+ * The commands of this tree, first on PATH. A test that names `agx-worker` would otherwise start the release that the
+ * machine has installed, and pass or fail for code that is not in the tree.
+ */
+async function commandsOfThisTree(dir: string): Promise<string> {
+  const bin = join(dir, "bin");
+  const tools = join(import.meta.dir, "../..");
+  await mkdir(bin);
+  await Promise.all(
+    Object.entries({
+      agx: "agx/src/agx.ts",
+      "agx-status": "agx-status/src/status.ts",
+      "agx-ticket": "agx-ticket/src/tkt.ts",
+      "agx-worker": "agx-worker/src/next/cli.ts",
+      "agx-ws": "agx-ws/src/ws.ts",
+    }).map(async ([name, entry]) =>
+      writeFile(
+        join(bin, name),
+        `#!/bin/sh\nexec "${process.execPath}" "${join(tools, entry)}" "$@"\n`,
+        { mode: 0o755 },
+      ),
+    ),
+  );
+  return bin;
+}
+process.env["PATH"] =
+  `${await commandsOfThisTree(processTmp.dir)}:${process.env["PATH"] ?? ""}`;
 // Installed tool binaries are test inputs. Preserve their declared location before
 // isolating HOME/XDG_DATA_HOME; mise must not reinstall the toolchain in each fixture.
 process.env["MISE_DATA_DIR"] ??= join(
@@ -181,7 +209,7 @@ process.env["MISE_DATA_DIR"] ??= join(
 process.env["BUN_INSTALL_CACHE_DIR"] ??= join(homedir(), ".bun/install/cache");
 /**
  * How long one test may run before it counts as hung. It detects a stuck test and claims nothing
- * about speed: on a shared machine a test's wall time measures the machine's load. Speed is the
+ * about speed: on a shared machine a test's wall time measures the machine's load. Speed is
  * not what a test promises, so no test or file states a limit of its own. bunfig.toml carries the same number.
  */
 export const HANG_DETECTION_MS = 300_000;
