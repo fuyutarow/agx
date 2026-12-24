@@ -11,8 +11,8 @@
 //   publish.ts require <revision>                   print where that content passed, or exit 1; a deploy asks
 //
 // What differs between repositories is in their tasks. In the checkout itself:
-//   check:parts    everything, tests included. Installs what it needs, as push:check does. A test runner that retries writes a JUnit file to $CHECK_REPORT, and what
-//                  passed only on a second try is named in the record: for Bun,
+//   check:parts    everything, tests included. Installs what it needs, as push:check does. A test runner that retries writes
+//                  a JUnit file to $CHECK_REPORT, and what passed only on a second try is named in the record: for Bun,
 //                  ${CHECK_REPORT:+--retry=1 --reporter=junit --reporter-outfile="$CHECK_REPORT"}
 // In the tree that leaves:
 //   push:check     required; what must hold. Installs what it needs, since the checkout is new.
@@ -270,20 +270,69 @@ async function rebaseOnRemote(
   );
 }
 
+/** The operations of this store, newest first. */
+async function operations(
+  root: string,
+): Promise<{ id: string; title: string }[]> {
+  const listed = await jj(root, [
+    "op",
+    "log",
+    "--no-graph",
+    "-n",
+    "50",
+    "-T",
+    'id ++ " " ++ description.first_line() ++ "\\n"',
+  ]);
+  return listed
+    .trim()
+    .split("\n")
+    .map((line) => ({ id: line.slice(0, line.indexOf(" ")), title: line }));
+}
+
 async function publish(
   root: string,
   target: string,
 ): Promise<Outcome<void, "CameSecond" | "RemoteRefused">> {
-  const before = await commitId(root, REMOTE);
-  await jj(root, ["bookmark", "set", "alpha", "-r", target]);
-  const pushed = await $`jj git push --remote origin --bookmark alpha`
-    .cwd(root)
-    .nothrow()
-    .quiet();
+  // jj git push replaces what jj last saw on the remote. The workspaces of one store share that sight and the bookmark alpha, so a
+  // push that ended during our check would be overwritten. Both are therefore taken at one operation, in which alpha@origin is
+  // below the target: whoever pushes later has moved the remote away from what this push expects, and the remote refuses it.
+  const seen = (await operations(root))[0]?.id ?? "@";
+  const below = await jj(root, [
+    "--at-op",
+    seen,
+    "log",
+    "--no-graph",
+    "-T",
+    "commit_id",
+    "-r",
+    `${REMOTE} & ::${target}`,
+  ]);
+  let refused = "";
+  if (below !== "") {
+    await jj(root, [
+      "--at-op",
+      seen,
+      "bookmark",
+      "set",
+      "alpha",
+      "-r",
+      target,
+      "--allow-backwards",
+    ]);
+    const moved = (await operations(root)).find(
+      ({ title }) => title.includes("bookmark alpha") && title.includes(target),
+    );
+    if (moved === undefined)
+      return refuse("RemoteRefused", "jj kept no operation that moves alpha");
+    const pushed =
+      await $`jj --at-op ${moved.id} git push --remote origin --bookmark alpha`
+        .cwd(root)
+        .nothrow()
+        .quiet();
+    refused = pushed.stderr.toString().trim();
+  }
   await $`jj git fetch --remote origin`.cwd(root).nothrow().quiet();
-  // The remote decides: a colocated checkout can fail to refresh after the push went through.
-  const now = await commitId(root, REMOTE);
-  if (now === target) return done(undefined);
+  // Whatever others did to it meanwhile, the bookmark here follows the remote.
   await jj(root, [
     "bookmark",
     "set",
@@ -292,9 +341,13 @@ async function publish(
     REMOTE,
     "--allow-backwards",
   ]);
-  if (now !== before)
-    return refuse("CameSecond", `${REMOTE} moved to ${now.slice(0, 12)}`);
-  return refuse("RemoteRefused", pushed.stderr.toString().trim());
+  // The remote decides: a colocated checkout can fail to refresh after the push went through.
+  if ((await commitId(root, `${target} & ::${REMOTE}`)) !== "")
+    return done(undefined);
+  const now = await commitId(root, REMOTE);
+  return (await commitId(root, `${REMOTE} & ::${target}`)) === ""
+    ? refuse("CameSecond", `${REMOTE} moved to ${now.slice(0, 12)}`)
+    : refuse("RemoteRefused", refused);
 }
 
 /** A checkout of its own that holds one revision and nothing else; it goes when its user is done. */
