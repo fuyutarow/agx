@@ -6,11 +6,12 @@
 //   publish.ts push                                 the only way to the shared alpha: put the commits below @ on the newest
 //     alpha@origin, take the pusher's own from the bottom up, check that very tree in a checkout of its own, and push it.
 //     When someone came first it starts again, up to ATTEMPTS times. No option skips the check.
-//   publish.ts check                                run check:parts, and record that this content passed
+//   publish.ts check [<revision>]                   run check:parts here, or on a checkout of that revision, and record that
+//                                                   the content passed
 //   publish.ts require <revision>                   print where that content passed, or exit 1; a deploy asks
 //
 // What differs between repositories is in their tasks. In the checkout itself:
-//   check:parts    everything, tests included. A test runner that retries writes a JUnit file to $CHECK_REPORT, and what
+//   check:parts    everything, tests included. Installs what it needs, as push:check does. A test runner that retries writes a JUnit file to $CHECK_REPORT, and what
 //                  passed only on a second try is named in the record: for Bun,
 //                  ${CHECK_REPORT:+--retry=1 --reporter=junit --reporter-outfile="$CHECK_REPORT"}
 // In the tree that leaves:
@@ -296,6 +297,21 @@ async function publish(
   return refuse("RemoteRefused", pushed.stderr.toString().trim());
 }
 
+/** A checkout of its own that holds one revision and nothing else; it goes when its user is done. */
+async function checkoutOf(root: string, revision: string) {
+  const scratch = await realpath(await mkdtemp(join(tmpdir(), "push-")));
+  const tree = join(scratch, "tree");
+  const name = `push-${crypto.randomUUID().slice(0, 8)}`;
+  await jj(root, ["workspace", "add", "--name", name, "-r", revision, tree]);
+  return {
+    tree,
+    [Symbol.asyncDispose]: async () => {
+      await $`jj workspace forget ${name}`.cwd(root).nothrow().quiet();
+      await rm(scratch, { recursive: true, force: true });
+    },
+  };
+}
+
 async function attempt(
   root: string,
   steps: Steps,
@@ -312,19 +328,15 @@ async function attempt(
   for (const { title } of own.value) say(title);
   if (own.value.length < commits.length)
     say(`${commits.length - own.value.length} commit(s) of others stay here`);
-  const scratch = await realpath(await mkdtemp(join(tmpdir(), "push-")));
-  const tree = join(scratch, "tree");
-  const name = `push-${crypto.randomUUID().slice(0, 8)}`;
   // A release belongs to the push that made it; one that did not happen leaves none behind.
   let unpublished = "none()";
-  await using _tree = {
+  await using _release = {
     [Symbol.asyncDispose]: async () => {
-      await $`jj workspace forget ${name}`.cwd(root).nothrow().quiet();
       await $`jj abandon ${unpublished}`.cwd(root).nothrow().quiet();
-      await rm(scratch, { recursive: true, force: true });
     },
   };
-  await jj(root, ["workspace", "add", "--name", name, "-r", top, tree]);
+  await using checkout = await checkoutOf(root, top);
+  const { tree } = checkout;
   const released = await steps.release(tree);
   if (!released.ok) return released;
   const title = released.value;
@@ -434,7 +446,10 @@ export const retriedIn = (report: string): string[] =>
   );
 
 /** Runs everything on this checkout and records its content when that passed and is still the same. */
-async function check(root: string): Promise<number> {
+async function check(
+  root: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<number> {
   const before = await contentOf(root, "@");
   const scratch = await mkdtemp(join(tmpdir(), "check-"));
   const report = join(scratch, "report.xml");
@@ -443,7 +458,7 @@ async function check(root: string): Promise<number> {
   };
   const run = await $`mise run check:parts`
     .cwd(root)
-    .env({ ...process.env, CHECK_REPORT: report })
+    .env({ ...env, CHECK_REPORT: report })
     .nothrow();
   if (run.exitCode !== 0) return 1;
   if ((await contentOf(root, "@")) !== before) {
@@ -470,10 +485,21 @@ async function check(root: string): Promise<number> {
   return 0;
 }
 
+/** Longer than this, a push makes people wait for more than types, lint and format. */
+const PUSH_CHECK_SECONDS_EXPECTED = 60;
+
+/** What the checks of a push cost the person who waited, with the installation of dependencies. */
+export function waitedFor(seconds: number): string {
+  const took = `push:check took ${Math.round(seconds)} s`;
+  return seconds <= PUSH_CHECK_SECONDS_EXPECTED
+    ? took
+    : `${took}, more than ${PUSH_CHECK_SECONDS_EXPECTED} s: take the tests out of it and put them in the check before a release or a deploy`;
+}
+
 const USAGE = `usage:
   publish.ts commit (-m <message> | -F <file>) -- <path>...
   publish.ts push
-  publish.ts check
+  publish.ts check [<revision>]
   publish.ts require <revision>`;
 
 const usage = (problem: string): number => {
@@ -513,8 +539,13 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`${recorded.value}\n`);
     return 0;
   }
-  if (action === "check" && paths.length === 0)
-    return check((await jj(process.cwd(), ["root"])).trim());
+  if (action === "check" && paths.length <= 1) {
+    const root = (await jj(process.cwd(), ["root"])).trim();
+    const [revision] = paths;
+    if (revision === undefined) return check(root);
+    await using checkout = await checkoutOf(root, revision);
+    return await check(checkout.tree, inTree(checkout.tree));
+  }
   if (action === "require" && paths.length === 1) {
     const [revision = ""] = paths;
     const content = await contentOf(process.cwd(), revision);
@@ -532,9 +563,19 @@ async function main(argv: string[]): Promise<number> {
   if (paths.length > 0 || message !== undefined || file !== undefined)
     return usage("push takes no arguments");
   const root = (await jj(process.cwd(), ["root"])).trim();
-  const result = await push(root, declared);
+  let seconds = 0;
+  const result = await push(root, {
+    ...declared,
+    check: async (tree) => {
+      const started = performance.now();
+      const passed = await declared.check(tree);
+      seconds += (performance.now() - started) / 1000;
+      return passed;
+    },
+  });
   if (!result.ok) {
     process.stderr.write(`push: ${result.tag}: ${result.message}\n`);
+    if (seconds > 0) say(waitedFor(seconds));
     return 1;
   }
   say(
@@ -542,6 +583,7 @@ async function main(argv: string[]): Promise<number> {
       ? "nothing to push"
       : `alpha is ${result.value.slice(0, 12)}, after push:check`,
   );
+  if (seconds > 0) say(waitedFor(seconds));
   return 0;
 }
 
