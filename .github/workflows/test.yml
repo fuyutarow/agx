@@ -12,11 +12,17 @@ jobs:
     name: ${{ matrix.os }} ${{ matrix.run }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      # Adds mise.ci.toml. mise-action keeps the tools in GitHub's cache: some have no ready-made build for every system.
+      MISE_ENV: ci
+      # Counts lines of code for a report; no test runs it, and it would be compiled.
+      MISE_DISABLE_TOOLS: tokei
     strategy:
       fail-fast: false
       matrix:
-        # GitHub runs at most five macOS jobs of one account at once.
-        os: [macos-latest, ubuntu-latest]
+        # GitHub runs at most five macOS jobs of one account at once. Intel, because on 2026-12-24 GitHub was short of
+        # arm64 macOS machines and cancelled jobs that had waited 15 minutes for one.
+        os: [macos-26-intel, ubuntu-latest]
         run: [--shard 1/5, --shard 2/5, --shard 3/5, --shard 4/5, --shard 5/5]
         include:
           - os: ubuntu-latest
@@ -24,11 +30,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v5
-      # Homebrew is on GitHub's Linux machines too, outside PATH.
-      - run: |
-          PATH="$PATH:/home/linuxbrew/.linuxbrew/bin"
-          brew install rm-improved
-          brew --prefix | sed 's|$|/bin|' >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
       # The runner names a tree by its content, which it asks jj for.
       - run: jj git init --colocate

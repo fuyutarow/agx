@@ -1,0 +1,3 @@
+# Read with MISE_ENV=ci, on the machines of the Test workflow: what a person's machine has from Homebrew.
+[tools]
+"cargo:rm-improved" = "0.13.1" # rip
