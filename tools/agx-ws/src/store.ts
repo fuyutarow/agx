@@ -1,5 +1,6 @@
-import { appendFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { appendFile, mkdir, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { Result } from "better-result";
 import { stateDir } from "@agx/shared/state-dir.ts";
 import { onPathAsync } from "@agx/shared/system.ts";
@@ -45,6 +46,8 @@ export type StoreRow = {
 };
 
 const INVENTORY_MS = 60_000;
+/** A workspace that no run used is over when nothing changed in it for this long, the time that a run's result has too. */
+const UNUSED_MS = 24 * 3_600_000;
 /**
  * Workspaces that go under one lock, so that the list of all workspaces and the run records are read once for them. A batch
  * starts at one and doubles: a run passes its budget by about the time it has already spent, and a waiting `agx ws add`
@@ -81,6 +84,25 @@ async function recordStored(
     : refuse(`cannot record the stored commit: ${written.error.message}`);
 }
 
+/** Why a workspace without a run may still be somebody's: jj wrote its commit, or moved its folder to one, a short time ago. */
+async function recentlyChanged(
+  ws: Workspace,
+  runs: RunRecord[],
+): Promise<string | undefined> {
+  if (runs.length > 0) return undefined;
+  const moved = await onPathAsync(ws.dir, async () =>
+    stat(join(ws.dir, ".jj/working_copy/checkout")),
+  );
+  const last = Math.max(
+    ws.committedMs ?? Number.NaN,
+    moved.map((info) => info.mtimeMs).unwrapOr(0),
+  );
+  // An unreadable time compares as false, so it keeps the workspace.
+  return Temporal.Now.instant().epochMilliseconds - last >= UNUSED_MS
+    ? undefined
+    : "no run is recorded here, and it changed less than 24 h ago";
+}
+
 /** Why the folder is still somebody's, or undefined when its runs are over and have had their time for a judgment. */
 function stillInUse(
   repo: Repo,
@@ -90,9 +112,11 @@ function stillInUse(
   judgedOnly: boolean,
   processes: WorkingProcess[],
 ): string | undefined {
+  if (ws.recordError !== undefined) return ws.recordError;
   if (protectedWorkspace(repo, cfg, ws)) return "declared in [ws].keep";
   if (landState(ws) !== undefined) return "a checkout of agx land";
-  if (lineage.length === 0) return "no run is recorded here";
+  if (!existsSync(ws.dir) && !existsSync(dirname(ws.dir)))
+    return `${dirname(ws.dir)} is not there; a disk may not be mounted`;
   const unjudged = judgedOnly
     ? decidingRuns(lineage).find((run) => run.judgment?.decision === undefined)
     : undefined;
@@ -146,7 +170,7 @@ async function intoCommit(
     [
       "describe",
       "-m",
-      `${ws.name}: content of the workspace, stored by agx ws store\n\nRuns: ${runs.map((run) => run.id).join(", ")}`,
+      `${ws.name}: content of the workspace, stored by agx ws store\n\nRuns: ${runs.length === 0 ? "none" : runs.map((run) => run.id).join(", ")}`,
     ],
     ws.dir,
     false,
@@ -212,7 +236,8 @@ async function missingFrom(
     : `the folder and its commit differ: ${difference}`;
 }
 
-type Stored = { ws: Workspace; content: string; tombstone: string };
+/** Without a tombstone the folder was already gone. */
+type Stored = { ws: Workspace; content: string; tombstone?: string };
 type Outcomes = Map<string, Result<Stored, WorkspaceError>>;
 
 /** Forget workspaces with one command, or one by one when jj refuses it, and take their folders away. */
@@ -238,13 +263,18 @@ async function forgetStored(
     return;
   }
   for (const { ws, commits } of items) {
-    const moved = forgot.isErr()
-      ? forgot
-      : await moveToTombstone(ws.name, ws.dir);
-    outcomes.set(
-      ws.name,
-      moved.map((tombstone) => ({ ws, content: commits.content, tombstone })),
-    );
+    const { content } = commits;
+    if (forgot.isErr()) outcomes.set(ws.name, forgot);
+    else if (existsSync(ws.dir))
+      outcomes.set(
+        ws.name,
+        (await moveToTombstone(ws.name, ws.dir)).map((tombstone) => ({
+          ws,
+          content,
+          tombstone,
+        })),
+      );
+    else outcomes.set(ws.name, Result.ok({ ws, content }));
   }
 }
 
@@ -258,6 +288,22 @@ function runsOf(
     all.map((ws) => realOr(ws.dir)),
   );
   return (ws) => lineages.get(realOr(ws.dir)) ?? [];
+}
+
+/** Whether taking the folder into the commit changed its files. */
+async function editedSince(
+  repo: Repo,
+  ws: Workspace,
+  held: Commits | undefined,
+): Promise<boolean> {
+  if (held?.target === ws.commit) return false;
+  if (held === undefined || ws.commit === undefined) return true;
+  const changed = await jjOut(
+    ["diff", "--from", ws.commit, "--to", held.target, "--name-only"],
+    repo.backing,
+    true,
+  );
+  return changed.isErr() || changed.value.trim() !== "";
 }
 
 /** Under the store lock: every workspace of the batch that is still over becomes a commit, and its folder leaves its place. */
@@ -291,12 +337,17 @@ async function storeBatch(
       keep(name, "the workspace went away meanwhile");
       continue;
     }
-    const used = stillInUse(repo, cfg.value, ws, runsAt(ws), judgedOnly, early);
+    const used =
+      stillInUse(repo, cfg.value, ws, runsAt(ws), judgedOnly, early) ??
+      (await recentlyChanged(ws, runsAt(ws)));
     if (used === undefined) open.push({ ws, runs: runsAt(ws) });
     else keep(name, used);
   }
+  // What a folder that is gone held is in its commit already, as far as jj saw it.
   const ignored = await inParallel(open, PARALLEL, async ({ ws }) =>
-    ignoredContent(ws.dir, cfg.value.regenerable, INVENTORY_MS),
+    existsSync(ws.dir)
+      ? ignoredContent(ws.dir, cfg.value.regenerable, INVENTORY_MS)
+      : Result.ok([]),
   );
   const written: typeof open = [];
   for (const [index, item] of open.entries()) {
@@ -309,7 +360,9 @@ async function storeBatch(
       keep(item.ws.name, ignoredReason(files.value));
       continue;
     }
-    const put = await intoCommit(cfg.value, item.ws, item.runs);
+    const put = existsSync(item.ws.dir)
+      ? await intoCommit(cfg.value, item.ws, item.runs)
+      : Result.ok(undefined);
     if (put.isOk()) written.push(item);
     else keep(item.ws.name, put.error.message);
   }
@@ -317,9 +370,10 @@ async function storeBatch(
   if (commits.isErr()) return commits;
   const compared = await inParallel(written, PARALLEL, async ({ ws }) => {
     const target = commits.value.get(ws.name)?.target;
-    return target === undefined
-      ? "the workspace went away meanwhile"
-      : missingFrom(cfg.value, ws.dir, target);
+    if (target === undefined) return "the workspace went away meanwhile";
+    return existsSync(ws.dir)
+      ? missingFrom(cfg.value, ws.dir, target)
+      : undefined;
   });
   // The last look: a run or a process may have come while the files were compared.
   const lastRecords = await agxRecords(repo.backing);
@@ -334,7 +388,11 @@ async function storeBatch(
     const held = commits.value.get(ws.name);
     const reason =
       compared[index] ??
-      stillInUse(repo, cfg.value, ws, runsNow(ws), judgedOnly, late);
+      stillInUse(repo, cfg.value, ws, runsNow(ws), judgedOnly, late) ??
+      // Nobody but the folder tells that such a workspace is in use: an edit that jj had not seen is a change of now.
+      (runs.length === 0 && (await editedSince(repo, ws, held))
+        ? "no run is recorded here, and it held an edit that jj had not seen"
+        : undefined);
     if (reason !== undefined || held === undefined) {
       keep(ws.name, reason ?? "the workspace went away meanwhile");
       continue;
@@ -367,7 +425,10 @@ async function settled(
   if (outcome.isErr())
     return { ...row, verdict: "kept", reason: outcome.error.message };
   const { ws, content, tombstone } = outcome.value;
-  const buried = await deleteTombstone(graveyard, tombstone, ws.dir);
+  const buried =
+    tombstone === undefined
+      ? Result.ok(undefined)
+      : await deleteTombstone(graveyard, tombstone, ws.dir);
   return buried.isErr()
     ? { ...row, verdict: "kept", reason: buried.error.message }
     : {
@@ -407,19 +468,14 @@ export async function store(options: {
   const due: string[] = [];
   for (const ws of listed.value) {
     if (ws.main || ws.rootMissing === true) continue;
-    const used = stillInUse(
-      repo,
-      cfg.value,
-      ws,
-      runsAt(ws),
-      judgedOnly,
-      processes,
-    );
+    const used =
+      stillInUse(repo, cfg.value, ws, runsAt(ws), judgedOnly, processes) ??
+      (await recentlyChanged(ws, runsAt(ws)));
     rows.set(ws.name, {
       workspace: ws.dir,
       verdict: used === undefined ? "due" : "kept",
       commit: null,
-      reason: used ?? "its runs are over",
+      reason: used ?? (existsSync(ws.dir) ? "over" : "its folder is gone"),
     });
     if (used === undefined) due.push(ws.name);
   }

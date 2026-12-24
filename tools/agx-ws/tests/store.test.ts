@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, readlink, symlink, utimes } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  readlink,
+  rename,
+  symlink,
+  utimes,
+} from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
@@ -482,7 +489,9 @@ test("--judged-only leaves an unjudged run its folder until somebody judges it",
 test("a folder without a run stays", async () => {
   const { path, dir } = await finished("alone");
   const alone = await ws(["store", "--apply"], path);
-  expect(rowOf(alone.out, dir)[3], alone.out).toBe("no run is recorded here");
+  expect(rowOf(alone.out, dir)[3], alone.out).toBe(
+    "no run is recorded here, and it changed less than 24 h ago",
+  );
   expect(existsSync(dir)).toBe(true);
 });
 
@@ -494,5 +503,78 @@ test("a folder declared in [ws].keep stays", async () => {
     "declared in [ws].keep",
   );
   expect(existsSync(dir)).toBe(true);
+  setRecords([]);
+});
+
+/** A workspace that no run used, as it is long after jj last wrote its commit. */
+async function unused(slug: string) {
+  const { path, dir } = await finished(slug);
+  const long = "2026-10-01T00:00:00Z";
+  expect((await jj(["file", "track", "root:."], dir)).code).toBe(0);
+  const dated = await jj(
+    [
+      "--config",
+      `debug.commit-timestamp="${long}"`,
+      "describe",
+      "-m",
+      "old work",
+    ],
+    dir,
+  );
+  expect(dated.code, dated.err).toBe(0);
+  const checkout = join(dir, ".jj/working_copy/checkout");
+  const seconds = Temporal.Instant.from(long).epochMilliseconds / 1000;
+  await utimes(checkout, seconds, seconds);
+  return { path, dir };
+}
+
+test("a workspace that no run used is stored when nothing changed in it for a day", async () => {
+  const { path, dir } = await unused("by-hand");
+  const stored = await ws(["store", "--apply"], path);
+  const [, verdict, commit = ""] = rowOf(stored.out, dir);
+  expect(verdict, stored.out + stored.err).toBe("stored");
+  expect(existsSync(dir)).toBe(false);
+  expect(
+    (await jj(["file", "show", "-r", commit, "found/evidence.md"], path)).out,
+  ).toBe("evidence\n");
+});
+
+test("an edit that jj had not seen keeps a workspace that no run used", async () => {
+  const { path, dir } = await unused("still-mine");
+  await Bun.write(join(dir, "a.txt"), "edited just now\n");
+  const kept = await ws(["store", "--apply"], path);
+  expect(rowOf(kept.out, dir)[1], kept.out).toBe("kept");
+  expect(rowOf(kept.out, dir)[3]).toContain("an edit that jj had not seen");
+  expect(await Bun.file(join(dir, "a.txt")).text()).toBe("edited just now\n");
+});
+
+test("the record of a workspace whose folder is gone goes, and its commit stays", async () => {
+  const { path, dir } = await finished("vanished");
+  setRecords([ended(dir)]);
+  expect((await jj(["file", "track", "root:."], dir)).code).toBe(0);
+  expect((await jj(["describe", "-m", "work"], dir)).code).toBe(0);
+  await rename(dir, join(path, "..", "elsewhere"));
+  const stored = await ws(["store", "--apply"], path);
+  const [, verdict, commit = ""] = rowOf(stored.out, dir);
+  expect(verdict, stored.out + stored.err).toBe("stored");
+  expect((await jj(["workspace", "list"], path)).out).not.toContain(
+    "ws_vanished:",
+  );
+  expect(
+    (await jj(["file", "show", "-r", commit, "found/evidence.md"], path)).out,
+  ).toBe("evidence\n");
+  setRecords([]);
+});
+
+test("a record stays while the place of its folder is missing too", async () => {
+  const { path, dir } = await finished("unmounted");
+  setRecords([ended(dir)]);
+  await rename(join(dir, ".."), join(path, "..", "elsewhere.ws"));
+  const kept = await ws(["store", "--apply"], path);
+  expect(rowOf(kept.out, dir)[1], kept.out + kept.err).toBe("kept");
+  expect(rowOf(kept.out, dir)[3]).toContain("a disk may not be mounted");
+  expect((await jj(["workspace", "list"], path)).out).toContain(
+    "ws_unmounted:",
+  );
   setRecords([]);
 });

@@ -1951,6 +1951,8 @@ export type Workspace = {
   commit?: string;
   change: string;
   age: string;
+  /** When its commit was written, in epoch milliseconds. */
+  committedMs?: number;
   rootMissing?: boolean;
   recordError?: string;
   main: boolean;
@@ -2155,6 +2157,7 @@ export function parseWorkspaceList(
       commit: row.target,
       change: row.change,
       age: workspaceAge(timestamp),
+      committedMs: Number(timestamp) * 1000,
       rootMissing: row.root === null,
       main,
     });

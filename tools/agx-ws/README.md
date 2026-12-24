@@ -64,17 +64,18 @@ agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [
   tracked files after checking the remaining files and untracked content. It saves a patch under
   `$AGX_STATE_DIR/ws-rm/`, or a note with the jj error if the missing objects prevent a complete
   diff. It refuses unsaved real edits it cannot preserve.
-- **store** — ends workspaces without a decision about their content. A workspace whose runs are all over for 24 hours
-  is a copy: `store` puts every file into its commit (new files too), compares the folder with the commit, forgets the
+- **store** — ends workspaces without a decision about their content. A workspace whose runs are all over for 24 hours,
+  or that no run used and in which nothing changed for 24 hours, is a copy: `store` puts every file into its commit (new files too), compares the folder with the commit, forgets the
   workspace and buries the folder. It prints `path <TAB> stored|due|kept <TAB> commit <TAB> how to get it back, or why it stays`.
   `agx ws add <slug> --rev <commit>` creates the folder again. Before a folder goes, `$AGX_STATE_DIR/ws-stored.jsonl`
   gets a line with its workspace, commit and runs. The commit stays a visible head of the repository: `jj util gc` keeps
   it, also after `jj op abandon`; only `jj abandon` drops it. An unjudged run does not keep its folder: judge it from the
   commit, or pass `--judged-only` where people read the folder first. Kept are `[ws].keep`, live runs, runs without a recorded end,
-  folders that a process works in or that no run is recorded for, and folders with a file that jj does not take
+  folders that a process works in, and folders with a file that jj does not take
   (`snapshot.max-new-file-size`, a nested repository) or an ignored file. Only `node_modules` and what `[ws].regenerable`
   declares go without being stored. The commit is not on trunk: landing or dropping it
-  stays a decision, and `gc` removes what is landed.
+  stays a decision. When the folder is gone already, its record goes and the commit stays; while the directory that held
+  the folder is missing too, the record stays, because a disk may not be mounted.
 - **gc** — one line per registered candidate: `path <TAB> kind <TAB> verdict <TAB> change id <TAB> age <TAB> reason`.
   `--dry-run` removes no workspace and checks the same initial preconditions as a real run. Inventory and initial
   classification use saved jj snapshots without locking, snapshotting or repairing stale
