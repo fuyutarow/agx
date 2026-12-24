@@ -62,13 +62,13 @@ mise run push  # moves alpha and starts the Test workflow; release:publish requi
 mise run release:publish -- suite --yes
 ```
 
-The push of a release commit starts the Test workflow: every test file on macOS and on Linux, divided among five
-machines each, and the workspace tests under the oldest jj that agx accepts. `release:publish` waits for it and refuses
-unless it has passed for the commit at alpha. After a later fix, start it by hand:
-`gh workflow run test.yml --ref alpha`. `mise run check` runs the same files on this machine; a release does not need it.
+Every push starts the Test workflow: every test file on macOS and on Linux, divided among five machines each, and the
+workspace tests under the oldest jj that agx accepts. `release:publish` waits for it and refuses unless Linux has passed
+for the commit at alpha, and macOS for that commit or, when it changes only version numbers and the changelog, for the one
+before it. `mise run check` runs the same files on this machine; a release does not need it.
 
-Commit the changes and the new version before one push, so that the tests run once. GitHub sometimes finds no macOS
-machine at first and tries again every five minutes (seen four times on 2026-12-24).
+Push the changes when they are ready and the new version when you release. GitHub often finds no macOS machine at once and
+tries again every five minutes (in 7 of 11 runs on 2026-12-24); that wait is over when the changes were pushed earlier.
 
 ## Build and preview
 

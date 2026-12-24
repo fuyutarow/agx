@@ -1,66 +1,153 @@
 import { expect, test } from "bun:test";
-import { untestedReasonOf } from "#tools/release/tested.ts";
+import { onlyVersions, untestedReasonOf } from "#tools/release/tested.ts";
 
-const commit = "0123456789abcdef0123456789abcdef01234567";
-const run = (status: string, conclusion: string, databaseId: number) => ({
-  status,
-  conclusion,
-  databaseId,
+const RELEASE = "0123456789abcdef0123456789abcdef01234567";
+const BEFORE = "89abcdef0123456789abcdef0123456789abcdef";
+const file = (path: string, ...lines: string[]) =>
+  [
+    `diff --git a/${path} b/${path}`,
+    `--- a/${path}`,
+    `+++ b/${path}`,
+    "@@ -1,3 +1,3 @@",
+    ...lines,
+  ].join("\n");
+const VERSIONS = [
+  file(
+    "tools/agx/package.json",
+    ' "name": "agx",',
+    '-  "version": "1.2.3",',
+    '+  "version": "1.2.4",',
+  ),
+  file("bun.lock", '-      "version": "1.2.3",', '+      "version": "1.2.4",'),
+  file("CHANGELOG.md", "+## 1.2.4", "+- Something changed."),
+  file(".changes/something.md", "-bump: patch"),
+].join("\n");
+
+test.each([
+  { change: "version numbers and the changelog", patch: VERSIONS, only: true },
+  {
+    change: "a source file too",
+    patch: `${VERSIONS}\n${file("tools/agx/src/a.ts", "+x")}`,
+    only: false,
+  },
+  {
+    change: "a dependency",
+    patch: file(
+      "package.json",
+      '-    "knip": "6.57.0",',
+      '+    "knip": "6.58.0",',
+    ),
+    only: false,
+  },
+  {
+    change: "a workflow",
+    patch: file(".github/workflows/test.yml", "-on: push"),
+    only: false,
+  },
+  { change: "nothing that could be read", patch: "", only: false },
+])("a commit that changes $change", ({ patch, only }) => {
+  expect(onlyVersions(patch)).toBe(only);
 });
+
+type State = "success" | "failure" | "going";
+type Run = { ubuntu: State; macos: State };
+const jobsOf = (run: Run) =>
+  JSON.stringify({
+    jobs: Object.entries(run).flatMap(([system, state]) =>
+      [1, 2].map((part) => ({
+        name: `${system}-latest --shard ${part}/2`,
+        status: state === "going" && part === 2 ? "queued" : "completed",
+        conclusion: state === "going" ? "" : state,
+      })),
+    ),
+  });
+/** GitHub and jj as the command sees them; `release` may change between two looks. */
+const world =
+  (release: Run[], before: Run[], patch = VERSIONS) =>
+  (command: string[]): string => {
+    const text = command.join(" ");
+    if (text.includes("diff --git")) return patch;
+    if (text.includes("-r alpha-")) return `${BEFORE}\n`;
+    if (text.includes("-r alpha")) return `${RELEASE}\n`;
+    const ids = (runs: Run[], from: number) =>
+      JSON.stringify(runs.map((_, i) => ({ databaseId: from + i })));
+    if (text.includes(RELEASE)) return ids(release, 100);
+    if (text.includes(BEFORE)) return ids(before, 200);
+    const id = Number(command[3]);
+    const run = id >= 200 ? before[id - 200] : release[id - 100];
+    return run === undefined ? "" : jobsOf(run);
+  };
+const both = (state: State): Run => ({ ubuntu: state, macos: state });
+const quick = { listedWithinMs: 0, pollMs: 1 };
 
 test.each([
   {
-    state: "no run",
-    runs: JSON.stringify([]),
-    refusal: "have not run on 0123456789ab",
-  },
-  {
-    state: "a run in progress",
-    runs: JSON.stringify([run("in_progress", "", 7)]),
-    refusal: "gh run watch 7",
-  },
-  {
-    state: "a failed run",
-    runs: JSON.stringify([run("completed", "failure", 8)]),
-    refusal: "gh run view 8",
-  },
-  {
-    state: "a failed run and a newer one in progress",
-    runs: JSON.stringify([
-      run("queued", "", 9),
-      run("completed", "failure", 8),
-    ]),
-    refusal: "gh run watch 9",
-  },
-  {
-    state: "a passed run after a failed one",
-    runs: JSON.stringify([
-      run("completed", "success", 9),
-      run("completed", "failure", 8),
-    ]),
+    state: "passed on both",
+    release: [both("success")],
+    before: [],
     refusal: "may be released",
   },
-  { state: "no answer from GitHub", runs: "", refusal: "cannot read" },
-])("a release with $state", async ({ runs, refusal }) => {
-  const asked: string[][] = [];
-  const read = (command: string[]) => {
-    asked.push(command);
-    return command[0] === "jj" ? `${commit}\n` : runs;
-  };
-  const answer = await untestedReasonOf("alpha", read, 0);
+  {
+    state: "passed after a failed run",
+    release: [both("failure"), both("success")],
+    before: [],
+    refusal: "may be released",
+  },
+  {
+    state: "waits for macOS, which passed the commit before",
+    release: [{ ubuntu: "success", macos: "going" }],
+    before: [both("success")],
+    refusal: "may be released",
+  },
+  {
+    state: "failed on macOS",
+    release: [{ ubuntu: "success", macos: "failure" }],
+    before: [],
+    refusal: "failed on macos",
+  },
+  {
+    state: "failed on Linux, which passed the commit before",
+    release: [{ ubuntu: "failure", macos: "success" }],
+    before: [both("success")],
+    refusal: "failed on ubuntu",
+  },
+  {
+    state: "has no run",
+    release: [],
+    before: [both("success")],
+    refusal: "have not run on 0123456789ab",
+  },
+] satisfies {
+  state: string;
+  release: Run[];
+  before: Run[];
+  refusal: string;
+}[])("a release that $state", async ({ release, before, refusal }) => {
+  const answer = await untestedReasonOf("alpha", world(release, before), quick);
   expect(answer ?? "may be released").toContain(refusal);
-  expect(asked[1]).toContain(commit);
 });
 
-test("a release waits for the run that is going and then takes its result", async () => {
-  let watched = false;
-  const answer = await untestedReasonOf("alpha", (command) => {
-    if (command[0] === "jj") return `${commit}\n`;
-    if (command[2] === "watch") watched = true;
-    return JSON.stringify([
-      watched ? run("completed", "success", 7) : run("in_progress", "", 7),
-    ]);
-  });
-  expect(answer).toBeUndefined();
-  expect(watched).toBe(true);
+test("the commit before does not count when the release commit changes code", async () => {
+  const patch = file("tools/agx/src/a.ts", "+x");
+  const release: Run[] = [{ ubuntu: "success", macos: "failure" }];
+  const answer = await untestedReasonOf(
+    "alpha",
+    world(release, [both("success")], patch),
+    quick,
+  );
+  expect(answer).toContain("failed on macos");
+});
+
+test("a release waits for jobs that are going and takes their result", async () => {
+  const release = [both("going")];
+  const answered = untestedReasonOf("alpha", world(release, []), quick);
+  await Bun.sleep(20);
+  release[0] = both("success");
+  expect(await answered).toBeUndefined();
+});
+
+test("no answer from GitHub refuses the release", async () => {
+  expect(await untestedReasonOf("alpha", () => "", quick)).toContain(
+    "cannot read",
+  );
 });

@@ -1,86 +1,150 @@
-// Nobody receives a release that was not tested: release:publish goes on only when the Test workflow has passed for the very
-// commit that it publishes, on macOS and Linux. It waits for a run that is going.
+// Nobody receives a release that was not tested: release:publish goes on only when the Test workflow has passed on Linux and
+// on macOS. It waits for jobs that are going.
+//
+// Linux must have passed for the release commit itself. GitHub often needs five minutes or more to find a macOS machine, so
+// for macOS the commit before it counts too, when the release commit changes nothing but version numbers and the changelog:
+// every push is tested, and that wait is usually over before anybody releases.
 //
 //   bun tools/release/tested.ts <rev>
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
-const Runs = jsonOf(
-  z.array(
-    z.object({
-      status: z.string(),
-      conclusion: z.string(),
-      databaseId: z.number(),
-    }),
-  ),
+const Runs = jsonOf(z.array(z.object({ databaseId: z.number() })));
+const Jobs = jsonOf(
+  z.object({
+    jobs: z.array(
+      z.object({
+        name: z.string(),
+        status: z.string(),
+        conclusion: z.string(),
+      }),
+    ),
+  }),
 );
-
-const passed = (run: { conclusion: string }): boolean =>
-  run.conclusion === "success";
+type Job = z.output<typeof Jobs>["jobs"][number];
 
 /** How long GitHub may take to list the run that a push started. */
 const LISTED_WITHIN_MS = 60_000;
+/** The jobs of a run end within 30 minutes each, after GitHub has found machines for them. */
+const DONE_WITHIN_MS = 5_400_000;
+const POLL_MS = 10_000;
+
+const RECORDS = /^(?:CHANGELOG\.md|(?:tools\/[\w-]+\/)?\.changes\/[^/]+)$/u;
+const VERSIONED = /(?:^|\/)(?:package\.json|bun\.lock)$/u;
+const VERSION_LINE = /^[-+]\s*"version": "\d+\.\d+\.\d+",?$/u;
+
+/** Whether one file of a Git patch changes nothing but version numbers, or is the changelog or a record it consumes. */
+function onlyVersionsIn(file: string): boolean {
+  const [header = "", ...lines] = file.split("\n");
+  const [, from = "", to] = /^a\/(\S+) b\/(\S+)$/u.exec(header) ?? [];
+  if (from !== to) return false;
+  if (RECORDS.test(from)) return true;
+  const changed = lines.filter(
+    (line) => /^[-+]/u.test(line) && !/^(?:---|\+\+\+) /u.test(line),
+  );
+  return (
+    VERSIONED.test(from) &&
+    changed.length > 0 &&
+    changed.every((line) => VERSION_LINE.test(line))
+  );
+}
+
+/** Whether a commit, as a Git patch, changes nothing but version numbers, the changelog and the records it consumes. */
+export function onlyVersions(patch: string): boolean {
+  const [start, ...files] = patch.split(/^diff --git /mu);
+  return (
+    start === "" &&
+    files.length > 0 &&
+    files.every((file) => onlyVersionsIn(file))
+  );
+}
+
+type Read = (command: string[]) => string;
+type Verdict = "passed" | "going" | "failed" | "none";
+
+/** The runs of a commit's tests, each as its jobs; undefined when GitHub did not answer. */
+function runsOf(commit: string, read: Read): Job[][] | undefined {
+  const runs = Runs.safeParse(
+    read(
+      `gh run list --workflow test.yml --commit ${commit} --json databaseId`.split(
+        " ",
+      ),
+    ),
+  );
+  if (!runs.success) return undefined;
+  const all: Job[][] = [];
+  for (const { databaseId } of runs.data) {
+    const run = Jobs.safeParse(
+      read(["gh", "run", "view", String(databaseId), "--json", "jobs"]),
+    );
+    if (!run.success) return undefined;
+    all.push(run.data.jobs);
+  }
+  return all;
+}
+
+function verdictOf(system: string, runs: Job[][]): Verdict {
+  const parts = runs
+    .map((jobs) => jobs.filter((job) => job.name.startsWith(system)))
+    .filter((jobs) => jobs.length > 0);
+  if (parts.length === 0) return "none";
+  if (parts.some((jobs) => jobs.every((job) => job.conclusion === "success")))
+    return "passed";
+  return parts.some((jobs) => jobs.some((job) => job.status !== "completed"))
+    ? "going"
+    : "failed";
+}
 
 /** Why nobody may get this commit yet, or undefined when it may be released. */
 export async function untestedReasonOf(
   revision: string,
-  read: (command: string[]) => string = output,
-  listedWithinMs = LISTED_WITHIN_MS,
+  read: Read = output,
+  { listedWithinMs = LISTED_WITHIN_MS, pollMs = POLL_MS } = {},
 ): Promise<string | undefined> {
-  const commit = read([
-    "jj",
-    "--no-pager",
-    "log",
-    "--no-graph",
-    "-r",
-    revision,
-    "-T",
-    "commit_id",
-  ]).trim();
-  const list = () =>
-    Runs.safeParse(
-      read([
-        "gh",
-        "run",
-        "list",
-        "--workflow",
-        "test.yml",
-        "--commit",
-        commit,
-        "--json",
-        "status,conclusion,databaseId",
-      ]),
+  const idOf = (rev: string): string =>
+    read(
+      `jj --no-pager log --no-graph -r ${rev} -T commit_id`.split(" "),
+    ).trim();
+  const commit = idOf(revision);
+  const short = commit.slice(0, 12);
+  const before = onlyVersions(
+    read(`jj --no-pager diff --git -r ${revision}`.split(" ")),
+  )
+    ? idOf(`${revision}-`)
+    : undefined;
+  const started = performance.now();
+  let told = "";
+  for (;;) {
+    const own = runsOf(commit, read);
+    const earlier = before === undefined ? [] : runsOf(before, read);
+    if (own === undefined || earlier === undefined)
+      return "cannot read the test runs from GitHub; check `gh auth status`";
+    const verdicts = {
+      ubuntu: verdictOf("ubuntu", own),
+      macos: verdictOf("macos", [...own, ...earlier]),
+    };
+    const states = Object.values(verdicts);
+    if (states.every((state) => state === "passed")) return undefined;
+    const waited = performance.now() - started;
+    const failed = Object.entries(verdicts).find(
+      ([, state]) => state === "failed",
     );
-  let runs = list();
-  const deadline = performance.now() + listedWithinMs;
-  while (runs.data?.length === 0 && performance.now() < deadline) {
-    await Bun.sleep(5000);
-    runs = list();
+    if (failed !== undefined)
+      return `the tests of ${short} failed on ${failed[0]}; see \`gh run list --workflow test.yml --commit ${commit}\``;
+    if (states.includes("none") && waited >= listedWithinMs)
+      return `the tests have not run on ${short}; start them with \`gh workflow run test.yml --ref alpha\``;
+    if (waited >= DONE_WITHIN_MS) return `the tests of ${short} are not done`;
+    const now = `tests of ${short}: Linux ${verdicts.ubuntu}, macOS ${verdicts.macos}\n`;
+    if (now !== told) process.stdout.write(now);
+    told = now;
+    await Bun.sleep(pollMs);
   }
-  const going = runs.data?.find((run) => run.status !== "completed");
-  if (going !== undefined && runs.data?.some(passed) !== true) {
-    process.stdout.write(
-      `waiting for the tests on GitHub: run ${going.databaseId}\n`,
-    );
-    read(["gh", "run", "watch", String(going.databaseId), "--interval", "10"]);
-    runs = list();
-  }
-  if (!runs.success)
-    return "cannot read the test runs from GitHub; check `gh auth status`";
-  if (runs.data.some(passed)) return undefined;
-  const unfinished = runs.data.find((run) => run.status !== "completed");
-  if (unfinished !== undefined)
-    return `the tests of ${commit.slice(0, 12)} are not done; wait with \`gh run watch ${unfinished.databaseId} --exit-status\``;
-  return runs.data.length === 0
-    ? `the tests have not run on ${commit.slice(0, 12)}; start them with \`gh workflow run test.yml --ref alpha\``
-    : `the tests of ${commit.slice(0, 12)} failed; see \`gh run view ${runs.data[0]?.databaseId} --log-failed\``;
 }
 
 function output(command: string[]): string {
   const ran = Bun.spawnSync(command, {
     stdout: "pipe",
     stderr: "inherit",
-    // A run of the tests ends within the 30 minutes of its jobs, after GitHub has found machines for them.
-    timeout: 5_400_000,
+    timeout: 60_000,
   });
   return ran.exitCode === 0 ? ran.stdout.toString() : "";
 }

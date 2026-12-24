@@ -1,17 +1,12 @@
 name: Test
 # Runs every test file on macOS and on Linux, each system's files divided among machines, and the workspace tests under the
-# oldest jj that agx accepts. Only release:version writes the changelog, so every release commit starts it;
-# release:publish asks for its success.
+# oldest jj that agx accepts. Every push starts it, so that a release seldom waits for it (tools/release/tested.ts).
 on:
   push:
     branches: [alpha]
-    paths: [CHANGELOG.md]
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   test:
     name: ${{ matrix.os }} ${{ matrix.run }}
