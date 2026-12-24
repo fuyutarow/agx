@@ -582,8 +582,12 @@ test("concurrent CLI refreshes serialize all members and coalesce callers into o
   const pending = Array.from({ length: 6 }, async () =>
     f.run(["doctor", "--json", "--refresh"]),
   );
-  // Hold every member until all concurrent source CLIs have had time to join the queue.
-  await Bun.sleep(750);
+  // Hold every member until all seven CLIs have the queue's lock file open: each has noted by then when it came.
+  const lock = join(f.state, "doctor-refresh.sqlite.lock");
+  await waitUntil("seven callers in the queue", () => {
+    const listed = Bun.spawnSync(["lsof", "-t", lock], { timeout: 60_000 });
+    return listed.stdout.toString().split("\n").filter(Boolean).length === 7;
+  });
   await writeFile(gate, "go");
   const results = await Promise.all([first, ...pending]);
   for (const result of results) expect(result.exit, result.stderr).toBe(0);
