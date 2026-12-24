@@ -1,5 +1,13 @@
 # Changelog
 
+## 11.10.0 — 2026-12-24
+
+- `agx worker run` ends with outcome `timeout` when the ticket's time box runs out just before the worker starts. It crashed with an `AbortError` and left the run without an end.
+- `agx ws gc` collects the workspace of a run that nobody judged once 24 hours have passed since its end and nothing in it can be lost: no change outside trunk, no edit that jj has not recorded, no untracked file. Until now such a workspace stayed for ever. `agx ws rm` follows the same rule. To continue such a run later, create the workspace again with `agx ws add`.
+- `agx status` marks findings as stale when the run records or the workspace verdicts changed after the collection began. It compared times, and the time was taken when the collection ended, so a change during a collection of up to a minute counted as covered. The fallback to `doctor.json`, which nothing has written since 1.4.0, is gone.
+- A repository or workspace that is reached through a symlink works like any other. `agx worker` refused a ticket in its proper home there, listed no runs for `--workspace`, and let a second run start in a workspace that a run already held. `agx status` did not recognize the repository.
+- `agx ws gc` no longer keeps a workspace for an untracked file whose content is on trunk under any path. It compares the content, not the name, so results that were landed under another path let their workspace go. One file that trunk does not hold still keeps the workspace and is named.
+
 ## 11.9.3 — 2026-12-24
 
 - `agx status` decides whether its run facts are current by the part of the log they were made from, not by the times of two files. On a machine whose clock steps back, as WSL2's does, it could call an outdated snapshot `current`, or a current one `stale`.
