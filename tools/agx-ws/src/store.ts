@@ -13,6 +13,7 @@ import {
   decidingRuns,
   deleteTombstone,
   filesOfCommit,
+  foreignReason,
   type Graveyard,
   ignoredContent,
   ignoredReason,
@@ -89,11 +90,7 @@ async function recordStored(
 }
 
 /** Why a workspace without a run may still be somebody's: jj wrote its commit, or moved its folder to one, a short time ago. */
-async function recentlyChanged(
-  ws: Workspace,
-  runs: RunRecord[],
-): Promise<string | undefined> {
-  if (runs.length > 0) return undefined;
+async function recentlyChanged(ws: Workspace): Promise<string | undefined> {
   const moved = await onPathAsync(ws.dir, async () =>
     stat(join(ws.dir, ".jj/working_copy/checkout")),
   );
@@ -131,6 +128,15 @@ function stillInUse(
   if (unjudged !== undefined) return `run ${unjudged.id} is unjudged`;
   return judgmentTimeLeft(lineage) ?? busy(realOr(ws.dir), processes);
 }
+
+/** What the folder itself says against storing it. */
+const folderReason = async (
+  repo: Repo,
+  ws: Workspace,
+  runs: RunRecord[],
+): Promise<string | undefined> =>
+  (existsSync(ws.dir) ? await foreignReason(repo, ws) : undefined) ??
+  (runs.length === 0 ? await recentlyChanged(ws) : undefined);
 
 const DESCRIPTION = [
   "log",
@@ -347,7 +353,7 @@ async function storeBatch(
     }
     const used =
       stillInUse(repo, cfg.value, ws, runsAt(ws), judgedOnly, early) ??
-      (await recentlyChanged(ws, runsAt(ws)));
+      (await folderReason(repo, ws, runsAt(ws)));
     if (used === undefined) open.push({ ws, runs: runsAt(ws) });
     else keep(name, used);
   }
@@ -478,7 +484,7 @@ export async function store(options: {
     if (ws.main || ws.rootMissing === true) continue;
     const used =
       stillInUse(repo, cfg.value, ws, runsAt(ws), judgedOnly, processes) ??
-      (await recentlyChanged(ws, runsAt(ws)));
+      (await folderReason(repo, ws, runsAt(ws)));
     rows.set(ws.name, {
       workspace: ws.dir,
       verdict: used === undefined ? "due" : "kept",

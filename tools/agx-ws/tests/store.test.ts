@@ -597,3 +597,24 @@ test("a workspace that somebody put outside the workspace root stays, also when 
   expect(existsSync(join(dir, "a.txt"))).toBe(true);
   setRecords([]);
 });
+
+test("a folder that belongs to another repository is not touched", async () => {
+  const { path, dir } = await finished("replaced");
+  setRecords([ended(dir)]);
+  await rename(dir, join(path, "..", "aside"));
+  expect((await jj(["git", "init", dir], path)).code).toBe(0);
+  await Bun.write(join(dir, "a.txt"), "theirs\n");
+  const operation = async () =>
+    (
+      await jj(
+        ["--ignore-working-copy", "op", "log", "--no-graph", "-n", "1"],
+        dir,
+      )
+    ).out;
+  const before = await operation();
+  const kept = await ws(["store", "--apply"], path);
+  expect(rowOf(kept.out, dir)[1], kept.out + kept.err).toBe("kept");
+  expect(rowOf(kept.out, dir)[3]).toContain("foreign");
+  expect(await operation()).toBe(before);
+  setRecords([]);
+});

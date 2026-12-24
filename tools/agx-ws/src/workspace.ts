@@ -3013,6 +3013,32 @@ export function unlandedWorkspaceChange(
   };
 }
 
+/** Why the folder at the place of a workspace is not that workspace, or undefined when it is. Whatever else is there is not ours to touch. */
+export async function foreignReason(
+  repo: Repo,
+  ws: Workspace,
+): Promise<string | undefined> {
+  const owner = jjWorkspace(ws.dir);
+  if (owner.isErr()) {
+    const metadata = brokenWorkspaceReason(owner.error);
+    return metadata === undefined
+      ? `workspace unavailable or foreign: ${ws.dir}`
+      : `workspace metadata is invalid: ${metadata}`;
+  }
+  if (
+    owner.value.root !== realOr(ws.dir) ||
+    owner.value.backingRoot !== repo.backing
+  )
+    return `workspace unavailable or foreign: ${ws.dir}`;
+  const path = join(ws.dir, ".jj", "working_copy", "checkout");
+  const checkout = await onPathAsync(path, async () => readFile(path));
+  if (checkout.isErr())
+    return `workspace metadata is invalid: ${checkout.error.message}`;
+  return checkout.value.includes(Buffer.from(ws.name))
+    ? undefined
+    : `workspace metadata is invalid: checkout does not identify ${ws.name}`;
+}
+
 async function classifyGc(
   repo: Repo,
   cfg: Config,
@@ -3043,32 +3069,8 @@ async function classifyGc(
   if (ws.recordError !== undefined) return verdict("broken", ws.recordError);
   if (ws.rootMissing === true)
     return verdict("broken", `workspace ${ws.name} has no recorded root path`);
-  const owner = jjWorkspace(ws.dir);
-  if (owner.isErr()) {
-    const metadata = brokenWorkspaceReason(owner.error);
-    if (metadata !== undefined)
-      return verdict("broken", `workspace metadata is invalid: ${metadata}`);
-    return verdict("broken", `workspace unavailable or foreign: ${ws.dir}`);
-  }
-  if (
-    owner.value.root !== realOr(ws.dir) ||
-    owner.value.backingRoot !== repo.backing
-  )
-    return verdict("broken", `workspace unavailable or foreign: ${ws.dir}`);
-  const checkout = await onPathAsync(
-    join(ws.dir, ".jj", "working_copy", "checkout"),
-    async () => readFile(join(ws.dir, ".jj", "working_copy", "checkout")),
-  );
-  if (checkout.isErr())
-    return verdict(
-      "broken",
-      `workspace metadata is invalid: ${checkout.error.message}`,
-    );
-  if (!checkout.value.includes(Buffer.from(ws.name)))
-    return verdict(
-      "broken",
-      `workspace metadata is invalid: checkout does not identify ${ws.name}`,
-    );
+  const foreign = await foreignReason(repo, ws);
+  if (foreign !== undefined) return verdict("broken", foreign);
   if (protectedWorkspace(repo, cfg, ws))
     return verdict("keep", "declared in [ws].keep");
   const occupied = busy(realOr(ws.dir));
