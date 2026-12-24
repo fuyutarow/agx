@@ -420,7 +420,8 @@ test("route contract: capacity exhausts eligible rows within the ticket time box
   const result = await run();
   const elapsedMs = performance.now() - before;
   expect(result.exit, result.stderr).toBe(75);
-  expect(elapsedMs).toBeLessThan(10_000);
+  // It went on to the next row at once instead of waiting for the model.
+  expect(elapsedMs).toBeLessThan(MODEL_WAIT_MS);
   const receipt = decodedJson(Receipt, result.stdout);
   expect(receipt).toMatchObject({
     row: "astra-medium",

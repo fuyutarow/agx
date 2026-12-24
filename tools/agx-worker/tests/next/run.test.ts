@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { createTempTracker } from "#tests/temp.ts";
+import { startFakeJevProcess } from "#tests/fake-jev.ts";
 import { earlyQuitRows, systemdUnitName } from "#src/next/run.ts";
 import { append, foldedRuns, now } from "#src/next/store.ts";
 import { VerifyResult } from "#src/next/verify.ts";
@@ -77,29 +78,12 @@ describe("agx-worker run", () => {
       ticket,
       `+++\nschema = 2\nname = "missing-input"\nwrites = []\noutcome = "fixture refusal"\nverify = ["test -s $AGX_RUN_DIR/parity.tsv"]\n[proposition]\nid = "MISSING-INPUT"\nclaim = "missing input is named"\nrefuted_by = "refusal omits its reason"\n+++\n`,
     );
-    const jevFile = join(root, "fake-jev.ts");
-    const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-    const jevPort = probe.port;
-    await probe.stop(true);
-    writeFileSync(
-      jevFile,
-      `Bun.serve({ hostname: "127.0.0.1", port: ${jevPort}, fetch: () => Response.json({ answers: { worker: { choice: "split", probabilities: { split: 1 } } } }) });\n`,
-    );
-    const jev = Bun.spawn([process.execPath, jevFile], {
-      stdout: "ignore",
-      stderr: "ignore",
-      timeout: 120_000,
+    const jev = await startFakeJevProcess({
+      choice: "split",
+      probabilities: { split: 1 },
     });
-    servers.push(jev);
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      if (
-        (await fetch(`http://127.0.0.1:${jevPort}/health`).catch(
-          () => null,
-        )) !== null
-      )
-        break;
-      await Bun.sleep(25);
-    }
+    servers.push(jev.child);
+    const jevPort = jev.port;
     const commandBin = join(root, "bin");
     mkdirSync(commandBin);
     const mise = join(commandBin, "mise");
@@ -219,27 +203,12 @@ describe("agx-worker run", () => {
         worker,
         `import { writeFileSync } from "node:fs"; writeFileSync("order", ""); writeFileSync(process.env.AGX_RUN_DIR + "/fixture-result.log", "result"); writeFileSync(process.env.AGX_RUN_DIR + "/worker-run-id.txt", process.env.AGX_RUN_ID); ${mode === "missing-result" ? "" : 'writeFileSync(process.env.AGX_RUN_DIR + "/x.result.md", "result");'} console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [], for_coordinator: [], open: [] } }));\n`,
       );
-      const jevFile = join(root, "jev.ts");
-      const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-      const port = probe.port;
-      await probe.stop(true);
-      writeFileSync(
-        jevFile,
-        `Bun.serve({ hostname: "127.0.0.1", port: ${port}, fetch: () => Response.json({ answers: { worker: { choice: "mechanical", confidence: 0.9 } } }) });\n`,
-      );
-      const server = Bun.spawn([process.execPath, jevFile], {
-        stdout: "ignore",
-        stderr: "ignore",
-        timeout: 120_000,
+      const jev = await startFakeJevProcess({
+        choice: "mechanical",
+        confidence: 0.9,
       });
-      servers.push(server);
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        if (
-          (await fetch(`http://127.0.0.1:${port}`).catch(() => null)) !== null
-        )
-          break;
-        await Bun.sleep(25);
-      }
+      servers.push(jev.child);
+      const port = jev.port;
       const { AGX_NEXT_STATE_DIR: _retiredStateDir, ...inheritedEnv } =
         process.env;
       const env = {
@@ -511,27 +480,12 @@ describe("agx-worker run", () => {
     const state = join(root, "state");
     const ticket = join(root, "ticket.md");
     const worker = join(root, "fake-worker.ts");
-    const jevFile = join(root, "fake-jev.ts");
-    const portProbe = Bun.serve({ port: 0, fetch: () => new Response() });
-    const jevPort = portProbe.port;
-    await portProbe.stop(true);
-    writeFileSync(
-      jevFile,
-      `Bun.serve({ hostname: "127.0.0.1", port: ${jevPort}, fetch: () => Response.json({ answers: { worker: { choice: "mechanical", confidence: 0.9 } } }) });\n`,
-    );
-    const jev = Bun.spawn([process.execPath, jevFile], {
-      stdout: "ignore",
-      stderr: "ignore",
-      timeout: 120_000,
+    const jev = await startFakeJevProcess({
+      choice: "mechanical",
+      confidence: 0.9,
     });
-    servers.push(jev);
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      const ready = await fetch(`http://127.0.0.1:${jevPort}/health`).catch(
-        () => null,
-      );
-      if (ready !== null) break;
-      await Bun.sleep(25);
-    }
+    servers.push(jev.child);
+    const jevPort = jev.port;
     writeFileSync(
       ticket,
       `+++\nschema = 2\nname = "fake"\nwrites = ["src/**"]\noutcome = "run fake worker"\nconsumer = "legacy consumer field"\nfirst_return = "legacy return field"\nfirst_return_s = 1\ntimeout_s = 1800\nread_only_diagnostic = true\ntimeout_reason = "legacy reason"\nverify = []\ncapabilities = ["routine-check"]\n[proposition]\nid = "T1"\nclaim = "fake worker runs"\nrefuted_by = "worker does not run"\ndecides = "infrastructure"\nserves = ["coordination-throughput"]\ngraph_node = "legacy-node"\n+++\nRESOURCE-CLASS(NONCOMPUTE): test fixture\nDo the test.\n`,

@@ -15,5 +15,4 @@ Aggregate `findings` includes `complete`, `stale`, `error` and `last_good_at`. A
 failed refresh retains last-good findings with an explicit error; a later success
 clears it. Observations at least 60 seconds old are stale. Missing/malformed state
 can yield null; status exiting 0 does not establish freshness. See the
-[doctor contract](../../contract/doctor.md) for deadlines, coalescing, exits and
-legacy fallback.
+[doctor contract](../../contract/doctor.md) for deadlines, coalescing and exits.

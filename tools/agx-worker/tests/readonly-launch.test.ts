@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { createTempTracker } from "#tests/temp.ts";
+import { startFakeJevProcess } from "#tests/fake-jev.ts";
 import { append, foldedRuns, now } from "#src/next/store.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
@@ -63,26 +64,12 @@ async function fixture(tmpRoot?: (root: string) => string) {
     `#!/usr/bin/env bun\nimport { appendFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(join(root, "argv.log"))}, JSON.stringify(Bun.argv.slice(2)) + "\\n");\nconsole.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [], for_coordinator: [], open: [] } }));\n`,
   );
   chmodSync(worker, 0o755);
-  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-  const port = probe.port;
-  await probe.stop(true);
-  const jev = join(root, "jev.ts");
-  writeFileSync(
-    jev,
-    `Bun.serve({ hostname: "127.0.0.1", port: ${port}, fetch: () => Response.json({ answers: { worker: { choice: "mechanical", confidence: 0.9 } } }) });\n`,
-  );
-  servers.push(
-    Bun.spawn([process.execPath, jev], {
-      stdout: "ignore",
-      stderr: "ignore",
-      timeout: 120_000,
-    }),
-  );
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    if ((await fetch(`http://127.0.0.1:${port}`).catch(() => null)) !== null)
-      break;
-    await Bun.sleep(25);
-  }
+  const jev = await startFakeJevProcess({
+    choice: "mechanical",
+    confidence: 0.9,
+  });
+  servers.push(jev.child);
+  const port = jev.port;
   append(
     {
       kind: "dispatching",

@@ -36,15 +36,6 @@ const workspaceCounts = z.object({
   here: z.number().int().nonnegative().optional(),
   fleetKnown: z.boolean().optional(),
 });
-const findings = z.object({
-  kinds: z.record(
-    z.string().regex(/^[a-z0-9-]+$/u),
-    z.number().int().nonnegative(),
-  ),
-  lost: z.number().int().nonnegative(),
-  capturedAt: z.number(),
-  stale: z.boolean().optional(),
-});
 const sessionCounts = z.object({
   here: z.number().int().nonnegative(),
   other: z.number().int().nonnegative(),
@@ -60,11 +51,11 @@ const listing = z.union([
   z.array(z.unknown()),
 ]);
 const snapshot = z.object({
+  source: z.object({ size: z.number(), ino: z.number() }).nullish(),
   output: jsonOf(listing),
   capturedAt: z.number(),
   exit: z.literal(0),
   workspaces: workspaceCounts.optional(),
-  findings: findings.optional(),
 });
 const workspaceFile = z.object({
   counts: workspaceCounts.omit({ capturedAt: true }),
@@ -83,7 +74,6 @@ const workspaceFile = z.object({
     )
     .optional(),
 });
-const doctorFile = findings.extend({ complete: z.literal(true) });
 const judgment = z.object({
   decision: z.string(),
   at: z.string(),
@@ -216,47 +206,25 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
   const paths = {
     current: join(dir, "current-runs.json"),
     workspaces: join(dir, "workspace-verdicts.json"),
-    findings: join(dir, "doctor.json"),
     records: join(dir, "records.jsonl"),
   };
-  const [currentText, wsText, doctorText, times] = await Promise.all([
+  const [records, currentText, wsText] = await Promise.all([
+    stat(paths.records).catch(() => null),
     Bun.file(paths.current)
       .text()
       .catch(() => null),
     Bun.file(paths.workspaces)
       .text()
       .catch(() => null),
-    Bun.file(paths.findings)
-      .text()
-      .catch(() => null),
-    Promise.all(
-      Object.values(paths).map(async (path) =>
-        stat(path)
-          .then((info) => info.mtimeMs)
-          .catch(() => 0),
-      ),
-    ),
   ]);
   const current =
     currentText === null ? undefined : jsonOf(snapshot).safeParse(currentText);
   const ws =
     wsText === null ? undefined : jsonOf(workspaceFile).safeParse(wsText);
-  const doctor =
-    doctorText === null ? undefined : jsonOf(doctorFile).safeParse(doctorText);
   const snap = current?.success === true ? current.data : undefined;
   const workspace = ws?.success === true ? ws.data : undefined;
-  const doctorData = doctor?.success === true ? doctor.data : undefined;
-  const [runsAt = 0, recordsAt = 0, wsAt = 0, doctorAt = 0] = times;
-  const runsStale = runsAt < recordsAt;
-  const freshFindings =
-    doctorData === undefined
-      ? undefined
-      : {
-          kinds: doctorData.kinds,
-          lost: doctorData.lost,
-          capturedAt: doctorData.capturedAt,
-          stale: doctorAt < Math.max(recordsAt, wsAt),
-        };
+  const runsStale =
+    snap?.source?.size !== records?.size || snap?.source?.ino !== records?.ino;
   const repo = Object.keys(workspace?.repos ?? {})
     .filter(
       (root) =>
@@ -329,28 +297,12 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
       summary: runSummary,
     };
   }
-  let statusFindings: Record<string, unknown> | null = null;
-  if (freshFindings !== undefined) {
-    statusFindings = {
-      kinds: freshFindings.kinds,
-      lost: freshFindings.lost,
-      captured_at: freshFindings.capturedAt,
-      stale: freshFindings.stale,
-    };
-  } else if (snap?.findings !== undefined) {
-    statusFindings = {
-      kinds: snap.findings.kinds,
-      lost: snap.findings.lost,
-      captured_at: snap.findings.capturedAt,
-      stale: snap.findings.stale,
-    };
-  }
   return {
     schema: 1,
     poll_after_ms: 60000,
     runs: runOutput,
     workspaces,
-    findings: statusFindings,
+    findings: null,
     judgments: actions,
   };
 }

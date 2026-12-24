@@ -388,15 +388,33 @@ test("status exposes incomplete snapshots and refuses malformed ones over legacy
   };
   expect(await status()).toContain('"complete":false');
   expect(await status()).toContain('"stale":true');
-  await writeFile(
-    join(f.state, "doctor.json"),
-    JSON.stringify({ kinds: {}, lost: 0, capturedAt: 0, complete: true }),
-  );
   await writeFile(join(f.state, "doctor-aggregate.json"), "broken");
   const parsed = jsonOf(z.object({ findings: z.null() })).safeParse(
     await status(),
   );
   expect(parsed.success).toBe(true);
+});
+
+test("findings do not cover what was recorded while they were collected", async () => {
+  await using f = await fixture();
+  const records = join(f.state, "records.jsonl");
+  const status = async () => {
+    const answer = await f.run(["status", "--json"]);
+    expect(answer.exit, answer.stderr).toBe(0);
+    return jsonOf(
+      z.object({ findings: z.object({ stale: z.boolean() }) }),
+    ).safeParse(answer.stdout).data?.findings.stale;
+  };
+  await writeFile(records, "");
+  await f.member("worker", "");
+  expect((await f.run(["doctor", "--json", "--refresh"])).exit).toBe(0);
+  expect(await status()).toBe(false);
+  await f.member(
+    "worker",
+    `await Bun.write(${JSON.stringify(records)}, "\\n");`,
+  );
+  expect((await f.run(["doctor", "--json", "--refresh"])).exit).toBe(0);
+  expect(await status()).toBe(true);
 });
 
 test("failed refresh retains last-good findings and reports the error through public status", async () => {

@@ -8,7 +8,7 @@ import {
   DoctorRecord,
   WorkspaceDoctorSummary,
 } from "@agx/shared/doctor-record.ts";
-import { doctorTools } from "@agx/shared/doctor-aggregate.ts";
+import { doctorSources, doctorTools } from "@agx/shared/doctor-aggregate.ts";
 import { resolveSuiteTool } from "@agx/shared/path-dispatch.ts";
 import {
   checkState,
@@ -206,6 +206,7 @@ export async function doctor(argv: string[]): Promise<void> {
 }
 
 async function collectAggregate(timeout: number): Promise<DoctorAggregate> {
+  const sources = await doctorSources();
   const results = await Promise.all(
     doctorTools.map(async (tool) => collect(tool, timeout)),
   );
@@ -242,6 +243,7 @@ async function collectAggregate(timeout: number): Promise<DoctorAggregate> {
     lost: kinds["lost"] ?? 0,
     complete: results.every((result) => result.member.complete),
     captured_at: Temporal.Now.instant().epochMilliseconds,
+    sources,
     members: results.map((result) => result.member),
   };
   return aggregate;

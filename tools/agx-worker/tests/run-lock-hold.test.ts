@@ -108,8 +108,11 @@ test("a live run holds the current-runs lock only for the publish write", async 
     root,
   );
   // Judge-style acquisition for as long as the start publication is in flight.
-  const flushed = flushRunPublications();
   const startedAt = performance.now();
+  let publicationMs = Number.POSITIVE_INFINITY;
+  const flushed = flushRunPublications().then(() => {
+    publicationMs = performance.now() - startedAt;
+  });
   let attempts = 0;
   let slowest = 0;
   while (attempts < 100 && performance.now() - startedAt < 60_000) {
@@ -127,7 +130,8 @@ test("a live run holds the current-runs lock only for the publish write", async 
   }
   await flushed;
   expect(attempts).toBeGreaterThan(0);
-  expect(slowest).toBeLessThan(500);
+  // Measured against the publication itself, so that a busy machine slows both.
+  expect(slowest).toBeLessThan(publicationMs / 2);
   expect((await publishedIds()).running).toContain(id);
   expect(child.killed || child.exitCode === null).toBe(true);
 

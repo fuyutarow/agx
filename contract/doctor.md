@@ -68,8 +68,9 @@ member stderr belongs to the collecting caller.
 | `lost`         | Count whose finding is exactly `lost`, also included in total and kinds.                                                                                             |
 | `complete`     | Latest completed refresh collected valid observations and published successfully. False for a failed request even when cached findings are available.                |
 | `captured_at`  | Unix epoch milliseconds when the displayed findings were collected. A failed refresh does not advance the last-good observation time.                                |
+| `sources`      | Size, inode, device and modification time of the run records and of the workspace verdicts, taken before the collection began; null for a missing file.              |
 | `members`      | Three member objects described below; on collection failure these describe the attempted collection, including when findings are cached.                             |
-| `stale`        | Always present. True on refresh failure; status also marks observations stale at age 60000 ms or when another observed owner publication is newer.                   |
+| `stale`        | Always present. True on refresh failure; status also marks observations stale at age 60000 ms or when `sources` no longer describes the files.                       |
 | `error`        | Always present. Null on success, otherwise a diagnostic string for collection, deadline, publication or coordination failure. Text is diagnostic, not a stable enum. |
 | `last_good_at` | Always present. Last complete observation's epoch milliseconds, or null if no good snapshot is available.                                                            |
 
@@ -123,9 +124,8 @@ temporary files. These guarantees concern visibility, not power-loss durability.
 `agx status --json` exposes the completed response under `findings`, including the
 retained failure and cached findings. While a refresh is active, status reads the
 previous completed result; age and publication checks still apply. Malformed or
-unreadable owner state yields `findings:null`. Before any aggregate exists, status
-preserves the legacy summary fallback or null. Legacy summaries do not supply the
-full refresh contract. Status is read-only and exits 0 when it produces a status
+unreadable owner state yields `findings:null`. It is null as
+well before any aggregate exists. Status is read-only and exits 0 when it produces a status
 response; consumers must inspect completeness, stale/error and absence.
 
 Consumers tolerate additive fields and unknown finding strings. The new fields

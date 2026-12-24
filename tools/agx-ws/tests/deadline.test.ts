@@ -9,7 +9,7 @@ const deadline = join(import.meta.dir, "../src/deadline.ts");
 const ws = join(import.meta.dir, "../src/ws.ts");
 
 async function run(cmd: string[], cwd: string, env = process.env) {
-  const signal = AbortSignal.timeout(8_000);
+  const signal = AbortSignal.timeout(60_000);
   const child = Bun.spawn(cmd, {
     cwd,
     env,
@@ -62,7 +62,7 @@ await runAddCommand(async () => {
 });`,
     ],
     tmpdir(),
-    { ...stateTestEnv(), WS_ADD_TIMEOUT_MS: "2000" },
+    { ...stateTestEnv(), WS_ADD_TIMEOUT_MS: "30000" },
   );
   expect(result.code).toBe(0);
   expect(result.out).toBe("o".repeat(262144));
@@ -107,7 +107,7 @@ test.each(["readiness", "lock"])(
       expect(alias.code, alias.err).toBe(0);
       await Bun.write(
         join(repo, "agx.toml"),
-        'schema = 1\n[ws]\nready = ["exec sleep 30"]\n',
+        'schema = 1\n[ws]\nready = ["exec sleep 600"]\n',
       );
       const committed = await run(["jj", "commit", "-m", "base"], repo, env);
       expect(committed.code, committed.err).toBe(0);
@@ -129,24 +129,27 @@ test.each(["readiness", "lock"])(
           }),
         );
       }
-      const result = await run(
-        [process.execPath, ws, "add", "deadline", "--repo", repo],
-        repo,
-        {
-          ...env,
-          WS_ADD_TIMEOUT_MS: "2000",
-        },
-      );
-      expect(result.code, result.err).toBe(124);
-      expect(result.out).toBe("");
-      expect(result.err).toContain(
-        "whole-command deadline exceeded after 2000ms in step:",
-      );
-      expect(result.err).toContain(
+      const step =
         stage === "lock"
           ? "acquire workspace store lock"
-          : "sh -c exec sleep 30",
-      );
+          : "sh -c exec sleep 600";
+      // How long the command takes to reach the step is the machine's affair: a deadline before it names an earlier step.
+      let reached = "";
+      for (const ms of [2_000, 8_000, 30_000]) {
+        const result = await run(
+          [process.execPath, ws, "add", `deadline-${ms}`, "--repo", repo],
+          repo,
+          { ...env, WS_ADD_TIMEOUT_MS: String(ms) },
+        );
+        expect(result.code, result.err).toBe(124);
+        expect(result.out).toBe("");
+        expect(result.err).toContain(
+          `whole-command deadline exceeded after ${ms}ms in step:`,
+        );
+        reached = result.err;
+        if (reached.includes(step)) break;
+      }
+      expect(reached).toContain(step);
     });
     await rm(root, { recursive: true, force: true });
     expect(

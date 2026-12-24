@@ -101,12 +101,6 @@ async function fixture(name: string, stale: boolean): Promise<string> {
       },
     },
   });
-  await put(dir, "doctor.json", {
-    kinds: { blocked: 2 },
-    lost: 1,
-    capturedAt: snapshotAt,
-    complete: true,
-  });
   await put(
     dir,
     "records.jsonl",
@@ -147,7 +141,6 @@ async function fixture(name: string, stale: boolean): Promise<string> {
     const old = (Temporal.Now.instant().epochMilliseconds - 120_000) / 1000;
     await utimes(join(dir, "records.jsonl"), old, old);
     await utimes(join(dir, "workspace-verdicts.json"), old, old);
-    await utimes(join(dir, "doctor.json"), old, old);
   }
   const currentTime = (stale ? now - 120_000 : now) / 1000;
   await utimes(join(dir, "current-runs.json"), currentTime, currentTime);
@@ -179,7 +172,7 @@ function parseOutput(text: string) {
   return parsed.success ? parsed.data : null;
 }
 
-test("current fixture folds workspace, findings and judgment state into JSON", async () => {
+test("current fixture folds workspace and judgment state into JSON", async () => {
   const dir = await fixture("current", false);
   const result = await run(dir);
   expect(result.exitCode).toBe(0);
@@ -207,12 +200,7 @@ test("current fixture folds workspace, findings and judgment state into JSON", a
       captured_at: snapshotAt,
       stale: false,
     },
-    findings: {
-      kinds: { blocked: 2 },
-      lost: 1,
-      captured_at: snapshotAt,
-      stale: false,
-    },
+    findings: null,
     judgments: {
       by_session: { sessionA: 1 },
       repository: 1,

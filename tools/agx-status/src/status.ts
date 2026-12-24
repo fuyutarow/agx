@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { join } from "node:path";
 import { stat } from "node:fs/promises";
+import { doctorSources } from "@agx/shared/doctor-aggregate.ts";
 import { parseInstant } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import pkg from "#package.json" with { type: "json" };
@@ -34,15 +35,6 @@ const workspaceCounts = z.object({
   here: z.number().int().nonnegative().optional(),
   fleetKnown: z.boolean().optional(),
 });
-const findings = z.object({
-  kinds: z.record(
-    z.string().regex(/^[a-z0-9-]+$/u),
-    z.number().int().nonnegative(),
-  ),
-  lost: z.number().int().nonnegative(),
-  capturedAt: z.number(),
-  stale: z.boolean().optional(),
-});
 const sessionCounts = z.object({
   here: z.number().int().nonnegative(),
   other: z.number().int().nonnegative(),
@@ -74,7 +66,6 @@ const snapshot = z.object({
   capturedAt: z.number(),
   exit: z.literal(0),
   workspaces: workspaceCounts.optional(),
-  findings: findings.optional(),
   endedRuns: z.array(endedRun).optional(),
   acceptedRuns: z.array(endedRun).optional(),
 });
@@ -95,7 +86,6 @@ const workspaceFile = z.object({
     )
     .optional(),
 });
-const doctorFile = findings.extend({ complete: z.literal(true) });
 type Published = z.output<typeof snapshot>;
 
 /** Judgment counts from the ended-run facts agx-worker publishes; records.jsonl is never read. */
@@ -170,10 +160,9 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
   const paths = {
     current: join(dir, "current-runs.json"),
     workspaces: join(dir, "workspace-verdicts.json"),
-    findings: join(dir, "doctor.json"),
     records: join(dir, "records.jsonl"),
   };
-  const [records, currentText, wsText, doctorText, times] = await Promise.all([
+  const [records, currentText, wsText] = await Promise.all([
     stat(paths.records).catch(() => null),
     Bun.file(paths.current)
       .text()
@@ -181,27 +170,13 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
     Bun.file(paths.workspaces)
       .text()
       .catch(() => null),
-    Bun.file(paths.findings)
-      .text()
-      .catch(() => null),
-    Promise.all(
-      Object.values(paths).map(async (path) =>
-        stat(path)
-          .then((info) => info.mtimeMs)
-          .catch(() => 0),
-      ),
-    ),
   ]);
   const current =
     currentText === null ? undefined : jsonOf(snapshot).safeParse(currentText);
   const ws =
     wsText === null ? undefined : jsonOf(workspaceFile).safeParse(wsText);
-  const doctor =
-    doctorText === null ? undefined : jsonOf(doctorFile).safeParse(doctorText);
   const snap = current?.success === true ? current.data : undefined;
   const workspace = ws?.success === true ? ws.data : undefined;
-  const doctorData = doctor?.success === true ? doctor.data : undefined;
-  const [, recordsAt = 0, wsAt = 0, doctorAt = 0] = times;
   // The log only grows, so the same file at the same size holds what the snapshot was made from.
   const runsStale =
     snap?.source === undefined ||
@@ -210,15 +185,6 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
     snap.source.size !== records.size ||
     snap.source.ino !== records.ino ||
     snap.source.dev !== records.dev;
-  const freshFindings =
-    doctorData === undefined
-      ? undefined
-      : {
-          kinds: doctorData.kinds,
-          lost: doctorData.lost,
-          capturedAt: doctorData.capturedAt,
-          stale: doctorAt < Math.max(recordsAt, wsAt),
-        };
   const repo = Object.keys(workspace?.repos ?? {})
     .filter(
       (root) =>
@@ -291,37 +257,18 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
       summary: runSummary,
     };
   }
-  let statusFindings: Record<string, unknown> | null = null;
-  if (freshFindings !== undefined) {
-    statusFindings = {
-      kinds: freshFindings.kinds,
-      lost: freshFindings.lost,
-      captured_at: freshFindings.capturedAt,
-      stale: freshFindings.stale,
-    };
-  } else if (snap?.findings !== undefined) {
-    statusFindings = {
-      kinds: snap.findings.kinds,
-      lost: snap.findings.lost,
-      captured_at: snap.findings.capturedAt,
-      stale: snap.findings.stale,
-    };
-  }
   const aggregate = await readDoctorResponse(env);
-  if (aggregate !== undefined) {
-    statusFindings =
-      aggregate === null
-        ? null
-        : {
-            ...aggregate,
-            stale:
-              aggregate.stale ||
-              !aggregate.complete ||
-              Temporal.Now.instant().epochMilliseconds -
-                aggregate.captured_at >=
-                pollAfterMs ||
-              aggregate.captured_at < Math.max(...times),
-          };
+  let statusFindings: Record<string, unknown> | null = null;
+  if (aggregate !== undefined && aggregate !== null) {
+    statusFindings = {
+      ...aggregate,
+      stale:
+        aggregate.stale ||
+        !aggregate.complete ||
+        Temporal.Now.instant().epochMilliseconds - aggregate.captured_at >=
+          pollAfterMs ||
+        !Bun.deepEquals(aggregate.sources, await doctorSources(env)),
+    };
   }
   return {
     schema: 1,
