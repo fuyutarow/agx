@@ -32,9 +32,10 @@ test("progress writers are strict and readers ignore future fields", () => {
   expect(ProgressSchema.safeParse(progress).success).toBe(true);
   const future = { ...progress, future_progress_field: { events: 84 } };
   expect(ProgressSchema.safeParse(future).success).toBe(false);
-  const read = ProgressReaderSchema.safeParse(future);
-  expect(read.success).toBe(true);
-  if (read.success) expect(read.data).toStrictEqual(progress);
+  expect(ProgressReaderSchema.safeParse(future)).toStrictEqual({
+    success: true,
+    data: progress,
+  });
   const { turns: _turns, ...legacy } = progress;
   expect(ProgressSchema.safeParse(legacy).success).toBe(true);
   expect(ProgressReaderSchema.safeParse(legacy).success).toBe(true);
@@ -81,12 +82,10 @@ test("the strict writer and forward-compatible reader share the active marker co
   const serialized = serializeActiveMarker(ownFreshMarker);
   expect(serialized.success).toBe(true);
   if (!serialized.success) return;
-  const read = parseActiveMarker(serialized.text);
-  expect(read.kind).toBe("valid");
-  if (read.kind === "valid") {
-    expect(read.marker.kind).toBe("token");
-    expect(read.marker.labels).toStrictEqual([]);
-  }
+  expect(parseActiveMarker(serialized.text)).toMatchObject({
+    kind: "valid",
+    marker: { kind: "token", labels: [] },
+  });
   expect(
     ActiveMarkerSchema.safeParse({
       ...ownFreshMarker,
@@ -97,12 +96,12 @@ test("the strict writer and forward-compatible reader share the active marker co
     serializeActiveMarker({ ...ownFreshMarker, future_marker_field: true })
       .success,
   ).toBe(false);
-  const forward = ActiveMarkerReaderSchema.safeParse({
-    ...ownFreshMarker,
-    future_marker_field: true,
-  });
-  expect(forward.success).toBe(true);
-  if (forward.success) expect(forward.data["future_marker_field"]).toBe(true);
+  expect(
+    ActiveMarkerReaderSchema.safeParse({
+      ...ownFreshMarker,
+      future_marker_field: true,
+    }),
+  ).toMatchObject({ success: true, data: { future_marker_field: true } });
 });
 
 test("marker parsing skips missing identities and counts other unreadable markers", () => {
@@ -126,13 +125,13 @@ test("active markers retain post-worker phase, session, cost and usage", () => {
   });
   expect(serialized.success).toBe(true);
   if (!serialized.success) return;
-  const parsed = parseActiveMarker(serialized.text);
-  expect(parsed.kind).toBe("valid");
-  if (parsed.kind === "valid")
-    expect(parsed.marker).toMatchObject({
+  expect(parseActiveMarker(serialized.text)).toMatchObject({
+    kind: "valid",
+    marker: {
       phase: "verifying 2/3 bun test",
       worker_session: "resumed-vendor-session",
       cost_usd: 0.548,
       worker_usage: { input_tokens: 120, output_tokens: 30 },
-    });
+    },
+  });
 });

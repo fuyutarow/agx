@@ -1,6 +1,7 @@
 // Test-only command boundary. Unknown commands fail before they can spawn.
 import { appendFile, chmod, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const refused = (stderr: string) => ({ exit: 98, stdout: "", stderr });
 const success = { exit: 0, stdout: "", stderr: "" };
@@ -218,7 +219,11 @@ export async function fixtureRun(
   const started = performance.now();
   const child = Bun.spawn(
     fakeGh
-      ? [process.execPath, join(import.meta.dir, "fake-gh.ts"), ...args]
+      ? [
+          process.execPath,
+          fileURLToPath(new URL("./fake-gh.ts", import.meta.url)),
+          ...args,
+        ]
       : cmd,
     {
       cwd,

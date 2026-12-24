@@ -58,8 +58,10 @@ import {
   type PickAudit,
 } from "#src/next/routing-events.ts";
 import { scheduleEndNotice } from "#src/next/end-notice.ts";
+import { stateDir } from "#src/state.ts";
 import { agxTempRoot, RunTempRefused, runTempDir } from "#src/temp.ts";
 
+export { stateDir };
 let pendingPickAudit: PickAudit | undefined;
 export function setPendingPickAudit(audit: PickAudit): void {
   pendingPickAudit = audit;
@@ -380,8 +382,6 @@ function parseCompleteRecordLines(
 }
 
 import { physicalPath } from "@agx/shared/physical-path.ts";
-import { stateDir } from "#src/state.ts";
-export { stateDir };
 export const recordPath = (root = stateDir()): string =>
   join(root, "records.jsonl");
 export const now = (): string => Temporal.Now.instant().toString();
@@ -867,6 +867,11 @@ type Snapshot = {
   malformed: z.output<typeof LegacyRow>[];
 };
 
+const foldCache = new Map<string, Snapshot>();
+
+// Serialize publications across processes using the same kernel-owned lock discipline as runs.
+const publications = new Map<string, Promise<void>>();
+
 /** Pure event fold, shared by full replay and incremental replay. */
 function foldInto(runs: Map<string, FoldedRun>, input: NextEvent[]): void {
   for (const event of input) {
@@ -1160,8 +1165,6 @@ async function readFoldedRuns(
 export async function recordedRuns(root = stateDir()) {
   return readFoldedRuns(root, undefined, new Map());
 }
-
-const foldCache = new Map<string, Snapshot>();
 
 /**
  * The folded log prefix, published so a reader replays only the bytes appended after it. The
@@ -1528,8 +1531,6 @@ async function liveRuns(
   return listed.map((run) => recovered.get(run.id) ?? run);
 }
 
-// Serialize publications across processes using the same kernel-owned lock discipline as runs.
-const publications = new Map<string, Promise<void>>();
 const generations = new Map<string, number>();
 export const flushRunPublications = async () => {
   await Promise.all(publications.values());
@@ -1627,6 +1628,10 @@ const makeDirectoriesWritable = (path: string): void => {
     makeDirectoriesWritable(join(path, child));
 };
 
+/** Takes the wider type: the guard also covers a caller that bypassed the types. */
+const carriesEnd = (run: { state: string; [endedToken]?: boolean }): boolean =>
+  run.state === "ended" && run[endedToken] === true;
+
 /** The value must originate in the parsed record, and is rechecked before the effect. */
 export function freeRunTemp(
   run: EndedRun,
@@ -1636,8 +1641,7 @@ export function freeRunTemp(
   const refuse = (message: string) =>
     Result.err(new RunTempRefused({ id: run.id, message }));
   if (
-    run.state !== "ended" ||
-    !run[endedToken] ||
+    !carriesEnd(run) ||
     recordedLifetime(run.id, recordRoot).state !== "ended"
   )
     return refuse(

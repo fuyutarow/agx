@@ -658,13 +658,25 @@ const child = Bun.spawn([${JSON.stringify(rip)}, ...process.argv.slice(2)], {std
 });
 
 describe("AGX-GC-LOCAL-TRUNK-1025", () => {
-  for (const names of [
-    ["alpha"],
-    ["main"],
-    ["master"],
-    ["trunk"],
-    [],
-    ["alpha", "main"],
+  const expectRemovableWithTrunk = (name: string) => (out: string) => {
+    expect(out).toContain("\tws\tremovable\t");
+    expect(out).toContain(`trunk source: ${name}`);
+    expect(out).not.toContain("missing trunk setting");
+  };
+  const expectKeptWithoutTrunk = (count: number) => (out: string) => {
+    expect(out).toContain("\tkeep\t");
+    expect(out).toContain(`${count} local candidate bookmarks`);
+    expect(out).toContain(
+      `missing trunk setting; set [ws].trunk in agx.toml: trunk = "alpha"`,
+    );
+  };
+  for (const { names, verify } of [
+    { names: ["alpha"], verify: expectRemovableWithTrunk("alpha") },
+    { names: ["main"], verify: expectRemovableWithTrunk("main") },
+    { names: ["master"], verify: expectRemovableWithTrunk("master") },
+    { names: ["trunk"], verify: expectRemovableWithTrunk("trunk") },
+    { names: [], verify: expectKeptWithoutTrunk(0) },
+    { names: ["alpha", "main"], verify: expectKeptWithoutTrunk(2) },
   ]) {
     test(`root trunk with local candidates ${names.length === 0 ? "none" : names.join(",")}`, async () => {
       const path = await repo();
@@ -691,17 +703,7 @@ describe("AGX-GC-LOCAL-TRUNK-1025", () => {
       ).out;
       const dry = await ws(["gc", "--dry-run", "--include-unrecorded"], path);
       expect(dry.code, dry.err).toBe(0);
-      if (names.length === 1) {
-        expect(dry.out).toContain("\tws\tremovable\t");
-        expect(dry.out).toContain(`trunk source: ${names[0]}`);
-        expect(dry.out).not.toContain("missing trunk setting");
-      } else {
-        expect(dry.out).toContain("\tkeep\t");
-        expect(dry.out).toContain(`${names.length} local candidate bookmarks`);
-        expect(dry.out).toContain(
-          `missing trunk setting; set [ws].trunk in agx.toml: trunk = "alpha"`,
-        );
-      }
+      verify(dry.out);
       expect(
         (
           await jj(

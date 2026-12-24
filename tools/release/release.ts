@@ -111,6 +111,13 @@ export async function run(
   };
 }
 
+/** The release stops here; the message says what is published already and how to go on. */
+export class ReleaseStopped extends TaggedError("ReleaseStopped")<{
+  message: string;
+}> {}
+
+const refuse = (message: string) => Result.err(new ReleaseStopped({ message }));
+
 export async function packageInfo(pkg: string, root = repository) {
   if (!packages.has(pkg)) return refuse(`Unknown package: ${pkg}`);
   const dir = join(root, "tools", pkg);
@@ -164,13 +171,6 @@ export function suiteArchiveName(version: string, target: string) {
 }
 
 export type CommandRunner = typeof run;
-
-/** The release stops here; the message says what is published already and how to go on. */
-export class ReleaseStopped extends TaggedError("ReleaseStopped")<{
-  message: string;
-}> {}
-
-const refuse = (message: string) => Result.err(new ReleaseStopped({ message }));
 
 /** A command that could not start counts as one that failed; its reason is the stderr. */
 async function runOrFail(
@@ -1092,7 +1092,7 @@ export async function machineSwap(
         return (
           matches.length !== 1 ||
           matches[0]?.state !== "uploaded" ||
-          (matches[0]?.size ?? 0) <= 0
+          matches[0].size <= 0
         );
       });
       const ready = !parsed.data.isDraft && missing.length === 0;

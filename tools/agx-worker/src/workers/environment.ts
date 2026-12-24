@@ -186,7 +186,7 @@ export function removeClaudeSandboxStubs(
  * passes it as sandbox_workspace_write.network_access (codex.ts); the claude route grants all
  * domains plus the web tools when it is true.
  */
-export const WORKSPACE_WRITE_NETWORK_ACCESS = true;
+export const WORKSPACE_WRITE_NETWORK_ACCESS: boolean = true;
 
 /** The web tools a claude workspace-write worker is allowed exactly when network egress is granted. */
 export const CLAUDE_WEB_TOOLS: readonly string[] = ["WebFetch", "WebSearch"];

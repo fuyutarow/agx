@@ -59,7 +59,7 @@ async function run(
 }
 
 async function jjRun(args: string[], cwd: string, env: Fixture["baseEnv"]) {
-  const result = await run([jj ?? "jj", ...args], cwd, env);
+  const result = await run([jj, ...args], cwd, env);
   expect(result.code, `${args.join(" ")}: ${result.err}`).toBe(0);
   return result;
 }
@@ -215,7 +215,6 @@ test("ws contract: gc removed count equals its removal lines on every removal pa
   const [f, failed] = await Promise.all([fixture(2), fixture(1)]);
   const land = await addLandWorkspace(f);
   expect(land).toBeDefined();
-  if (land === undefined) return;
   rmSync(land.dir, { recursive: true, force: true });
   const missing = f.workspaces[1];
   expect(missing).toBeDefined();
@@ -279,8 +278,7 @@ test("ws contract: gc removed count equals its removal lines on every removal pa
       line.startsWith(`gc removed ${missing} reason=`),
     ),
   ).toBe(true);
-  if (parsed.success)
-    expect(parsed.data.counts.removed).toBe(removalLines.length);
+  expect(parsed.data?.counts.removed).toBe(removalLines.length);
 
   const cleanupParsed = schema.safeParse(cleanup.out);
   expect(cleanupParsed.success, cleanup.err).toBe(true);
@@ -289,8 +287,7 @@ test("ws contract: gc removed count equals its removal lines on every removal pa
     .filter((line) => line.startsWith("gc removed "));
   expect(cleanupLines).toHaveLength(1);
   expect(cleanup.out).toContain("tombstone cleanup failed");
-  if (cleanupParsed.success)
-    expect(cleanupParsed.data.counts.removed).toBe(cleanupLines.length);
+  expect(cleanupParsed.data?.counts.removed).toBe(cleanupLines.length);
 });
 
 test("ws contract: gc on SIGTERM prints what it removed and exits 143", async () => {
@@ -789,7 +786,6 @@ test("gc usecase: an idle land workspace is collected, not broken", async () => 
   const f = await fixture(0, undefined, false);
   const land = await addLandWorkspace(f);
   expect(land).toBeDefined();
-  if (land === undefined) return;
 
   rmSync(land.dir, { recursive: true, force: true });
   const collected = await collectWorkspaces({
@@ -1128,10 +1124,9 @@ test("ws contract: gc summary counts removed and kept by reason", async () => {
   ).safeParse(result.out);
   expect(result.err).toBe("");
   expect(parsed.success).toBe(true);
-  if (parsed.success)
-    expect(parsed.data.counts.kept.removable + parsed.data.counts.removed).toBe(
-      1,
-    );
+  expect(parsed.data?.counts.kept.removable).toBe(
+    1 - (parsed.data?.counts.removed ?? Number.NaN),
+  );
   expect(all.code, all.err).toBe(0);
   const counts = z.object({
     removed: z.number(),
@@ -1152,13 +1147,11 @@ test("ws contract: gc summary counts removed and kept by reason", async () => {
     }),
   ).safeParse(all.out);
   expect(allParsed.success).toBe(true);
-  if (allParsed.success) {
-    const repo = allParsed.data.repositories.find(
-      (entry) => entry.root === f.repo,
-    );
-    expect(repo?.counts).toStrictEqual(allParsed.data.counts);
-    expect(repo?.counts.kept.removable, all.out).toBe(1);
-  }
+  const repo = allParsed.data?.repositories.find(
+    (entry) => entry.root === f.repo,
+  );
+  expect(repo?.counts).toStrictEqual(allParsed.data?.counts);
+  expect(repo?.counts.kept.removable, all.out).toBe(1);
   expect(plain.code, plain.err).toBe(0);
   const repoLine = plain.out
     .split("\n")
@@ -1207,12 +1200,10 @@ test("ws doctor inventories returned runs and warns by age", async () => {
     .map((line) => jsonOf(schema).safeParse(line))
     .find((item) => item.success);
   expect(summary?.success).toBe(true);
-  if (summary?.success) {
-    expect(summary.data.workspace_count).toBe(1);
-    expect(summary.data.unjudged_returned_runs).toBe(1);
-    expect(summary.data.oldest_unjudged_age_hours).toBeGreaterThanOrEqual(30);
-    expect(summary.data.unjudged_warn_hours).toBe(24);
-  }
+  expect(summary?.data.workspace_count).toBe(1);
+  expect(summary?.data.unjudged_returned_runs).toBe(1);
+  expect(summary?.data.oldest_unjudged_age_hours).toBeGreaterThanOrEqual(30);
+  expect(summary?.data.unjudged_warn_hours).toBe(24);
   expect(doctor.out).toContain('"finding":"unjudged-age"');
 });
 

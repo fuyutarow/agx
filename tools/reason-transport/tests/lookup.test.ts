@@ -30,8 +30,7 @@ test("distinguishes absent, ambiguous, failed and timed out lookups", async () =
   for (const session of ["empty", "no-me"]) {
     const result = await lookupAddress({ ...input, session });
     expect(result.kind).toBe("refused");
-    if (result.kind === "refused")
-      expect(result.text).toContain("not registered or not live");
+    expect(JSON.stringify(result)).toContain("not registered or not live");
   }
   expect((await lookupAddress({ ...input, session: "multiple" })).kind).toBe(
     "unknown",

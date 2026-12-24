@@ -41,7 +41,8 @@ function brief(
   result: Awaited<ReturnType<typeof lookupDispatcher>>,
 ) {
   const parsed = parseNextTicket(source);
-  if (!parsed.success) return expect.unreachable(parsed.reason);
+  expect(parsed.success, "the ticket must parse").toBe(true);
+  if (!parsed.success) return "";
   return renderPromise(
     parsed.ticket,
     "/work",

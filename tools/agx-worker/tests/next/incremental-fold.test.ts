@@ -43,8 +43,8 @@ const started = (id: string, pid = 2147483647): NextEvent => ({
   at: "2026-10-15T00:00:00Z",
   ticket: "incremental",
   writes: [],
-  cwd: "/tmp",
-  workspace: "/tmp",
+  cwd: "/fixture/incremental/worker",
+  workspace: "/fixture/incremental/worker",
   row: "terra-medium",
   dispatcher_session: null,
   vendor_session: null,
@@ -216,7 +216,7 @@ test("seeded random append batches equal a full fold after every batch", async (
           {
             cmd: "check",
             exit: 0,
-            log_path: "/tmp/check",
+            log_path: "/fixture/incremental/check",
             future_field: "preserved",
           },
         ],
@@ -274,7 +274,7 @@ test("fold contract: the incremental fold equals a full fold while publication r
           {
             cmd: "check",
             exit: 0,
-            log_path: "/tmp/check",
+            log_path: "/fixture/incremental/check",
             future_field: "preserved",
           },
         ],

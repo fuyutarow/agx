@@ -59,7 +59,7 @@ async function stopOwnedRun(run: ListedRun): Promise<number> {
     );
   }
   const lease = run.lease;
-  if (lease === undefined || lease.pid <= 1 || lease.start === null)
+  if (lease.pid <= 1 || lease.start === null)
     return refuse(
       `run ${run.id} has no verifiable process lease; no signal sent`,
     );

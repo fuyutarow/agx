@@ -83,7 +83,9 @@ test("ended records expose measured bytes and delivered notices distinguish larg
     `#!${process.execPath}\nimport ${JSON.stringify(resolve("tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
   );
   chmodSync(binary, 0o755);
-  const dead = Bun.spawnSync([process.execPath, "-e", "0"]);
+  const dead = Bun.spawnSync([process.execPath, "-e", "0"], {
+    timeout: 30_000,
+  });
   for (const [id, bytes] of [
     ["66666666-6666-4666-8666-666666666666", 300 * 1024 * 1024],
     ["77777777-7777-4777-8777-777777777777", 10],

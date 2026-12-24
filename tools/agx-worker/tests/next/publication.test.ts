@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { append, flushRunPublications } from "#src/next/store.ts";
 import { leaseFor } from "#src/next/lease.ts";
-import { jsonOf, z } from "@agx/shared/zod.ts";
+import { z } from "@agx/shared/zod.ts";
+import { decodedJson } from "#tests/decode.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 const previous = process.env["AGX_STATE_DIR"];
 const roots: string[] = [];
@@ -65,14 +66,11 @@ test("record append publishes core facts atomically; ended bf3bb781 cannot remai
   });
   await flushRunPublications();
   const read = async () => {
-    const snapshot = jsonOf(Snapshot).safeParse(
+    const snapshot = decodedJson(
+      Snapshot,
       await Bun.file(join(root, "current-runs.json")).text(),
     );
-    expect(snapshot.success).toBe(true);
-    if (!snapshot.success) return expect.unreachable("invalid owner snapshot");
-    const listing = jsonOf(Listing).safeParse(snapshot.data.output);
-    expect(listing.success).toBe(true);
-    return listing.success ? listing.data : undefined;
+    return decodedJson(Listing, snapshot.output);
   };
   expect(await read()).toMatchObject({
     runs: [{ id: "bf3bb781", state: "running", phase: "working" }],
@@ -176,10 +174,9 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
     path,
     [start, live].map((row) => JSON.stringify(row) + "\n").join(""),
   );
-  const held = await acquireWorkspaceLock(root, root);
-  if (held.isErr()) expect.unreachable(held.error.message);
+  const held = (await acquireWorkspaceLock(root, root)).unwrap();
   await publishCurrentRuns(root);
-  await held.value.release();
+  await held.release();
   expect(events(root).filter((event) => event.kind === "ended")).toStrictEqual(
     [],
   );
@@ -242,7 +239,7 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
   );
   const output = await new Response(reader.stdout).text();
   expect(await reader.exited).toBe(0);
-  const parsed = jsonOf(
+  const parsed = decodedJson(
     z.array(
       z.looseObject({
         id: z.string(),
@@ -251,15 +248,14 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
         elapsed_seconds: z.number(),
       }),
     ),
-  ).safeParse(output);
-  expect(parsed.success).toBe(true);
-  if (!parsed.success) expect.unreachable("invalid listing");
+    output,
+  );
   expect(
-    parsed.data
+    parsed
       .filter((run) => run.state === "ended")
       .every((run) => run.ended_at !== null),
   ).toBe(true);
-  expect(parsed.data.find((run) => run.id === "lost")?.elapsed_seconds).toBe(
+  expect(parsed.find((run) => run.id === "lost")?.elapsed_seconds).toBe(
     listingRows(rows, before).find((run) => run.id === "lost")?.elapsed_seconds,
   );
 });

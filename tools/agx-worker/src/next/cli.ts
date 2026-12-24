@@ -147,7 +147,7 @@ async function main(): Promise<void> {
       parsed.flags.olderThan ?? Number.NaN,
       parsed.flags.apply === true,
       stateDir(),
-      parsed.flags.pin ?? [],
+      parsed.flags.pin,
       noPins,
       parsed.flags.json === true,
     );
@@ -454,7 +454,7 @@ Ticket min_class = "mechanical" | "localized" | "cross_module" raises the routed
       parsed._[1] !== undefined ||
       parsed.flags.note !== undefined ||
       parsed.flags.override !== undefined ||
-      (parsed.flags.evidence?.length ?? 0) > 0;
+      parsed.flags.evidence.length > 0;
     if (parsed.flags.from !== undefined && batchConflict) {
       process.stderr.write(
         "agx: --from cannot be combined with single-run arguments or flags\n",

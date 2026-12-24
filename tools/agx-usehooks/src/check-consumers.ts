@@ -193,7 +193,7 @@ export async function checkConsumer(
     if (shown.exit !== 0 || !parsedConfig.success)
       return {
         kind: "unusable" as const,
-        unusable: `project config unreadable (tsc --showConfig exit ${shown.exit}${shown.timedOut ? ", timeout" : ""})\n${shown.output}`,
+        unusable: `project config unreadable (tsc --showConfig exit ${shown.exit})\n${shown.output}`,
       };
     const options = parsedConfig.data.compilerOptions;
     if (options?.incremental === true || options?.composite === true)

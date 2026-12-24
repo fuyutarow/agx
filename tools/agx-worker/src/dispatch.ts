@@ -727,16 +727,16 @@ export async function dispatch(options: {
     const lock = await reserveContinuation(previous, unit, env);
     if (lock === undefined) return 2;
     const recorded =
-      previous?.workspace === ""
+      previous.workspace === ""
         ? previous.cwd
-        : (previous?.workspace ?? previous?.cwd);
+        : (previous.workspace ?? previous.cwd);
     const refuse = (reason: string): number => {
       process.stderr.write(
-        `agx worker dispatch: cannot continue ${options.continuation}: recorded workspace ${JSON.stringify(recorded ?? "<unknown>")}: ${reason.replaceAll(/[\r\n]+/gu, "; ")}; repair: restore/register that path with agx ws add or start a fresh run\n`,
+        `agx worker dispatch: cannot continue ${options.continuation}: recorded workspace ${JSON.stringify(recorded)}: ${reason.replaceAll(/[\r\n]+/gu, "; ")}; repair: restore/register that path with agx ws add or start a fresh run\n`,
       );
       return 2;
     };
-    if (recorded === undefined || recorded === "" || !isAbsolute(recorded))
+    if (recorded === "" || !isAbsolute(recorded))
       return refuse("missing absolute workspace path in run record");
     workspace = await physicalPath(recorded);
     if (options.ws !== undefined && basename(workspace) !== `ws_${options.ws}`)

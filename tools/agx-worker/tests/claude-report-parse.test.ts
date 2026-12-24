@@ -19,7 +19,7 @@ describe("claude receipt report parsing", () => {
   test("a valid report in result is the report", () => {
     const parsed = parse({ result: JSON.stringify(report) });
     expect(parsed.isOk()).toBe(true);
-    if (parsed.isOk()) expect(parsed.value.report.summary).toBe("done");
+    expect(parsed.unwrapOr(undefined)?.report.summary).toBe("done");
   });
 
   test("structured_output wins over result", () => {
@@ -28,7 +28,7 @@ describe("claude receipt report parsing", () => {
       result: JSON.stringify(report),
     });
     expect(parsed.isOk()).toBe(true);
-    if (parsed.isOk()) expect(parsed.value.report.summary).toBe("structured");
+    expect(parsed.unwrapOr(undefined)?.report.summary).toBe("structured");
   });
 
   test("a prose result is malformed", () => {

@@ -936,7 +936,7 @@ function npmAuthority(
     entry?.[0] === `${name}@${version}`;
   // `bun install --frozen-lockfile` holds package.json and bun.lock together; here a package only grants its commands.
   if (!locked) return [];
-  const metadata = metadataSchema.safeParse(entry?.[2]);
+  const metadata = metadataSchema.safeParse(entry[2]);
   if (!metadata.success || metadata.data.bin === undefined) return [];
   const bins =
     typeof metadata.data.bin === "string"

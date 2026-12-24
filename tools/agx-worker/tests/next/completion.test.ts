@@ -155,8 +155,7 @@ test("judge contract: accept refuses an incomplete run without an override", () 
     }),
   ).safeParse(events.at(-1));
   expect(judgment.success).toBe(true);
-  if (judgment.success)
-    expect(judgment.data.override_reason).toBe("reviewed incomplete work");
+  expect(judgment.data?.override_reason).toBe("reviewed incomplete work");
   const listed = command(["ls", run.id, "--json"], run.state);
   expect(listed.exit).toBe(0);
   expect(listed.stdout).toContain(

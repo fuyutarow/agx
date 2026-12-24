@@ -81,16 +81,14 @@ test("hermetic contract: spawned mise and agx ignore host user config", async ()
   const codexHome = process.env["CODEX_HOME"];
   expect(testRunDir).toBeDefined();
   expect(codexHome).toBeDefined();
-  if (testRunDir !== undefined && codexHome !== undefined)
-    expect(codexHome.startsWith(testRunDir)).toBe(true);
-  if (testRunDir !== undefined)
-    for (const path of [
-      process.env["HOME"],
-      process.env["XDG_CONFIG_HOME"],
-      process.env["XDG_STATE_HOME"],
-      process.env["AGX_CONFIG"],
-    ])
-      expect(path?.startsWith(testRunDir)).toBe(true);
+  expect(codexHome?.startsWith(testRunDir ?? "")).toBe(true);
+  for (const path of [
+    process.env["HOME"],
+    process.env["XDG_CONFIG_HOME"],
+    process.env["XDG_STATE_HOME"],
+    process.env["AGX_CONFIG"],
+  ])
+    expect(path?.startsWith(testRunDir ?? "")).toBe(true);
   expect(
     Object.keys(process.env)
       .filter((key) => key.startsWith("AGX_"))
@@ -196,5 +194,5 @@ test("hermetic contract: spawned mise and agx ignore host user config", async ()
     agxResult.stdout,
   );
   expect(roster.success).toBe(true);
-  if (roster.success) expect(Object.hasOwn(roster.data, "default")).toBe(false);
+  expect(Object.hasOwn(roster.data ?? {}, "default")).toBe(false);
 });

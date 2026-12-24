@@ -78,6 +78,11 @@ test("outcome contract: a complete return whose check result is not a string is 
   ).toBe("malformed");
 });
 
+/** The warning each fixture mode writes to stderr; a mode without one has no entry. */
+const warningOf: Partial<Record<string, string>> = {
+  "trailing-text": "WARN trailing text after report JSON: extra text",
+};
+
 test("ended fixtures retain measured outcomes while routing omits ungraded raw history", async () => {
   const root = scratch();
   const workspace = join(root, "workspace");
@@ -167,11 +172,9 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
       stdout,
     );
     expect(receipt.success).toBe(true);
-    if (receipt.success) expect(receipt.data.outcome).toBe(outcome);
-    if (mode === "trailing-text")
-      expect(stderr).toContain(
-        "WARN trailing text after report JSON: extra text",
-      );
+    expect(receipt.data?.outcome).toBe(outcome);
+    // A mode without a warning expects the empty string, which every text contains.
+    expect(stderr).toContain(warningOf[mode] ?? "");
     expect(captured?.state["history"]).toBeUndefined();
     // Local grades are audit data; only the roster's published evidence enters routing.
     expect(captured?.questions.worker.criteria["mechanical"]).toContain(
@@ -196,12 +199,10 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
     ),
   ).safeParse(listed.stdout.toString());
   expect(rows.success).toBe(true);
-  if (rows.success) {
-    expect(rows.data.map((row) => row.outcome)).toStrictEqual(expected);
-    expect(rows.data.map((row) => row.changed_files)).toStrictEqual([
-      0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    ]);
-  }
+  expect(rows.data?.map((row) => row.outcome)).toStrictEqual(expected);
+  expect(rows.data?.map((row) => row.changed_files)).toStrictEqual([
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  ]);
   const events = readFileSync(join(state, "records.jsonl"), "utf8")
     .trim()
     .split("\n");
@@ -239,15 +240,16 @@ test("workspace evidence detects added, deleted and edited files without countin
   rmSync(join(root, "delete.txt"));
   const after = workspaceSnapshot(root);
   expect(before.isOk() && after.isOk()).toBe(true);
-  if (before.isOk() && after.isOk()) {
-    expect(changedFiles(before.value, before.value)).toBe(0);
-    expect(changedFiles(before.value, after.value)).toBe(3);
-    expect(changedPaths(before.value, after.value)).toStrictEqual([
-      "added.txt",
-      "delete.txt",
-      "dirty.txt",
-    ]);
-  }
+  // The snapshots are compared only after the check above, which fails when either one is an error.
+  const beforeFiles = before.unwrapOr(new Map<string, string>());
+  const afterFiles = after.unwrapOr(new Map<string, string>());
+  expect(changedFiles(beforeFiles, beforeFiles)).toBe(0);
+  expect(changedFiles(beforeFiles, afterFiles)).toBe(3);
+  expect(changedPaths(beforeFiles, afterFiles)).toStrictEqual([
+    "added.txt",
+    "delete.txt",
+    "dirty.txt",
+  ]);
 });
 
 test("outcome contract: a continuation that edits outside writes is not no-change", () => {
@@ -291,6 +293,25 @@ test("outcome contract: a run whose tree is unchanged is no-change", () => {
   ).toBe("no-change");
 });
 
+/** The report a complete return leaves: twelve checks, the last one unknown, and the summary the worker wrote. */
+function expectReturnedReport(reportText: string) {
+  const report = jsonOf(WorkerReport).safeParse(reportText);
+  expect(report.success).toBe(true);
+  expect(report.data?.checks.length).toBe(12);
+  expect(report.data?.checks[11]?.exit).toBe("unknown");
+  expect(report.data?.checks[11]?.exit_text).toBe("不明");
+  expect(report.data?.summary).toContain("パッケージを2611へコピー");
+}
+
+/** The report of an unreadable final message: an error that says it is not JSON. */
+function expectUnreadableReport(reportText: string) {
+  const report = jsonOf(z.looseObject({ error: z.string() })).safeParse(
+    reportText,
+  );
+  expect(report.success).toBe(true);
+  expect(report.data?.error).toContain("the final message is not JSON");
+}
+
 test("outcome contract: malformed only when the returned report is unreadable", async () => {
   const root = scratch();
   const workspace = join(root, "workspace");
@@ -317,11 +338,11 @@ test("outcome contract: malformed only when the returned report is unreadable", 
       .pathname,
   };
 
-  const cases: [string, string][] = [
-    ["real-returned", "ok"],
-    ["unreadable-report", "malformed"],
+  const cases: [string, string, (reportText: string) => void][] = [
+    ["real-returned", "ok", expectReturnedReport],
+    ["unreadable-report", "malformed", expectUnreadableReport],
   ];
-  for (const [mode, outcome] of cases) {
+  for (const [mode, outcome, assertReport] of cases) {
     const ticket = join(workspace, `${mode}.md`);
     writeFileSync(
       ticket,
@@ -400,33 +421,11 @@ test("outcome contract: malformed only when the returned report is unreadable", 
       }),
     ).safeParse(reportText);
     expect(workspaceChanges.success).toBe(true);
-    if (workspaceChanges.success)
-      expect(workspaceChanges.data.workspace_changes).toStrictEqual({
-        changed_files: 1,
-        changed_paths: ["work.txt"],
-      });
-    if (mode === "real-returned") {
-      const report = jsonOf(WorkerReport).safeParse(reportText);
-      expect(report.success).toBe(true);
-      expect(report.success ? report.data.checks.length : 0).toBe(12);
-      expect(report.success ? report.data.checks[11]?.exit : undefined).toBe(
-        "unknown",
-      );
-      expect(
-        report.success ? report.data.checks[11]?.exit_text : undefined,
-      ).toBe("不明");
-      expect(report.success ? report.data.summary : undefined).toContain(
-        "パッケージを2611へコピー",
-      );
-    } else {
-      const report = jsonOf(z.looseObject({ error: z.string() })).safeParse(
-        reportText,
-      );
-      expect(report.success).toBe(true);
-      expect(report.success && report.data.error).toContain(
-        "the final message is not JSON",
-      );
-    }
+    expect(workspaceChanges.data?.workspace_changes).toStrictEqual({
+      changed_files: 1,
+      changed_paths: ["work.txt"],
+    });
+    assertReport(reportText);
   }
 });
 

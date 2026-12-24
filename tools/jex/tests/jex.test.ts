@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { jsonOf, z } from "@agx/shared/zod.ts";
+import { decodedJson } from "@agx/shared/decode.ts";
+import { z } from "@agx/shared/zod.ts";
 import { INPUT_CAP } from "#src/classify.ts";
 import packageJson from "#package.json" with { type: "json" };
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
@@ -34,9 +35,7 @@ const Verdict = z.object({
     .optional(),
 });
 function decode<S extends z.ZodType>(schema: S, text: string): z.output<S> {
-  const parsed = jsonOf(schema).safeParse(text);
-  if (!parsed.success) return expect.unreachable(parsed.error.message);
-  return parsed.data;
+  return decodedJson(schema, text);
 }
 const verdict = (text: string) => decode(Verdict, text);
 const root = await mkdtemp(join(tmpdir(), "jex-test-"));

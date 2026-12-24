@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   claudeWorkspaceWriteAllowedTools,
   claudeWorkspaceWriteSettings,
@@ -7,9 +9,9 @@ import {
 } from "#src/workers/environment.ts";
 
 const settings = claudeWorkspaceWriteSettings({
-  runDir: "/tmp/agx-egress-run",
-  runTemp: "/tmp/agx-egress-temp",
-  source: { HOME: "/tmp/agx-egress-home" },
+  runDir: join(tmpdir(), "agx-egress-run"),
+  runTemp: join(tmpdir(), "agx-egress-temp"),
+  source: { HOME: join(tmpdir(), "agx-egress-home") },
 });
 const codexSource = readFileSync(
   new URL("../src/workers/codex.ts", import.meta.url),
@@ -19,7 +21,7 @@ const codexSource = readFileSync(
 describe("workspace-write egress parity", () => {
   test("codex passes the shared network declaration for workspace-write", () => {
     expect(codexSource).toContain(
-      "sandbox_workspace_write.network_access=${WORKSPACE_WRITE_NETWORK_ACCESS}",
+      `sandbox_workspace_write.network_access=\${WORKSPACE_WRITE_NETWORK_ACCESS}`,
     );
   });
 

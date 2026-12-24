@@ -184,12 +184,8 @@ AbortSignal.timeout = (ms) => {
   const ended = records.findLast(
     (record) => record.kind === "ended" && record.id === receipt.id,
   );
-  if (mode === "long")
-    expect(await readFile(join(root, "deadline-expired"), "utf8")).toBe(
-      "expired",
-    );
   const runFiles = await readdir(join(root, "state", "runs", receipt.id));
-  return { receipt, report, calls, command, ended, routeCalls, runFiles };
+  return { root, receipt, report, calls, command, ended, routeCalls, runFiles };
 }
 
 test("failed verification feeds the same session and succeeds", async () => {
@@ -245,7 +241,10 @@ test.each(["refused-exit", "refused-outcome", "refused-receipt"])(
 );
 
 test("first verify completes after the deadline", async () => {
-  const { receipt, report, calls, ended } = await exercise("long");
+  const { root, receipt, report, calls, ended } = await exercise("long");
+  expect(await readFile(join(root, "deadline-expired"), "utf8")).toBe(
+    "expired",
+  );
   expect(receipt.outcome).toBe("ok");
   expect(calls).toHaveLength(1);
   expect(report.verify_rounds).toHaveLength(0);

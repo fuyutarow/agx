@@ -465,7 +465,7 @@ test.each([".git", ".jj"])(
     expect(result.exit, result.err).toBe(0);
     const ctx = await ticketContext(f.directory);
     expect(ctx.isOk()).toBe(true);
-    if (ctx.isOk()) expect(ctx.value.root).toBe(f.root);
+    expect(ctx.unwrapOr(undefined)?.root).toBe(f.root);
   },
 );
 

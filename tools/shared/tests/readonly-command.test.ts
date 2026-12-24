@@ -56,9 +56,9 @@ test("embedded isolation needs no Bun on PATH and keeps its transport private", 
     [
       "/bin/sh",
       "-c",
-      'printf "%s:%s" "${BUN_BE_BUN-unset}" "${AGX_READONLY_COMMAND_JOB-unset}"',
+      `printf "%s:%s" "\${BUN_BE_BUN-unset}" "\${AGX_READONLY_COMMAND_JOB-unset}"`,
     ],
-    "/tmp",
+    tmpdir(),
     { ...subprocessEnvironment(), PATH: "/no-executables" },
   );
   const child = Bun.spawn(invocation.cmd, {

@@ -428,7 +428,7 @@ test.each([
 ])("C3 oracle and published facts: $name", async ({ history, land }) => {
   const { dir, repo } = await generated();
   const workspace = join(`${repo}.ws`, "ws_here");
-  const id = String(history[0]?.["id"]);
+  const id = String(history[0]["id"]);
   const lines = [
     started(id, 3 * hour, workspace, "sA"),
     ended(id, 2 * hour),

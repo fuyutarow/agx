@@ -49,15 +49,13 @@ test("agx worker roster --json prints the validated roster value", async () => {
   expect(result.stderr).toBe("");
   const parsed = FullRosterView.safeParse(result.stdout);
   expect(parsed.success).toBe(true);
-  if (parsed.success) {
-    expect(parsed.data).toStrictEqual({
-      ...loaded.value.roster,
-      objective: ROUTING_OBJECTIVE,
-      policy: loaded.value.policy,
-    });
-    expect(parsed.data.objective).toBe(ROUTING_OBJECTIVE);
-    expect(parsed.data).toMatchObject(loaded.value.roster);
-  }
+  expect(parsed.data).toStrictEqual({
+    ...loaded.value.roster,
+    objective: ROUTING_OBJECTIVE,
+    policy: loaded.value.policy,
+  });
+  expect(parsed.data?.objective).toBe(ROUTING_OBJECTIVE);
+  expect(parsed.data).toMatchObject(loaded.value.roster);
 });
 
 test("roster TICKET emits one selected row without starting a worker or changing records", async () => {
@@ -114,14 +112,11 @@ test("roster TICKET emits one selected row without starting a worker or changing
   expect(out.trim().split("\n")).toHaveLength(1);
   const parsed = SelectedRow.safeParse(out);
   expect(parsed.success).toBe(true);
-  if (parsed.success) {
-    const selectedRow = loaded.value.roster.choice.find(
-      (row) => row.id === parsed.data.id,
-    );
-    expect(selectedRow).toBeDefined();
-    if (selectedRow !== undefined)
-      expect(parsed.data).toStrictEqual(selectedRow);
-  }
+  const selectedRow = loaded.value.roster.choice.find(
+    (row) => row.id === parsed.data?.id,
+  );
+  expect(selectedRow).toBeDefined();
+  expect(parsed.data).toStrictEqual(selectedRow);
   expect(await Bun.file(join(root, "state/records.jsonl")).exists()).toBe(
     false,
   );
@@ -160,10 +155,8 @@ test("renamed worker CLI reads pre-rename records byte for byte", async () => {
     z.array(z.looseObject({ id: z.string(), state: z.string() })),
   ).safeParse(out);
   expect(rows.success).toBe(true);
-  if (rows.success) {
-    expect(rows.data).toHaveLength(5);
-    expect(rows.data.every((row) => row.state === "ended")).toBe(true);
-  }
+  expect(rows.data).toHaveLength(5);
+  expect(rows.data?.every((row) => row.state === "ended")).toBe(true);
   expect(await Bun.file(path).text()).toBe(original);
 });
 

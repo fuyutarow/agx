@@ -27,12 +27,17 @@ const directory = z.object({
 });
 
 /** Resolve a vendor session without registering it or opening an MCP connection. */
-export async function lookupAddress(options: {
-  binary: string;
-  vendor: string;
-  session: string;
-  deadlineMs: number;
-}): Promise<Outcome<string>> {
+export async function lookupAddress(
+  // The input of a caller is checked here, whatever its type said.
+  options:
+    | {
+        binary: string | undefined;
+        vendor: string | undefined;
+        session: string | undefined;
+        deadlineMs: number;
+      }
+    | undefined,
+): Promise<Outcome<string>> {
   if (
     options?.binary === undefined ||
     options.binary.length === 0 ||
@@ -51,8 +56,10 @@ export async function lookupAddress(options: {
   if (options.vendor === "codex") agent = "codex";
   if (agent === undefined)
     return { kind: "usage", text: "vendor must be claude or codex" };
-  const started = startCommand(options.binary, () =>
-    spawn(options.binary, ["who", "--json"], {
+  // The narrowing of the check above does not reach into the callback.
+  const { binary } = options;
+  const started = startCommand(binary, () =>
+    spawn(binary, ["who", "--json"], {
       env: {
         ...process.env,
         REASON_NETWORK_AGENT: agent,

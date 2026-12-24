@@ -159,10 +159,9 @@ test("agx worker ls selects an id prefix and an exact ticket with newest last", 
     prefix.stdout.toString(),
   );
   expect(prefixRows.success).toBe(true);
-  if (prefixRows.success)
-    expect(prefixRows.data.map((run) => run.id)).toStrictEqual([
-      "run-ticket-old",
-    ]);
+  expect(prefixRows.data?.map((run) => run.id)).toStrictEqual([
+    "run-ticket-old",
+  ]);
 
   const ticket = runLs(root, "accept-fold");
   expect(ticket.exitCode).toBe(0);
@@ -170,11 +169,10 @@ test("agx worker ls selects an id prefix and an exact ticket with newest last", 
     ticket.stdout.toString(),
   );
   expect(ticketRows.success).toBe(true);
-  if (ticketRows.success)
-    expect(ticketRows.data.map((run) => run.id)).toStrictEqual([
-      "run-ticket-old",
-      "run-ticket-new",
-    ]);
+  expect(ticketRows.data?.map((run) => run.id)).toStrictEqual([
+    "run-ticket-old",
+    "run-ticket-new",
+  ]);
 
   const similarTicket = runLs(root, "accept-fold-extra");
   expect(similarTicket.exitCode).toBe(0);
@@ -182,10 +180,9 @@ test("agx worker ls selects an id prefix and an exact ticket with newest last", 
     similarTicket.stdout.toString(),
   );
   expect(similarRows.success).toBe(true);
-  if (similarRows.success)
-    expect(similarRows.data.map((run) => run.id)).toStrictEqual([
-      "run-ticket-extra",
-    ]);
+  expect(similarRows.data?.map((run) => run.id)).toStrictEqual([
+    "run-ticket-extra",
+  ]);
 
   const substring = runLs(root, "accept");
   expect(substring.exitCode).toBe(2);
@@ -216,14 +213,13 @@ test("agx worker ls --latest selects a continued run and emits its outcome facts
     }),
   ).safeParse(result.stdout.toString());
   expect(latest.success).toBe(true);
-  if (latest.success)
-    expect(latest.data).toStrictEqual({
-      id: "run-ticket-new",
-      state: "ended",
-      outcome: "verify-failed",
-      verify_exits: [7, 0],
-      report_path: join(root, "state", "runs", "run-ticket-new", "report.json"),
-    });
+  expect(latest.data).toStrictEqual({
+    id: "run-ticket-new",
+    state: "ended",
+    outcome: "verify-failed",
+    verify_exits: [7, 0],
+    report_path: join(root, "state", "runs", "run-ticket-new", "report.json"),
+  });
 
   const human = runLatest(root, "accept-fold");
   expect(human.exitCode).toBe(0);

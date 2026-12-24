@@ -41,13 +41,14 @@ export function watchChild(kill: () => void): () => void {
 /** Only the CLI owns process exit. Keep a referenced timer until explicit exit, even on success. */
 export async function runAddCommand(
   action: () => Promise<void>,
-): Promise<never> {
+): Promise<void> {
   const timeoutMs = addTimeoutMs();
   if (timeoutMs === undefined) {
     process.stderr.write(
       "ws: WS_ADD_TIMEOUT_MS must be a positive integer of at most 2147483647 milliseconds\n",
     );
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const state = {
     step: "initialize agx ws add",

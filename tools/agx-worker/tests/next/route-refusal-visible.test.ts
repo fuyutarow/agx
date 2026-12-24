@@ -156,10 +156,8 @@ describe("agx-worker run", () => {
         readFileSync(join(state, "runs", binding.id, "report.json"), "utf8"),
       );
       expect(report.success).toBe(true);
-      if (report.success) {
-        expect(report.data.outcome).toBe("route-refused");
-        expect(report.data.summary).toContain(meaning);
-      }
+      expect(report.data?.outcome).toBe("route-refused");
+      expect(report.data?.summary).toContain(meaning);
       expect(waited.exitCode).toBe(0);
       expect(waited.stdout).toContain(meaning);
       expect(checked.exitCode).toBe(2);

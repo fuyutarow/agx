@@ -5,31 +5,23 @@ import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-import { jsonOf, z } from "@agx/shared/zod.ts";
-const Receipt = jsonOf(
-  z.object({
-    id: z.string(),
-    verdict: z.string(),
-    note: z.string().optional(),
-    at: z.string(),
-  }),
-);
-const Judgment = jsonOf(
-  z.object({
-    decision: z.string(),
-    note: z.string(),
-    evidence: z
-      .array(
-        z.object({ path: z.string(), sha256: z.string(), content: z.string() }),
-      )
-      .optional(),
-  }),
-);
-function judgment(text: string) {
-  const result = Judgment.safeParse(text);
-  if (!result.success) return expect.unreachable(result.error.message);
-  return result.data;
-}
+import { z } from "@agx/shared/zod.ts";
+import { decodedJson } from "#tests/decode.ts";
+const Receipt = z.object({
+  id: z.string(),
+  verdict: z.string(),
+  note: z.string().optional(),
+  at: z.string(),
+});
+const Judgment = z.object({
+  decision: z.string(),
+  note: z.string(),
+  evidence: z
+    .array(
+      z.object({ path: z.string(), sha256: z.string(), content: z.string() }),
+    )
+    .optional(),
+});
 const root = await mkdtemp(join(tmpdir(), "judge-evidence-"));
 const records = join(root, "records.jsonl");
 const cli = resolve(import.meta.dir, "../../src/next/cli.ts");
@@ -54,43 +46,35 @@ async function judge(args: string[], runId = id) {
 }
 test("repeatable evidence appends exactly one opaque judgment with byte digests and contents", async () => {
   await writeFile(records, base);
-  const contents = [
-    '{"bits":[{"id":"a","p":0.1,"reason":"no"}]}\n',
-    "\uFEFFopaque evidence 世界\r\n",
-  ];
-  const paths = contents.map((_, i) => join(root, `evidence-${i}.txt`));
-  await Promise.all(paths.map(async (p, i) => writeFile(p, contents[i] ?? "")));
-  const firstPath = paths[0];
-  const secondPath = paths[1];
-  if (firstPath === undefined || secondPath === undefined)
-    expect.unreachable("evidence fixture paths are missing");
+  const first = {
+    path: join(root, "evidence-0.txt"),
+    content: '{"bits":[{"id":"a","p":0.1,"reason":"no"}]}\n',
+  };
+  const second = {
+    path: join(root, "evidence-1.txt"),
+    content: "\uFEFFopaque evidence 世界\r\n",
+  };
+  await writeFile(first.path, first.content);
+  await writeFile(second.path, second.content);
   const result = await judge([
     "accept",
     "--override",
     "exercise evidence recording on an incomplete fixture",
     "--evidence",
-    firstPath,
+    first.path,
     "--evidence",
-    secondPath,
+    second.path,
   ]);
   expect(result.exit).toBe(0);
   const lines = (await readFile(records, "utf8")).trimEnd().split("\n");
   expect(lines).toHaveLength(3);
-  const judgmentLine = lines[2];
-  if (judgmentLine === undefined)
-    expect.unreachable("judgment event is missing");
-  const event = judgment(judgmentLine);
+  const event = decodedJson(Judgment, lines[2] ?? "");
   expect(event.decision).toBe("accept");
-  const evidence = paths.map((path, i) => {
-    const content = contents[i];
-    if (content === undefined)
-      expect.unreachable(`evidence fixture ${i} is missing`);
-    return {
-      path,
-      sha256: createHash("sha256").update(content).digest("hex"),
-      content,
-    };
-  });
+  const evidence = [first, second].map(({ path, content }) => ({
+    path,
+    sha256: createHash("sha256").update(content).digest("hex"),
+    content,
+  }));
   expect(event.evidence).toStrictEqual(evidence);
 });
 test("missing evidence appends no partial judgment", async () => {
@@ -110,9 +94,7 @@ test("judge success prints the recorded receipt", async () => {
   const result = await judge(["reject", "--note", "manual"]);
   expect(result.exit).toBe(0);
   expect(result.stderr).toBe("");
-  const parsedReceipt = Receipt.safeParse(result.stdout);
-  if (!parsedReceipt.success) expect.unreachable(parsedReceipt.error.message);
-  const receipt = parsedReceipt.data;
+  const receipt = decodedJson(Receipt, result.stdout);
   expect(receipt).toStrictEqual({
     id,
     verdict: "reject",
@@ -123,9 +105,7 @@ test("judge success prints the recorded receipt", async () => {
   const judgmentLine = (await readFile(records, "utf8"))
     .trimEnd()
     .split("\n")[2];
-  if (judgmentLine === undefined)
-    expect.unreachable("judgment event is missing");
-  const event = judgment(judgmentLine);
+  const event = decodedJson(Judgment, judgmentLine ?? "");
   expect(event.note).toBe("manual");
   expect(event.evidence).toBeUndefined();
 });

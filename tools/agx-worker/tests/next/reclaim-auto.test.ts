@@ -17,6 +17,8 @@ async function fixture(
   pins: string[] | null,
   fail: boolean | "hang" = false,
   batch = false,
+  /** The command itself, without the three seconds that a judge allows its sweep. */
+  sweepOnly = false,
 ) {
   const root = mkdtempSync(join(tmpdir(), "agx-auto-"));
   const state = join(root, "state"),
@@ -83,9 +85,10 @@ async function fixture(
         (pins.length > 0 ? "\n" : ""),
     );
   }
-  const args = batch
-    ? ["judge", "--from", join(root, "batch.jsonl")]
-    : ["judge", ages[0]![0], "reject"];
+  let args = ["judge", ages[0]![0], "reject"];
+  if (batch) args = ["judge", "--from", join(root, "batch.jsonl")];
+  if (sweepOnly)
+    args = ["reclaim-runs", "--older-than", "14", "--apply", "--no-pins"];
   if (batch)
     writeFileSync(
       join(root, "batch.jsonl"),
@@ -104,6 +107,7 @@ async function fixture(
         XDG_CONFIG_HOME: config,
         PATH: `${bin}:${process.env["PATH"]}`,
         GRAVE: grave,
+        ...(sweepOnly ? { AGX_RECLAIM_AUTOMATIC: "1" } : {}),
       },
       stdout: "pipe",
       stderr: "pipe",
@@ -169,7 +173,7 @@ test("one sweep moves at most twenty oldest runs", async () => {
       ],
     ),
   ];
-  using f = await fixture(many, []);
+  using f = await fixture(many, [], false, false, true);
   expect(f.exit).toBe(0);
   expect(f.stderr).toContain("reclaimed 20 runs");
   for (let i = 0; i < 23; i++)

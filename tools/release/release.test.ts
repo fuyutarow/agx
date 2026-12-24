@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { writeChangeset } from "#tools/changeset/changeset.ts";
 import { applyChangesets } from "#tools/changeset/apply.ts";
+import { errorOf } from "@agx/shared/test-result.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   build as productionBuild,
@@ -468,14 +469,12 @@ test("post-push failure reports recovery and rerun does not republish", async ()
   });
   const first = await publish("suite", true, undefined, f.root, runner);
   expect(first.isErr()).toBe(true);
-  if (first.isErr()) {
-    expect(first.error.message).toContain(
-      "Published v2.3.4 and usehooks-v2.3.4",
-    );
-    expect(first.error.message).toContain(
-      "mise run release:publish -- suite --yes",
-    );
-  }
+  expect(errorOf(first)?.message).toContain(
+    "Published v2.3.4 and usehooks-v2.3.4",
+  );
+  expect(errorOf(first)?.message).toContain(
+    "mise run release:publish -- suite --yes",
+  );
   fail = false;
   const second = await publish("suite", true, undefined, f.root, runner);
   expect(second.isOk(), second.isErr() ? second.error.message : "").toBe(true);
@@ -501,11 +500,9 @@ test("formula timeout reports the target version before Homebrew", async () => {
       installProductionRun,
     );
     expect(result.isErr()).toBe(true);
-    if (result.isErr()) {
-      expect(result.error.message).toContain(
-        "Formula/agx.rb on alpha did not name 2.3.4 within 50 ms",
-      );
-    }
+    expect(errorOf(result)?.message).toContain(
+      "Formula/agx.rb on alpha did not name 2.3.4 within 50 ms",
+    );
     for (const formulaSeconds of [0, -1, Number.NaN, Infinity, 3_000_000]) {
       const invalid = await machineSwap(
         "2.3.4",
@@ -642,11 +639,9 @@ test("asset deadline bounds a stuck fake gh and names the command", async () => 
       fakeGhProductionRun,
     );
     expect(result.isErr()).toBe(true);
-    if (result.isErr()) {
-      expect(result.error.message).toContain("timed out after 50 ms");
-      expect(result.error.message).toContain("fake-gh.ts");
-      expect(result.error.message).toContain("'release' 'view' 'v2.3.4'");
-    }
+    expect(errorOf(result)?.message).toContain("timed out after 50 ms");
+    expect(errorOf(result)?.message).toContain("fake-gh.ts");
+    expect(errorOf(result)?.message).toContain("'release' 'view' 'v2.3.4'");
   })().finally(() => {
     if (previous === undefined) delete process.env["RELEASE_TEST_CI_DELAY_MS"];
     else process.env["RELEASE_TEST_CI_DELAY_MS"] = previous;
@@ -1490,13 +1485,10 @@ test("suite archive contains all commands with member versions and only its plat
   for (const target of suiteTargets) {
     const built = await build("suite", target, f.root);
     expect(built.isOk()).toBe(true);
-    if (built.isOk()) {
-      const targetListing = await run(
-        ["tar", "-tzf", built.value.archive],
-        f.root,
-      );
-      expect(targetListing.stdout).not.toContain("msg");
-    }
+    const archive = built.unwrapOr(undefined)?.archive;
+    expect(archive).toBeString();
+    const targetListing = await run(["tar", "-tzf", archive ?? ""], f.root);
+    expect(targetListing.stdout).not.toContain("msg");
   }
   const archives = await Array.fromAsync(
     new Bun.Glob("*.tar.gz").scan(join(f.root, "dist")),

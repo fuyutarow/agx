@@ -223,6 +223,12 @@ const ackLines = (
     "If the dispatcher renames its session during the run, this address goes stale; the run-end notice still resolves it at the end.",
   ];
 };
+const formatJudgment = (
+  judgment: Readonly<{ decision: string; note: string }> | null,
+): string => {
+  if (judgment === null) return "None was recorded.";
+  return `${judgment.decision}: ${judgment.note}`;
+};
 export const renderPromise = (
   ticket: NextTicket,
   cwd: string,
@@ -280,12 +286,6 @@ export const renderPromise = (
       prose.trim(),
     ].join("\n"),
   );
-const formatJudgment = (
-  judgment: Readonly<{ decision: string; note: string }> | null,
-): string => {
-  if (judgment === null) return "None was recorded.";
-  return `${judgment.decision}: ${judgment.note}`;
-};
 const diffTicket = (original: string, current: string): string => {
   if (!existsSync(original))
     return "(ticket diff unavailable; current ticket text is included below)";
@@ -591,12 +591,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
     premise_commits,
     environment,
   } = inspected;
-  if (
-    ticket === undefined ||
-    bytes === null ||
-    ctx === undefined ||
-    environment === undefined
-  )
+  if (ticket === undefined || bytes === null || ctx === undefined)
     return fatal("preflight did not resolve ticket and context");
   const timeoutMs = (ticket.timeout_s ?? 600) * 1000;
   const deadline = AbortSignal.timeout(timeoutMs);
@@ -608,7 +603,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
   const continuationId = value(flags, "continue");
   const routing = {
     brief: routingBrief(ticket, prose),
-    capabilities: ticket.capabilities ?? [],
+    capabilities: ticket.capabilities,
     timeoutS: ticket.timeout_s ?? 600,
     maskedRows: await earlyQuitRows(ticketName, cwd),
     min_effort: ticket.min_effort,
@@ -1222,8 +1217,6 @@ async function runUnguarded(flags: Flags): Promise<number> {
   let capacityExhausted = false;
   let capacityRerouteRefusal: string | undefined;
   let endedOnCapacity = false;
-  let routeFailure:
-    Extract<CapacityRetryRouteResult, { kind: "refused" }> | undefined;
   let activeChild: ReturnType<typeof Bun.spawn> | undefined;
   killWorker = () => {
     const child = activeChild;
@@ -1281,6 +1274,8 @@ async function runUnguarded(flags: Flags): Promise<number> {
         );
       },
       (result) => {
+        // The stop recorded this command as interrupted; its death by that signal is no second result.
+        if (stopTask !== undefined) return;
         activeVerify = undefined;
         verifyProgress.push(result);
         writeFileSync(
@@ -1301,7 +1296,6 @@ async function runUnguarded(flags: Flags): Promise<number> {
       workerReceipt.outcome === "refused" ||
       (workerReceipt.exit_code !== undefined &&
         workerReceipt.exit_code !== 0) ||
-      routeFailure !== undefined ||
       failed.length === 0 ||
       verifyRounds.length >= 2 ||
       session === null ||
@@ -1381,10 +1375,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
       killSignal: "SIGTERM",
     });
     activeChild = child;
-    const outputPromise =
-      child.stdout === null
-        ? Promise.resolve("")
-        : new Response(child.stdout).text();
+    const outputPromise = new Response(child.stdout).text();
     exit = await child.exited;
     timedOut = timeIsUp();
     killWorker();
@@ -1459,17 +1450,12 @@ async function runUnguarded(flags: Flags): Promise<number> {
     // The worker reported vendor capacity and no further row is usable for any reason:
     // contract.md "Vendor capacity ends a run with outcome `capacity` and temporary-unavailability exit 75."
     // The refusal reason is kept on stderr and in the report so it is not lost.
-    if (next.kind === "refused" && endedOnCapacity) {
+    if (next.kind === "refused") {
       capacityExhausted = true;
       capacityRerouteRefusal = next.message.trim();
       process.stderr.write(
         `WARN capacity reroute found no row: ${capacityRerouteRefusal}\n`,
       );
-      break;
-    }
-    if (next.kind === "refused") {
-      routeFailure = next;
-      exit = next.exitCode;
       break;
     }
     const previousRow = activeRow;
@@ -1553,7 +1539,6 @@ async function runUnguarded(flags: Flags): Promise<number> {
           exit === 124,
         refused:
           exit !== 0 ||
-          routeFailure !== undefined ||
           workerReceipt.outcome === "refused" ||
           (workerReceipt.exit_code !== undefined &&
             workerReceipt.exit_code !== 0),
@@ -1580,14 +1565,6 @@ async function runUnguarded(flags: Flags): Promise<number> {
       open: [
         "The vendor did not complete this ticket; this is not a worker failure.",
       ],
-    };
-  else if (routeFailure !== undefined)
-    report = {
-      summary: `Capacity on ${attemptedRows.join(" → ")}; rerouting stopped: ${routeFailure.message.trim()}`,
-      changes: [],
-      checks: [],
-      for_coordinator: [],
-      open: ["The vendor did not complete this ticket."],
     };
   else if (timedOut && endedOnCapacity)
     report = {

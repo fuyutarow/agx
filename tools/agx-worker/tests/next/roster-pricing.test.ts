@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { loadRoster } from "#src/roster/index.ts";
+import { errorOf } from "@agx/shared/test-result.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const PricingProjection = z.looseObject({
@@ -132,7 +133,9 @@ test("roster rejects nonpositive published per-task measurements", async () => {
         .pathname,
     });
     expect(loaded.isOk()).toBe(false);
-    if (loaded.isErr()) expect(loaded.error.message).toContain(field);
-    else expect.unreachable(`accepted ${field} = ${invalid}`);
+    expect(
+      errorOf(loaded)?.message,
+      `accepted ${field} = ${invalid}`,
+    ).toContain(field);
   }
 });

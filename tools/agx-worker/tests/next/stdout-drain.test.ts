@@ -2,7 +2,8 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "@agx/shared/zod.ts";
+import { z } from "@agx/shared/zod.ts";
+import { decodedJson } from "#tests/decode.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
@@ -23,8 +24,8 @@ const records = Array.from({ length: expectedRuns }, (_, index) =>
     at: "2026-10-14T00:00:00Z",
     ticket: `ticket-${index}`,
     writes: [],
-    cwd: "/tmp",
-    workspace: "/tmp",
+    cwd: "/agx-drain/cwd",
+    workspace: "/agx-drain/cwd",
     row: "codex",
     dispatcher_session: null,
     vendor_session: null,
@@ -50,9 +51,8 @@ test("ls JSON drains completely when the pipe reader starts slowly", async () =>
   const code = await child.exited;
 
   expect(code).toBe(0);
-  const decoded = jsonOf(z.array(z.looseObject({}))).safeParse(output);
-  expect(decoded.success).toBe(true);
-  if (decoded.success) expect(decoded.data).toHaveLength(expectedRuns);
+  const decoded = decodedJson(z.array(z.looseObject({})), output);
+  expect(decoded).toHaveLength(expectedRuns);
 });
 
 test("unknown command still exits non-zero", () => {

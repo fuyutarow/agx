@@ -20,6 +20,7 @@ import {
   type Consumer,
 } from "#src/check-consumers.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { errorOf } from "@agx/shared/test-result.ts";
 
 const temporary: string[] = [];
 afterEach(() => {
@@ -383,5 +384,5 @@ test("consumer resolution selects exactly L2 usehooks tables and propagates stri
   );
   const invalid = await resolveUsehooksConsumers();
   expect(invalid.isOk()).toBe(false);
-  if (invalid.isErr()) expect(invalid.error.message).toContain(path);
+  expect(errorOf(invalid)?.message).toContain(path);
 });

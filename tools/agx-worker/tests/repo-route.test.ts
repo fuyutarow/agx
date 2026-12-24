@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
+import { errorOf } from "@agx/shared/test-result.ts";
 import { loadRoster } from "#src/roster/load.ts";
 import { routeFilterLabel } from "#src/roster/index.ts";
 
@@ -123,10 +124,8 @@ describe("repository [route] override", () => {
       );
       const loaded = await loadRoster({ catalogPath, policyPath, repoRoot });
       expect(loaded.isOk()).toBe(false);
-      if (loaded.isErr()) {
-        expect(loaded.error.message).toContain("route.default was removed");
-        expect(loaded.error.message).toContain(join(repoRoot, "agx.toml"));
-      }
+      expect(errorOf(loaded)?.message).toContain("route.default was removed");
+      expect(errorOf(loaded)?.message).toContain(join(repoRoot, "agx.toml"));
     },
   );
 
@@ -145,10 +144,8 @@ describe("repository [route] override", () => {
       const repoRoot = await repoWith(text);
       const loaded = await loadRoster({ catalogPath, policyPath, repoRoot });
       expect(loaded.isOk()).toBe(false);
-      if (loaded.isErr()) {
-        expect(loaded.error.message).toContain(message);
-        expect(loaded.error.message).toContain(join(repoRoot, "agx.toml"));
-      }
+      expect(errorOf(loaded)?.message).toContain(message);
+      expect(errorOf(loaded)?.message).toContain(join(repoRoot, "agx.toml"));
     },
   );
 });

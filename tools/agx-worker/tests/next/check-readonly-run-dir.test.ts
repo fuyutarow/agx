@@ -166,7 +166,7 @@ async function invoke(
 test("check and dispatch refuse read-only verify entries before launch", async () => {
   const f = await fixture({
     verify: ["test -s $AGX_RUN_DIR/result.md"],
-    always: ["test -s ${AGX_RUN_DIR}/other"],
+    always: [`test -s \${AGX_RUN_DIR}/other`],
   });
   for (const action of ["check", "dispatch"]) {
     const result = await invoke(f, action, "read-only");
@@ -213,10 +213,10 @@ refuted_by = "unwritable path"
   for (const route of ["codex", "claude-session"]) {
     const brief = renderPromise(
       parsed.ticket,
-      "/tmp/workspace",
+      "/fixture/readonly/workspace",
       "read-only",
       "",
-      "/tmp/run",
+      "/fixture/readonly/run",
       undefined,
       undefined,
       route,

@@ -54,7 +54,8 @@ const fixture = (events: readonly object[]): string => {
   return root;
 };
 
-const deadPid = (): number => Bun.spawnSync(["true"]).pid;
+const deadPid = (): number =>
+  Bun.spawnSync({ cmd: ["true"], timeout: 10_000 }).pid;
 const spawnWait = async (root: string, ...args: string[]) => {
   const ready = join(root, "ready");
   const preload = join(root, "ready.ts");

@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { decodedJson } from "#tests/decode.ts";
 import assert from "node:assert/strict";
 import {
   chmodSync,
@@ -285,17 +286,13 @@ describe("worker contract: session persist", () => {
       result.exitCode,
       `stdout=${result.stdout.toString()}\nstderr=${result.stderr.toString()}`,
     ).toBe(0);
-    const resumedArgs = jsonOf(z.array(z.string())).safeParse(
-      readFileSync(f.argvPath, "utf8").trim(),
+    const resumedArgs = decodedJson(
+      z.array(z.string()),
+      readFileSync(f.argvPath, "utf8"),
     );
-    expect(resumedArgs.success).toBe(true);
-    if (resumedArgs.success) {
-      const resumeIndex = resumedArgs.data.indexOf("--resume");
-      expect(resumeIndex).toBeGreaterThanOrEqual(0);
-      expect(resumedArgs.data.at(resumeIndex + 1)).toBe(
-        "reported-vendor-session",
-      );
-    }
+    const resumeIndex = resumedArgs.indexOf("--resume");
+    expect(resumeIndex).toBeGreaterThanOrEqual(0);
+    expect(resumedArgs.at(resumeIndex + 1)).toBe("reported-vendor-session");
     expect(result.stderr.toString()).not.toContain("fresh session");
   });
 
@@ -332,10 +329,8 @@ describe("worker contract: session persist", () => {
     expect(result.stderr.toString()).toContain(
       `run ${previousId} was lost before the vendor reported a session; continuing with a fresh session`,
     );
-    const freshArgs = jsonOf(z.array(z.string())).safeParse(
-      readFileSync(f.argvPath, "utf8").trim(),
-    );
-    expect(freshArgs.success).toBe(true);
-    if (freshArgs.success) expect(freshArgs.data).not.toContain("--resume");
+    expect(
+      decodedJson(z.array(z.string()), readFileSync(f.argvPath, "utf8")),
+    ).not.toContain("--resume");
   });
 });

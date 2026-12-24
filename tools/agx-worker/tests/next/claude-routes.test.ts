@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { errorOf } from "@agx/shared/test-result.ts";
 import {
   chmodSync,
   existsSync,
@@ -110,10 +111,9 @@ test("API without a key is filtered and old route is rejected", async () => {
   );
   const loaded = await loadRoster({ repoRoot: root });
   expect(loaded.isOk()).toBe(false);
-  if (loaded.isErr())
-    expect(loaded.error.message).toContain(
-      'route "claude" was split: write "claude-api" or "claude-session"',
-    );
+  expect(errorOf(loaded)?.message).toContain(
+    'route "claude" was split: write "claude-api" or "claude-session"',
+  );
 });
 test("session subprocess strips both credentials without fnox", async () => {
   const root = setup();

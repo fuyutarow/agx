@@ -82,8 +82,8 @@ const baseStarted = (id: string) => ({
   at: "2026-10-15T00:00:00Z",
   ticket: `ticket-${id}`,
   writes: [],
-  cwd: "/tmp",
-  workspace: "/tmp",
+  cwd: "/srv/agx-fixture",
+  workspace: "/srv/agx-fixture",
   row: "terra-medium",
   dispatcher_session: null,
   vendor_session: null,
@@ -92,7 +92,7 @@ const baseStarted = (id: string) => ({
 
 test("a new started record carries decision_id, not pick_audit; the audit is stored by that id", () => {
   const root = fixture();
-  const pickAudit = newRoutingAudit({ path: "/tmp/t.md", sha256: null });
+  const pickAudit = newRoutingAudit({ path: join(root, "t.md"), sha256: null });
   pickAudit["input"] = { big: "x".repeat(5000) };
   recordRoutingPick({ id: "terra-medium", route: "codex" }, "jev", pickAudit);
   setPendingPickAudit({
@@ -201,7 +201,7 @@ test("ls --json is identical for old lines (copied audit, inline evidence), new 
   );
   const oldOutput = jsonOf(z.array(z.unknown())).safeParse(allOld);
   expect(oldOutput.success).toBe(true);
-  if (oldOutput.success) expect(oldOutput.data).toHaveLength(4);
+  expect(oldOutput.data).toHaveLength(4);
   expect(allNew).toBe(allOld);
   expect(mixed).toBe(allOld);
 });

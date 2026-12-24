@@ -26,13 +26,16 @@ const formatRows = rows.flatMap(([kind, cwd, role, id, name]) =>
     ? [{ cwd, role, id, name }]
     : [],
 );
+// A "-" project marks a name that is not an agent name: its expected parse is null.
+const expectedParse = (project: string, role: string, id: string) =>
+  project === "-" ? null : { project, role, id };
 const parseRows = rows.flatMap(([kind, name, project, role, id]) =>
   kind === "parse" &&
   name !== undefined &&
   project !== undefined &&
   role !== undefined &&
   id !== undefined
-    ? [{ name, project, role, id }]
+    ? [{ name, expected: expectedParse(project, role, id) }]
     : [],
 );
 
@@ -51,14 +54,7 @@ describe("vector table", () => {
 
   for (const v of parseRows) {
     test(`parse ${v.name}`, () => {
-      const parsed = parseAgentName(v.name);
-      if (v.project === "-") expect(parsed).toBeNull();
-      else
-        expect(parsed).toStrictEqual({
-          project: v.project,
-          role: v.role,
-          id: v.id,
-        });
+      expect(parseAgentName(v.name)).toStrictEqual(v.expected);
     });
   }
 });

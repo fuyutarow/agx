@@ -619,12 +619,11 @@ describe("capability constrained routing", () => {
     startServer("localized", { localized: 1 });
     const selected = await route("missing source audit");
     const started = appendStarted(selected.id);
-    if (started?.kind === "started") {
-      expect(started.pick_audit).toBeUndefined();
-      expect(pickAuditOf(started).usage_snapshot).toMatchObject({
-        codex: { source_reason: "no fresh Codex rollout source" },
-      });
-    }
+    if (started?.kind !== "started") expect.unreachable("no started record");
+    expect(started.pick_audit).toBeUndefined();
+    expect(pickAuditOf(started).usage_snapshot).toMatchObject({
+      codex: { source_reason: "no fresh Codex rollout source" },
+    });
   });
 
   test("th-purge ticket class retains the extended timeout and class-based score bar", async () => {
@@ -696,12 +695,11 @@ describe("capability constrained routing", () => {
     expect(request?.questions.worker.criteria["localized"]).toBeDefined();
 
     const started = appendStarted(selected.id);
-    expect(started?.kind).toBe("started");
-    if (started?.kind === "started")
-      expect(pickAuditOf(started)).toMatchObject({
-        source: "jev-classified",
-        probabilities: { localized: 1 },
-      });
+    if (started?.kind !== "started") expect.unreachable("no started record");
+    expect(pickAuditOf(started)).toMatchObject({
+      source: "jev-classified",
+      probabilities: { localized: 1 },
+    });
   });
 
   test("a route above its weekly limit is unavailable and its rows are excluded", async () => {
@@ -959,9 +957,7 @@ test("missing_input is invalid and historical refusals remain accepted", async (
   const recordedRefusal = jsonOf(
     z.looseObject({ reason: z.string() }),
   ).safeParse(await readFile(path, "utf8"));
-  expect(recordedRefusal.success).toBe(true);
-  if (recordedRefusal.success)
-    expect(recordedRefusal.data.reason).toBe("missing_input");
+  expect(recordedRefusal.data?.reason).toBe("missing_input");
 });
 
 test("a missing worker answer is refused and recorded, with no default row", async () => {
@@ -1256,9 +1252,7 @@ test("audit retains class probabilities, the bar, qualifying rows, and determini
   const orderedCandidateIds = z
     .array(z.string())
     .safeParse(audit?.["ordered_candidate_ids"]);
-  expect(orderedCandidateIds.success).toBe(true);
-  if (orderedCandidateIds.success)
-    expect(orderedCandidateIds.data[0]).toBe(selected.id);
+  expect(orderedCandidateIds.data?.[0]).toBe(selected.id);
   expect(audit?.["anonymization_map"]).toBeUndefined();
   expect(audit?.["measured_evidence"]).toBeUndefined();
   expect(audit?.["choice_probabilities"]).toStrictEqual({ localized: 1 });
@@ -1267,8 +1261,8 @@ test("audit retains class probabilities, the bar, qualifying rows, and determini
     server.rawRequest()?.questions.worker.criteria["localized"],
   ).toBeDefined();
   const started = appendStarted(selected.id);
-  if (started?.kind === "started")
-    expect(pickAuditOf(started).audit).toStrictEqual(audit ?? {});
+  if (started?.kind !== "started") expect.unreachable("no started record");
+  expect(pickAuditOf(started).audit).toStrictEqual(audit ?? {});
 });
 
 test("configured brief limit preserves short briefs and declares line-boundary cuts", async () => {
@@ -1548,9 +1542,8 @@ test("route: unknown min_effort is rejected", async () => {
     { path: "/ticket", sha256: "hash", min_effort: "ultra" },
     { capacityRetry: true, timeoutMs: 1000 },
   );
-  expect(result.kind).toBe("refused");
-  if (result.kind === "refused")
-    expect(result.message).toContain("low, medium, high, xhigh, max");
+  if (result.kind !== "refused") expect.unreachable("not refused");
+  expect(result.message).toContain("low, medium, high, xhigh, max");
 });
 
 test("route: no row at or above min_effort refuses", async () => {
@@ -1569,8 +1562,8 @@ test("route: no row at or above min_effort refuses", async () => {
     { path: "/ticket", sha256: "hash", min_effort: "max" },
     { capacityRetry: true, timeoutMs: 1000 },
   );
-  expect(result.kind).toBe("refused");
-  if (result.kind === "refused") expect(result.message).toContain("min_effort");
+  if (result.kind !== "refused") expect.unreachable("not refused");
+  expect(result.message).toContain("min_effort");
 });
 
 const sentences = (text: string) =>

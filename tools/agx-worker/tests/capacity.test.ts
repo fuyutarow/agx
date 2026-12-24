@@ -99,10 +99,10 @@ process.exitCode = capacity ? 75 : 0;
     import.meta.url,
   ).pathname;
   const loaded = await loadRoster({ policyPath: policyExample });
-  if (loaded.isErr()) expect.unreachable(loaded.error.message);
   const keep = new Set(["sol-medium", "astra-medium"]);
-  const excluded = loaded.value.roster.choice
-    .filter((row) => !keep.has(row.id))
+  const excluded = loaded
+    .unwrap("the example policy loads")
+    .roster.choice.filter((row) => !keep.has(row.id))
     .map((row) => row.id);
   const policy = (await readFile(policyExample, "utf8")).replace(
     "exclude = []",

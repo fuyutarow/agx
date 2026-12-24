@@ -68,13 +68,14 @@ test("active marker updates atomically retain phase, final usage, cost and worke
     }),
   ).toBe(true);
   const parsed = parseActiveMarker(readFileSync(path, "utf8"));
-  expect(parsed.kind).toBe("valid");
-  if (parsed.kind === "valid")
-    expect(parsed.marker).toMatchObject({
+  expect(parsed).toMatchObject({
+    kind: "valid",
+    marker: {
       phase: "verifying 1/1 bun test",
       worker_session: "resumed-vendor-session",
       cost_usd: 0.0149,
       picked_probability: 0.73,
       worker_usage: { input_tokens: 100, output_tokens: 20 },
-    });
+    },
+  });
 });

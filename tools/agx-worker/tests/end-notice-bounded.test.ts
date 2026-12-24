@@ -48,7 +48,10 @@ async function deliver(input: { hangs: boolean; deadlineMs: number }) {
     join(root, "reason-network"),
     `import ${JSON.stringify(resolve(join(import.meta.dir, "fixtures/reason-notice.ts")))};\n`,
   );
-  const dead = Bun.spawnSync([process.execPath, "-e", "0"]);
+  const dead = Bun.spawnSync({
+    cmd: [process.execPath, "-e", "0"],
+    timeout: 10_000,
+  });
   const request = {
     id: RunId,
     ticket: "bounded-ticket",

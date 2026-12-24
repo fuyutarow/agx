@@ -37,7 +37,7 @@ function graphOf(text: string) {
 function workspaceAt(name: string, target: string): Workspace {
   return {
     name,
-    dir: `/tmp/agx-gc-unreadable-row/${name}`,
+    dir: `/unreadable-row-fixture/${name}`,
     target,
     commit: target,
     change: `change-${target}`,

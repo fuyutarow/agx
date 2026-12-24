@@ -71,7 +71,9 @@ async function fixture(mode = "ok", missing = false) {
     );
     await chmod(binary, 0o755);
   }
-  const dead = Bun.spawnSync([process.execPath, "-e", "0"]);
+  const dead = Bun.spawnSync([process.execPath, "-e", "0"], {
+    timeout: 30_000,
+  });
   const request = (runId: string) => ({
     id: runId,
     ticket: "test",
@@ -83,8 +85,8 @@ async function fixture(mode = "ok", missing = false) {
     resultPath: null,
     verifyExits: [],
     parentPid: dead.pid,
-    // Short only where the deadline is what the test waits for; elsewhere a busy machine must not end the notice.
-    deadlineMs: mode === "hang" ? 800 : 30_000,
+    // The deadline is what the "hang" test waits for, and its send must have started by then, also on a busy machine.
+    deadlineMs: mode === "hang" ? 10_000 : 30_000,
   });
   const invoke = async (
     runId = id,

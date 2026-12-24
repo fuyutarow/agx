@@ -133,12 +133,8 @@ async function run(
         timeout: 30_000,
       });
   const [stdout, stderr, exit] = await Promise.all([
-    child.stdout !== undefined && child.stdout !== null
-      ? new Response(child.stdout).text()
-      : Promise.resolve(""),
-    child.stderr !== undefined && child.stderr !== null
-      ? new Response(child.stderr).text()
-      : Promise.resolve(""),
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
     child.exited,
   ]);
   child.terminal?.close();
@@ -193,7 +189,7 @@ for await (const packagePath of new Bun.Glob("tools/*/package.json").scan({
         if (name === "btmp") {
           await writeFile(
             join(root, "btm"),
-            "#!/usr/bin/env bun\nprocess.stderr.write(`Error: Unknown flag: ${process.argv[2]}.\\n`);\nprocess.exit(1);\n",
+            `#!/usr/bin/env bun\nprocess.stderr.write(\`Error: Unknown flag: \${process.argv[2]}.\\n\`);\nprocess.exit(1);\n`,
             { mode: 0o755 },
           );
           extraEnv["PATH"] = `${root}:${process.env["PATH"] ?? ""}`;

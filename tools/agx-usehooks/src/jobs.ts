@@ -168,7 +168,9 @@ export async function runningJobs(
       .split(/\n\s*\n/u)
       .map(async (text) => jobFromUnit(text, ctx, filter.procRoot ?? "/proc")),
   );
-  if (signal.aborted) return [];
+  // It can abort during the await; the check above would narrow the property to false.
+  const aborted = (): boolean => signal.aborted;
+  if (aborted()) return [];
   const jobs = new Map<string, Job>();
   for (const job of rows) {
     if (job !== null && ids.includes(job.id)) jobs.set(job.id, job);

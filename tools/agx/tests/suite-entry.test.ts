@@ -44,18 +44,11 @@ test("suite forwards exact argv through PATH and preserves exit status", async (
   for (const [tool, args] of [
     ["worker", ["ls"]],
     ["ws", ["ls"]],
-    ["ticket", ["--help"]],
     ["status", ["--json", "a b.md", "--", "-Z", "雪"]],
   ] as const) {
-    // Only --help used by suite discovery is special in these fake bins.
     const result = await run(f.bin, [tool, ...args], 37);
     expect(result.stderr).toBe("");
-    if (tool === "ticket") {
-      expect(result.stdout).toContain("ticket description from owner");
-    } else {
-      expect(decode(result.stdout)).toStrictEqual({ tool, args: [...args] });
-      expect(result.code).toBe(37);
-    }
+    expect(decode(result.stdout)).toStrictEqual({ tool, args: [...args] });
     expect(result.code).toBe(37);
   }
   const raw = ["run", "a b.md", "--", "-Z", "雪"];
@@ -152,9 +145,16 @@ test("driving-agx stays version-independent and points to installed help", async
     expect(help.stdout).toContain(command);
   }
   for (const match of skill.matchAll(/`(agx [^`]+)`/gu)) {
-    const command = match[1];
-    if (command !== undefined) expect(help.stdout).toContain(command);
+    expect(help.stdout).toContain(String(match[1]));
   }
+});
+test("suite forwards ticket --help text and preserves exit status", async () => {
+  await using f = await fixture();
+  // Only --help used by suite discovery is special in these fake bins.
+  const result = await run(f.bin, ["ticket", "--help"], 37);
+  expect(result.stderr).toBe("");
+  expect(result.stdout).toContain("ticket description from owner");
+  expect(result.code).toBe(37);
 });
 test("suite source contains only dispatch and discovery, with no owner modules", async () => {
   const source = await Bun.file(entry).text();

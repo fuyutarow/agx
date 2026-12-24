@@ -1,3 +1,4 @@
+import { Result } from "better-result";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,12 +22,14 @@ body
 
 const brief = (cwd: string, route: "claude-session" | "codex"): string => {
   const parsed = parseNextTicket(source);
-  if (!parsed.success) return expect.unreachable(parsed.reason);
+  const { ticket, prose } = (
+    parsed.success ? Result.ok(parsed) : Result.err(parsed.reason)
+  ).unwrap();
   return renderPromise(
-    parsed.ticket,
+    ticket,
     cwd,
     "workspace-write",
-    parsed.prose,
+    prose,
     "/run",
     undefined,
     undefined,

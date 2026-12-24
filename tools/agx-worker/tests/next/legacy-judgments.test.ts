@@ -78,9 +78,9 @@ test("canonical imported runs and judgments retain identity and tie-breaks", () 
   const parsedListing = jsonOf(z.array(z.unknown())).safeParse(
     listing.stdout.toString(),
   );
-  expect(parsedListing.success).toBe(true);
-  if (parsedListing.success)
-    expect(parsedListing.data).toMatchObject([
+  expect(parsedListing).toMatchObject({
+    success: true,
+    data: [
       {
         id: "legacy-id",
         ticket: "old",
@@ -91,7 +91,8 @@ test("canonical imported runs and judgments retain identity and tie-breaks", () 
           legacy_key: "judged:z",
         },
       },
-    ]);
+    ],
+  });
   for (const [command, flag] of [
     ["ls", "--include-legacy"],
     ["stats", "--import-legacy"],

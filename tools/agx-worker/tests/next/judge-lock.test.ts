@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { decodedJson } from "#tests/decode.ts";
 import {
   acquireWorkspaceLock,
   type WorkspaceLockWaitClock,
@@ -420,7 +421,7 @@ test("worker contract: publication does not lose a concurrent judge", async () =
     const result = await launchJudge(root, id).result;
     expect(result.exit).toBe(0);
   })();
-  const snapshot = jsonOf(
+  const snapshot = decodedJson(
     z.object({
       acceptedRuns: z.array(
         z.object({
@@ -429,11 +430,10 @@ test("worker contract: publication does not lose a concurrent judge", async () =
         }),
       ),
     }),
-  ).safeParse(await readFile(join(root, "current-runs.json"), "utf8"));
-  expect(snapshot.success).toBe(true);
-  if (!snapshot.success) expect.unreachable("invalid snapshot");
+    await readFile(join(root, "current-runs.json"), "utf8"),
+  );
   expect(
-    snapshot.data.acceptedRuns.find((run) => run.id === id)?.judgment,
+    snapshot.acceptedRuns.find((run) => run.id === id)?.judgment,
   ).toStrictEqual({ decision: "accept" });
   expect(await readFile(join(root, "records.jsonl"), "utf8")).toContain(
     '"decision":"accept"',

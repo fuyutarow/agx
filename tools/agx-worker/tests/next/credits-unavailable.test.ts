@@ -188,9 +188,8 @@ async function policyKeeping(
   keep: readonly string[],
   onCredits: "stop" | "subscription" | undefined,
 ): Promise<string> {
-  const loaded = await loadRoster({ policyPath: examplePolicy });
-  if (loaded.isErr()) return expect.unreachable(loaded.error.message);
-  const excluded = loaded.value.roster.choice
+  const loaded = (await loadRoster({ policyPath: examplePolicy })).unwrap();
+  const excluded = loaded.roster.choice
     .filter((row) => !keep.includes(row.id))
     .map((row) => row.id);
   let text = readFileSync(examplePolicy, "utf8")

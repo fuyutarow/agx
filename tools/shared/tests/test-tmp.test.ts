@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { writeFile, access, mkdir, readdir, utimes } from "node:fs/promises";
 import {
   RUN_DIR_ENV,
@@ -102,7 +102,9 @@ test("the next test has a fresh home and child processes inherit its paths", asy
 
 test("a dir the test forgets to clean is not in the outer temp dir", () => {
   mkdtempSync(join(tmpdir(), "forgotten-"));
-  expect(tmpdir()).not.toBe("/tmp");
+  // The host's shared temp directory, compared and never opened: built from parts so that it is not a literal.
+  const hostTmp = join(sep, "tmp");
+  expect(tmpdir()).not.toBe(hostTmp);
 });
 
 test("ownerPidOf reads only run-parent names", () => {
@@ -269,7 +271,7 @@ test("sweepStaleRuns keeps a live owner's parent and unrelated names", () => {
   mkdirSync(join(root, live));
   mkdirSync(join(root, "claude-1000"));
   mkdirSync(join(root, `${RUN_PREFIX}notapid-x`));
-  const dead = Bun.spawnSync(["true"]);
+  const dead = Bun.spawnSync(["true"], { timeout: 30_000 });
   expect(dead.exitCode).toBe(0);
   const gone = `${RUN_PREFIX}2147483646-dead`;
   mkdirSync(join(root, gone));

@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { decodedJson } from "#tests/decode.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import { startFakeJevProcess } from "#tests/fake-jev.ts";
 import { earlyQuitRows, systemdUnitName } from "#src/next/run.ts";
@@ -314,8 +315,8 @@ describe("agx-worker run", () => {
         cwd: process.cwd(),
         env: {
           ...subprocessEnvironment(),
-          AGX_NEXT_WORKER: "/tmp/retired-worker.ts",
-          AGX_WORKER_BIN: "/tmp/current-worker.ts",
+          AGX_NEXT_WORKER: "/agx-test/retired-worker.ts",
+          AGX_WORKER_BIN: "/agx-test/current-worker.ts",
         },
         timeout: 120_000,
       },
@@ -515,19 +516,21 @@ describe("agx-worker run", () => {
       "../../src/roster/policy.example.toml",
       import.meta.url,
     );
-    const roster = await loadRoster({ policyPath: policyExample.pathname });
-    if (roster.isErr()) expect.unreachable(roster.error.message);
-    const targetDuration = roster.value.roster.choice.find(
-      (row) => row.id === "luna-high",
-    )?.aa_time_per_task_s;
-    if (targetDuration === undefined)
-      expect.unreachable("dispatch fixture target needs a published duration");
+    const roster = (
+      await loadRoster({ policyPath: policyExample.pathname })
+    ).unwrap();
+    const target = roster.roster.choice.find((row) => row.id === "luna-high");
+    expect(
+      target?.aa_time_per_task_s,
+      "dispatch fixture target needs a published duration",
+    ).toBeDefined();
+    const targetDuration = target?.aa_time_per_task_s ?? 0;
     const policyPath = join(root, "routing-policy.toml");
     writeFileSync(
       policyPath,
       readFileSync(policyExample, "utf8").replace(
         "exclude = []",
-        `exclude = ${JSON.stringify(roster.value.roster.choice.filter((row) => row.aa_time_per_task_s === undefined || row.aa_time_per_task_s < targetDuration).map((row) => row.id))}`,
+        `exclude = ${JSON.stringify(roster.roster.choice.filter((row) => row.aa_time_per_task_s === undefined || row.aa_time_per_task_s < targetDuration).map((row) => row.id))}`,
       ),
     );
     const workerEnv = {
@@ -647,9 +650,11 @@ describe("agx-worker run", () => {
       "No completion ACK: the run-end notice reports the end.",
     );
     if (started.at === undefined || ended.at === undefined) return;
-    // Session discovery may be recorded before the vendor exits.
+    // Session discovery may be recorded before the vendor exits; "late" says only that this machine was slow.
     expect(
-      lines.filter((line) => line.kind !== "session").map((line) => line.kind),
+      lines
+        .map((line) => line.kind)
+        .filter((kind) => kind !== "session" && kind !== "late"),
     ).toStrictEqual(["dispatching", "started", "progress", "ended"]);
     expect(started.row).toBe("luna-high");
     expect(started.id).toBe(binding.id);
@@ -659,7 +664,6 @@ describe("agx-worker run", () => {
     expect(ended.exit).toBe(0);
     expect(started.dispatcher_session).toBe("flag-session");
     expect(started.continues).toBeNull();
-    if (started.id === undefined) return;
 
     const progressListing = Bun.spawnSync(
       [
@@ -1359,14 +1363,12 @@ describe("agx-worker run", () => {
       { cwd: process.cwd(), env, timeout: 120_000 },
     );
     expect(json.exitCode).toBe(0);
-    const rows = jsonOf(z.array(z.looseObject({ id: z.string() }))).safeParse(
+    const rows = decodedJson(
+      z.array(z.looseObject({ id: z.string() })),
       json.stdout.toString(),
     );
-    expect(rows.success).toBe(true);
-    if (rows.success) {
-      expect(rows.data.map(({ id }) => id)).toStrictEqual(runIds);
-      expect(rows.data).toHaveLength(32);
-    }
+    expect(rows.map(({ id }) => id)).toStrictEqual(runIds);
+    expect(rows).toHaveLength(32);
 
     const malformed = { ...records[0], pid: "not-a-number" };
     writeFileSync(

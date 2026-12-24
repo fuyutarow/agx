@@ -297,6 +297,15 @@ async function runClaudeAttempt(
     config.progressFile === undefined
       ? undefined
       : progressWriter(config.progressFile, foldClaudeEvent, progressPrices);
+  const secrets = [
+    environment["ANTHROPIC_API_KEY"],
+    environment["ANTHROPIC_AUTH_TOKEN"],
+  ].flatMap((value) => (value === undefined || value === "" ? [] : [value]));
+  const redact = (value: string): string =>
+    secrets.reduce(
+      (text, secret) => text.replaceAll(secret, "[REDACTED]"),
+      value,
+    );
   const AssistantText = z.looseObject({
     type: z.literal("assistant"),
     message: z.looseObject({
@@ -323,15 +332,6 @@ async function runClaudeAttempt(
         .join("\n"),
     );
   };
-  const secrets = [
-    environment["ANTHROPIC_API_KEY"],
-    environment["ANTHROPIC_AUTH_TOKEN"],
-  ].flatMap((value) => (value === undefined || value === "" ? [] : [value]));
-  const redact = (value: string): string =>
-    secrets.reduce(
-      (text, secret) => text.replaceAll(secret, "[REDACTED]"),
-      value,
-    );
   const graced = async (reading: Promise<string>): Promise<string> =>
     child.exited.then(async () =>
       Promise.race([reading, Bun.sleep(1_000).then(() => "")]),

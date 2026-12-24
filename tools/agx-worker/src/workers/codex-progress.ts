@@ -281,6 +281,19 @@ export const toProgress = (t: Tally, at: string): Progress => ({
 
 const WRITE_EVERY_MS = 1_000;
 
+const calculateCost = (
+  prices: { input: number; cachedInput: number; output: number },
+  usage: NonNullable<Tally["usage"]>,
+): number | undefined =>
+  costUsd(
+    {
+      price_in: prices.input,
+      price_cached_in: prices.cachedInput,
+      price_out: prices.output,
+    },
+    usage,
+  );
+
 /** A writer that keeps the file at most WRITE_EVERY_MS stale; `flush` writes the final state.
  *  `fold` reads one stdout line of the worker: codex events by default, claude stream-json events
  *  for run-claude (claude-progress.ts beside this file).
@@ -339,16 +352,3 @@ export function progressWriter(
     failedWrites: () => failed,
   };
 }
-
-const calculateCost = (
-  prices: { input: number; cachedInput: number; output: number },
-  usage: NonNullable<Tally["usage"]>,
-): number | undefined =>
-  costUsd(
-    {
-      price_in: prices.input,
-      price_cached_in: prices.cachedInput,
-      price_out: prices.output,
-    },
-    usage,
-  );

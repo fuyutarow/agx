@@ -312,9 +312,7 @@ function plainInvocation(argv: string[]): { cwd: string | undefined } | null {
 }
 
 // Loading cleye and the shared CLI wrapper costs more than the status read itself.
-const plain = plainInvocation(process.argv.slice(2));
-if (plain !== null) await emit(plain.cwd ?? process.cwd());
-else {
+async function parsedInvocation(): Promise<void> {
   const { cli: cleyeCli } = await import("cleye");
   const { standardCli } = await import("@agx/shared/cli.ts");
   const cli = standardCli(cleyeCli, pkg, () => process.argv.slice(2));
@@ -350,3 +348,7 @@ else {
     },
   );
 }
+
+const plain = plainInvocation(process.argv.slice(2));
+if (plain !== null) await emit(plain.cwd ?? process.cwd());
+else await parsedInvocation();

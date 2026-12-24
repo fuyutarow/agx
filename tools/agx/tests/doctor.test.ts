@@ -247,8 +247,7 @@ test("public doctor refreshes, publishes exact output, and status reads the owne
   ]);
   expect(exit, err).toBe(0);
   const status = jsonOf(z.object({ findings: DoctorResponse })).safeParse(out);
-  expect(status.success).toBe(true);
-  if (status.success) expect(status.data.findings).toStrictEqual(data);
+  expect(status).toStrictEqual({ success: true, data: { findings: data } });
 });
 
 for (const [name, body] of [
@@ -285,8 +284,7 @@ for (const [name, body] of [
     const parsed = jsonOf(z.object({ findings: DoctorResponse })).safeParse(
       status.stdout,
     );
-    expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.findings).toStrictEqual(data);
+    expect(parsed).toStrictEqual({ success: true, data: { findings: data } });
   });
 
 test("valid findings survive invalid JSONL from another member", async () => {
@@ -451,11 +449,10 @@ test("failed refresh retains last-good findings and reports the error through pu
   const parsed = jsonOf(
     z.object({ findings: DoctorResponse, poll_after_ms: z.number() }),
   ).safeParse(status.stdout);
-  expect(parsed.success).toBe(true);
-  if (parsed.success) {
-    expect(parsed.data.findings).toStrictEqual(bad);
-    expect(parsed.data.poll_after_ms).toBe(60000);
-  }
+  expect(parsed).toStrictEqual({
+    success: true,
+    data: { findings: bad, poll_after_ms: 60000 },
+  });
   await f.member("worker", "process.exitCode = 0;");
   const recovered = await f.run(["doctor", "--json", "--refresh"]);
   expect(recovered.exit, recovered.stderr).toBe(0);

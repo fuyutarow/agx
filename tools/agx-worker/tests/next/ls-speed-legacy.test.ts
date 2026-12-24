@@ -100,7 +100,7 @@ test("public ls hides malformed imports, counts them and normalizes moved report
       z.object({ summary: z.object({ hidden_legacy: z.number() }) }),
     ).safeParse(invoke("--json", "--summary").stdout.toString());
     expect(summary.success).toBe(true);
-    if (summary.success) expect(summary.data.summary.hidden_legacy).toBe(1);
+    expect(summary.data?.summary.hidden_legacy).toBe(1);
     expect(invoke("run-0", "--json").stdout.toString()).toContain(report);
     expect(
       invoke("--ticket", "ticket-0", "--latest", "--json").stdout.toString(),

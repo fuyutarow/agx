@@ -127,8 +127,10 @@ const markerText = (marker: {
   return marker.present ? "stale" : "absent";
 };
 
-const show = (value: unknown): string =>
-  typeof value === "string" ? value : (JSON.stringify(value) ?? "undefined");
+const show = (value: unknown): string => {
+  if (value === undefined) return "undefined";
+  return typeof value === "string" ? value : JSON.stringify(value);
+};
 
 const NOT_SET = "(not set)";
 /** The repository has no `route.allow`, so the user policy (L3) decides the routes. */

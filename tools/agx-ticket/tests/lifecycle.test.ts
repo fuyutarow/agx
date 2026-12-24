@@ -504,72 +504,75 @@ test("retired repository overrides fail with exit 2 even when empty or paired wi
   }
 });
 
+type Fixture = Awaited<ReturnType<typeof fixture>>;
+async function commitTrunkFile(
+  f: Fixture,
+  name: string,
+  text: string,
+  description: string,
+) {
+  await writeFile(join(f.repo, name), text);
+  expect((await f.run(["jj", "commit", "-m", description])).code).toBe(0);
+  expect(
+    (await f.run(["jj", "bookmark", "set", "main", "-r", "@-"])).code,
+  ).toBe(0);
+}
+async function expectDoctorRefusal(f: Fixture, message: string) {
+  await f.register("repo", f.repo);
+  const doctor = await f.run([bun, cli, "doctor", "--quiet"], f.repo, {});
+  expect(doctor.code, doctor.err).toBe(1);
+  expect(doctor.err).toBe("");
+  expect(doctor.out).toContain(message);
+}
+async function expectCommandRefusal(
+  f: Fixture,
+  args: string[],
+  message: string,
+) {
+  const result = await f.tkt(args);
+  expect(result.code, result.err).toBe(2);
+  expect(result.err.trim().split("\n")).toHaveLength(1);
+  expect(result.err).toContain(message);
+  expect(result.out).toBe("");
+  return result;
+}
 // measured 7966ms on alpha 1.22.5 under host load
 test.each([
   {
-    name: "retired file",
-    policy: undefined,
-    legacy: true,
-    message: ".agx.toml is retired; rename it:",
-  },
-  {
     name: "absolute L1 tickets",
     policy: 'schema = 1\ntickets = "/absolute"\n',
-    legacy: false,
     message: "agx/repos/",
   },
   {
     name: "unknown key",
     policy: "schema = 1\nunknown = true\n",
-    legacy: false,
     message: "unknown",
   },
   {
     name: "missing schema",
     policy: 'tickets = "tickets"\n',
-    legacy: false,
     message: "schema",
   },
-])(
-  "configuration errors exit 2: $name",
-  async ({ policy, legacy, message }) => {
-    const f = await fixture();
-    if (policy !== undefined) {
-      await writeFile(join(f.repo, "agx.toml"), policy);
-      expect((await f.run(["jj", "commit", "-m", "Invalid policy"])).code).toBe(
-        0,
-      );
-      expect(
-        (await f.run(["jj", "bookmark", "set", "main", "-r", "@-"])).code,
-      ).toBe(0);
-    }
-    if (legacy) {
-      await writeFile(join(f.repo, ".agx.toml"), "");
-      expect(
-        (await f.run(["jj", "commit", "-m", "Retired trunk policy"])).code,
-      ).toBe(0);
-      expect(
-        (await f.run(["jj", "bookmark", "set", "main", "-r", "@-"])).code,
-      ).toBe(0);
-    }
-    await f.register("repo", f.repo);
-    const doctor = await f.run([bun, cli, "doctor", "--quiet"], f.repo, {});
-    expect(doctor.code, doctor.err).toBe(1);
-    expect(doctor.err).toBe("");
-    expect(doctor.out).toContain(message);
-    for (const args of [["new", "refused"], ["ls"], ["gc"]]) {
-      const result = await f.tkt(args);
-      expect(result.code, result.err).toBe(2);
-      expect(result.err.trim().split("\n")).toHaveLength(1);
-      expect(result.err).toContain(message);
-      expect(result.out).toBe("");
-      if (legacy)
-        expect(result.err.trim()).toBe(
-          `${f.repo}/.agx.toml is retired; rename it: mv .agx.toml agx.toml (machine-local absolute paths go in $XDG_CONFIG_HOME/agx/repos/<name>.toml (default ~/.config/agx/repos/<name>.toml) with root = ${JSON.stringify(f.repo)})`,
-        );
-    }
-  },
-);
+])("configuration errors exit 2: $name", async ({ policy, message }) => {
+  const f = await fixture();
+  await commitTrunkFile(f, "agx.toml", policy, "Invalid policy");
+  await expectDoctorRefusal(f, message);
+  for (const args of [["new", "refused"], ["ls"], ["gc"]])
+    await expectCommandRefusal(f, args, message);
+});
+
+test("a retired .agx.toml exits 2 and names the rename and the repos file", async () => {
+  const f = await fixture();
+  await commitTrunkFile(f, ".agx.toml", "", "Retired trunk policy");
+  const message = ".agx.toml is retired; rename it:";
+  await expectDoctorRefusal(f, message);
+  for (const args of [["new", "refused"], ["ls"], ["gc"]]) {
+    const result = await expectCommandRefusal(f, args, message);
+    expect(result.err.trim()).toBe(
+      `${f.repo}/.agx.toml is retired; rename it: mv .agx.toml agx.toml (machine-local absolute paths go in $XDG_CONFIG_HOME/agx/repos/<name>.toml (default ~/.config/agx/repos/<name>.toml) with root = ${JSON.stringify(f.repo)})`,
+    );
+  }
+});
 
 test("doctor retains retired configuration and healthy repository findings together", async () => {
   const f = await fixture();

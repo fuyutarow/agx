@@ -14,7 +14,7 @@ test("unset repository override reads strict L2 config; an override bypasses it"
   await mkdir(join(configHome, "agx/repos"), { recursive: true });
   await writeFile(join(configHome, "agx/repos/example.toml"), "schema = 42\n");
   const source = `import { doctorInventory } from ${JSON.stringify(join(import.meta.dir, "../src/doctor.ts"))}; const result = await doctorInventory(process.argv[1]); console.log(JSON.stringify(result.isOk() ? { ok: true, value: result.value } : { ok: false, error: result.error.message }));`;
-  for (const root of [undefined, join(scratch, "empty")]) {
+  const inventoryWith = async (root: string | undefined) => {
     const child = Bun.spawn([process.execPath, "-e", source, scratch], {
       env: {
         ...subprocessEnvironment({
@@ -34,12 +34,15 @@ test("unset repository override reads strict L2 config; an override bypasses it"
       new Response(child.stderr).text(),
       child.exited,
     ]);
-    expect(code, err).toBe(0);
-    if (root === undefined) {
-      expect(out).toContain('"ok":false');
-      expect(out).toContain("example.toml");
-    } else expect(out.trim()).toBe('{"ok":true,"value":[]}');
-  }
+    return { out, err, code };
+  };
+  const unset = await inventoryWith(undefined);
+  expect(unset.code, unset.err).toBe(0);
+  expect(unset.out).toContain('"ok":false');
+  expect(unset.out).toContain("example.toml");
+  const overridden = await inventoryWith(join(scratch, "empty"));
+  expect(overridden.code, overridden.err).toBe(0);
+  expect(overridden.out.trim()).toBe('{"ok":true,"value":[]}');
 });
 
 test("retired repository overrides fail with exit 2 even when empty or paired with the replacement", async () => {

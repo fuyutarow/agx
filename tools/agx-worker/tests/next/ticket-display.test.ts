@@ -77,7 +77,7 @@ test("human ls and wait prefix the recorded slug; JSON and doctor JSONL retain m
     await invoke(["ls", "--json"]),
   );
   expect(rows.success).toBe(true);
-  if (rows.success) expect(rows.data[0]?.ticket).toBe("model-layer");
+  expect(rows.data?.[0]?.ticket).toBe("model-layer");
   const finding = jsonOf(DoctorRecord).safeParse(
     (await invoke(["doctor"])).trim(),
   );

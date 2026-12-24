@@ -206,17 +206,17 @@ test("real ls JSON projects cumulative counts, source precedence, unknowns and s
     "vendor-ended",
   );
   const selected = parseRows(invoke(root, state, "current"));
-  if (current === undefined) expect.unreachable("fixture has no current run");
-  expect(selected).toStrictEqual([current]);
+  expect(selected).toHaveLength(1);
+  expect(selected[0]).toStrictEqual(current);
   const waited = parseRows(invoke(root, state, "ended", "--wait"));
   const ended = rows.find((row) => row.id === "ended");
-  if (ended === undefined) expect.unreachable("fixture has no ended run");
-  expect(waited).toStrictEqual([ended]);
+  expect(waited).toHaveLength(1);
+  expect(waited[0]).toStrictEqual(ended);
   const summary = jsonOf(z.object({ runs: z.array(rowSchema) })).safeParse(
     invoke(root, state, "--summary", "--workspace", root),
   );
   expect(summary.success).toBe(true);
-  if (summary.success) expect(summary.data.runs).toStrictEqual(rows);
+  expect(summary.data?.runs).toStrictEqual(rows);
 });
 
 test("running JSON exposes live counters and explains unknown progress and usage", async () => {

@@ -25,7 +25,7 @@ export function requireJjTemplateVersion(
     }),
   );
   const result = probe.isOk() ? probe.value : undefined;
-  const found = (result?.stdout?.toString() ?? "")
+  const found = (result?.stdout.toString() ?? "")
     .trim()
     .replaceAll(/[\r\n]+/gu, " ");
   const match = /^jj (\d+)\.(\d+)\.(\d+)/u.exec(found);

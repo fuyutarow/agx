@@ -35,7 +35,6 @@ const PUBLISHED_TASK_DURATION_BUDGET_RATIO = 0.6;
 
 export const fitsPublishedTimeBox = (row: Choice, timeoutS: number): boolean =>
   row.aa_time_per_task_s !== undefined &&
-  row.aa_time_per_task_s !== null &&
   row.aa_time_per_task_s <= timeoutS * PUBLISHED_TASK_DURATION_BUDGET_RATIO;
 
 const apiCovered = (row: Choice) => row.route === "claude-api";
@@ -502,14 +501,10 @@ export async function route(
   if (candidates.length === 0) {
     const allowed = roster.auto.routes;
     const unpublished = availableCandidates
-      .filter(
-        (row) =>
-          row.aa_time_per_task_s === undefined ||
-          row.aa_time_per_task_s === null,
-      )
+      .filter((row) => row.aa_time_per_task_s === undefined)
       .map((row) => row.id);
     const tooSlow = availableCandidates.flatMap((row) =>
-      row.aa_time_per_task_s === undefined || row.aa_time_per_task_s === null
+      row.aa_time_per_task_s === undefined
         ? []
         : [`${row.id} (${row.aa_time_per_task_s} s)`],
     );

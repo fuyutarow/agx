@@ -67,11 +67,7 @@ export async function runStep(
       }
     }),
   );
-  if (
-    options.input !== undefined &&
-    child.stdin !== null &&
-    child.stdin !== undefined
-  ) {
+  if (options.input !== undefined && child.stdin !== undefined) {
     const stdin = child.stdin;
     const input = options.input;
     void (async () => {
@@ -104,7 +100,7 @@ export async function runStep(
   clearTimeout(timer);
   signal.removeEventListener("abort", expired);
   // Never await cleanup on the same possibly stuck handle that caused the deadline.
-  for (const reader of readers) void reader?.cancel().catch(() => {});
+  for (const reader of readers) void reader.cancel().catch(() => {});
   void drains.catch(() => {});
   if (result.isErr()) child.kill("SIGKILL");
   child.unref();

@@ -612,11 +612,8 @@ test.todo(
       for (let index = 0; index < 5; index++)
         await addWorkspace(f, `count-${index}`);
       const realJj = Bun.which("jj");
-      expect(realJj).not.toBeNull();
-      if (realJj === null) {
-        expect(realJj, "jj is required for this fixture").not.toBeNull();
-        return;
-      }
+      expect(realJj, "jj is required for this fixture").not.toBeNull();
+      if (realJj === null) return;
       const calls = join(f.root, "jj-calls.log");
       f.env["JJ_CALL_LOG"] = calls;
       await Bun.write(
@@ -667,20 +664,8 @@ test.todo(
       const realRip = Bun.which("rip");
       expect(realJj).not.toBeNull();
       expect(realRip).not.toBeNull();
-      if (realJj === null) {
-        expect(
-          realJj,
-          "jj and rip are required for this fixture",
-        ).not.toBeNull();
-        return;
-      }
-      if (realRip === null) {
-        expect(
-          realRip,
-          "jj and rip are required for this fixture",
-        ).not.toBeNull();
-        return;
-      }
+      if (realJj === null) return;
+      if (realRip === null) return;
       const events = join(f.root, "lock-events.log");
       const lock = join(f.root, "project.ws.lock");
       f.env["WS_LOCK_EVENTS"] = events;

@@ -15,7 +15,7 @@ test.each([
       XDG_CACHE_HOME: "/xdg-cache",
       UV_CACHE_DIR: "uv-cache",
     },
-    resolve("uv-cache"),
+    resolve(process.cwd(), "uv-cache"),
   ],
 ])(
   "uv cache is shared by the worker environment and writable roots",

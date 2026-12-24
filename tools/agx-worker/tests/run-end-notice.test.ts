@@ -244,8 +244,7 @@ test("run end notice: the default budget leaves tens of seconds over a relay tur
     parentPid: 1,
   });
   expect(parsedResult.success).toBe(true);
-  if (parsedResult.success)
-    expect(parsedResult.data.deadlineMs).toBeGreaterThanOrEqual(60_000);
+  expect(parsedResult.data?.deadlineMs).toBeGreaterThanOrEqual(60_000);
 });
 
 test("run end notice: a sender that accepts after 3 s is recorded accepted", async () => {

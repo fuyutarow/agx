@@ -302,9 +302,7 @@ export async function loadRoster(
           : { as_of_cost: catalog.as_of_cost }),
         auto: {
           routes: allow,
-          ...(policy.route.on_window_exhausted === undefined
-            ? {}
-            : { on_window_exhausted: policy.route.on_window_exhausted }),
+          on_window_exhausted: policy.route.on_window_exhausted,
           max_task_chars: policy.route.max_task_chars,
           timeout_ms: policy.route.timeout_ms,
           pick_temperature: policy.route.pick_temperature,

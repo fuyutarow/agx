@@ -4,6 +4,7 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadRoster } from "#src/roster/index.ts";
+import { errorOf } from "@agx/shared/test-result.ts";
 
 const example = await readFile(
   new URL("../../src/roster/policy.example.toml", import.meta.url),
@@ -35,10 +36,8 @@ for (const [key, line] of cases)
       await writeFile(path, example.replace(line, ""));
       const result = await loadRoster({ policyPath: path, repoRoot: root });
       expect(result.isOk()).toBe(false);
-      if (result.isErr()) {
-        expect(result.error.message).toContain(key);
-        expect(result.error.message).toContain("example:");
-      }
+      expect(errorOf(result)?.message).toContain(key);
+      expect(errorOf(result)?.message).toContain("example:");
     }
   });
 test("complete example loads; absent policy fails", async () => {
@@ -58,9 +57,7 @@ test("complete example loads; absent policy fails", async () => {
       repoRoot: root,
     });
     expect(absent.isOk()).toBe(false);
-    if (absent.isErr()) {
-      expect(absent.error.message).toContain("absent");
-      expect(absent.error.message).toContain("policy.example.toml");
-    }
+    expect(errorOf(absent)?.message).toContain("absent");
+    expect(errorOf(absent)?.message).toContain("policy.example.toml");
   }
 });

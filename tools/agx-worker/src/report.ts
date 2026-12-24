@@ -189,7 +189,7 @@ const FENCE = /^```(?:json)?\s*\n([\s\S]*?)\n```$/u;
 const originalExitText = (exit: unknown): string => {
   if (typeof exit === "string") return exit;
   if (exit === undefined) return "(missing)";
-  return JSON.stringify(exit) ?? "(unserializable)";
+  return JSON.stringify(exit);
 };
 
 /** Preserve a reported nonnumeric exit as text while keeping the report readable. */

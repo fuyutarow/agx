@@ -179,7 +179,7 @@ export async function reclaimRuns(
       run.ended_at === null ||
       run.judgment === null ||
       !(
-        parseInstant(run.ended_at ?? "")
+        parseInstant(run.ended_at)
           .map((instant) => instant.epochMilliseconds)
           .unwrapOr(Infinity) < cutoff
       )

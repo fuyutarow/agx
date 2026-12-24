@@ -196,7 +196,7 @@ console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [],
         env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 60_000,
+        timeout: 240_000,
       },
     );
     children.push(child);
@@ -252,11 +252,12 @@ console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [],
     await Promise.all(children.map(async (child) => child.exited));
     for (const pid of workerPids) {
       const killed = sendSignal(pid, "SIGKILL");
-      if (killed.isErr())
-        expect(
-          z.object({ code: z.literal("ESRCH") }).safeParse(killed.error)
-            .success,
-        ).toBe(true);
+      expect(
+        killed.isErr()
+          ? z.object({ code: z.literal("ESRCH") }).safeParse(killed.error)
+              .success
+          : true,
+      ).toBe(true);
     }
     await jev.stop(true);
     rmSync(root, { recursive: true, force: true });

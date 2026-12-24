@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
 import { loadRoster } from "#src/roster/load.ts";
-import { jsonOf, z } from "@agx/shared/zod.ts";
+import { errorOf } from "@agx/shared/test-result.ts";
+import { z } from "@agx/shared/zod.ts";
+import { decodedJson } from "#tests/decode.ts";
 
 const catalogPath = join(import.meta.dir, "../../src/roster/catalog.toml");
 const examplePath = join(
@@ -32,15 +34,12 @@ describe("roster loader", () => {
   test("default may be omitted and is omitted from JSON", async () => {
     const example = await readFile(examplePath, "utf8");
     const result = await withPolicy(example);
-    expect(result.isOk()).toBe(true);
-    if (result.isOk()) {
-      const serialized = jsonOf(z.record(z.string(), z.unknown())).safeParse(
-        JSON.stringify(result.value.roster),
-      );
-      expect(serialized.success).toBe(true);
-      if (serialized.success)
-        expect(serialized.data).not.toHaveProperty("default");
-    }
+    const roster = result.unwrap("the shipped policy example loads").roster;
+    const serialized = decodedJson(
+      z.record(z.string(), z.unknown()),
+      JSON.stringify(roster),
+    );
+    expect(serialized).not.toHaveProperty("default");
   });
 
   test("exclude removes a catalog row", async () => {
@@ -48,11 +47,10 @@ describe("roster loader", () => {
     const result = await withPolicy(
       example.replace("exclude = []", 'exclude = ["luna-low"]'),
     );
-    expect(result.isOk()).toBe(true);
-    if (result.isOk())
-      expect(
-        result.value.roster.choice.some((row) => row.id === "luna-low"),
-      ).toBe(false);
+    const roster = result.unwrap(
+      "a policy that excludes luna-low loads",
+    ).roster;
+    expect(roster.choice.some((row) => row.id === "luna-low")).toBe(false);
   });
 
   test("unknown policy keys are rejected", async () => {
@@ -73,9 +71,8 @@ describe("roster loader", () => {
     const example = await readFile(examplePath, "utf8");
     expect(example).not.toMatch(/^default\s*=/mu);
     const result = await withPolicy(example);
-    expect(result.isOk()).toBe(true);
-    if (result.isOk())
-      expect(Object.hasOwn(result.value.roster, "default")).toBe(false);
+    const roster = result.unwrap("the shipped policy example loads").roster;
+    expect(Object.hasOwn(roster, "default")).toBe(false);
   });
 
   test.each(['"luna-high"', '"missing-row"', '""'])(
@@ -86,8 +83,7 @@ describe("roster loader", () => {
         example.replace("[route]\n", `[route]\ndefault = ${value}\n`),
       );
       expect(result.isOk()).toBe(false);
-      if (result.isErr())
-        expect(result.error.message).toContain("route.default was removed");
+      expect(errorOf(result)?.message).toContain("route.default was removed");
     },
   );
 
@@ -107,9 +103,9 @@ describe("roster loader", () => {
         'allow = ["claude-session"]',
       ),
     );
-    expect(result.isOk()).toBe(true);
-    if (result.isOk())
-      expect(result.value.roster.auto.routes).toStrictEqual(["claude-session"]);
+    expect(
+      result.unwrap("a claude-session allow loads").roster.auto.routes,
+    ).toStrictEqual(["claude-session"]);
   });
 
   test("excluding a row removes it without a default to repair", async () => {
@@ -117,10 +113,9 @@ describe("roster loader", () => {
     const result = await withPolicy(
       example.replace("exclude = []", 'exclude = ["luna-high"]'),
     );
-    expect(result.isOk()).toBe(true);
-    if (result.isOk())
-      expect(
-        result.value.roster.choice.some((row) => row.id === "luna-high"),
-      ).toBe(false);
+    const roster = result.unwrap(
+      "a policy that excludes luna-high loads",
+    ).roster;
+    expect(roster.choice.some((row) => row.id === "luna-high")).toBe(false);
   });
 });

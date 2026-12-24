@@ -11,7 +11,8 @@ const report = {
   open: [],
   for_coordinator: [],
 };
-if (mode !== "no-change") writeFileSync("work.txt", `changed by ${mode}\n`);
+if (mode !== "no-change")
+  writeFileSync(join(process.cwd(), "work.txt"), `changed by ${mode}\n`);
 if (mode === "killed-bound") await Bun.sleep(120_000);
 let receipt: unknown = report;
 if (mode === "string-wrapped")

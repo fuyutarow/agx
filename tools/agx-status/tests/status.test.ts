@@ -8,6 +8,7 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises";
+import { tmpdir as stateTmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
@@ -248,7 +249,6 @@ test("CLI leaves the state directory unchanged", async () => {
 });
 
 import * as stateFs from "node:fs/promises";
-import { tmpdir as stateTmpdir } from "node:os";
 import { stateDir as resolvedStateDir, stateRefusal } from "#src/state-dir.ts";
 
 test("single state directory precedence and startup refusals preserve data", async () => {

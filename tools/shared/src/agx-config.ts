@@ -179,10 +179,18 @@ const failure = (message: string) =>
   );
 /** A file the configuration needs could not be read. */
 const unreadable = (error: PathError) => failure(error.message);
-const configValue = (value: unknown): string =>
+const retired = (root: string) =>
+  failure(
+    `${join(root, ".agx.toml")} is retired; rename it: mv .agx.toml agx.toml (machine-local absolute paths go in $XDG_CONFIG_HOME/agx/repos/<name>.toml (default ~/.config/agx/repos/<name>.toml) with root = ${JSON.stringify(root)})`,
+  );
+
+// The lib types JSON.stringify as string; it returns undefined for undefined and functions.
+const jsonIfAny = (value: unknown): string | undefined =>
   JSON.stringify(value, (_key, item: unknown) =>
     typeof item === "bigint" ? `${item}n` : item,
-  ) ?? String(value);
+  );
+const configValue = (value: unknown): string =>
+  jsonIfAny(value) ?? String(value);
 const configIssueMessage = (error: z.ZodError): string =>
   error.issues
     .flatMap((issue) => {
@@ -482,11 +490,6 @@ async function untrackedPolicy(
     source: UNTRACKED_POLICY_SOURCE,
   });
 }
-const retired = (root: string) =>
-  failure(
-    `${join(root, ".agx.toml")} is retired; rename it: mv .agx.toml agx.toml (machine-local absolute paths go in $XDG_CONFIG_HOME/agx/repos/<name>.toml (default ~/.config/agx/repos/<name>.toml) with root = ${JSON.stringify(root)})`,
-  );
-
 /** Registered repositories are exactly the files in agx's machine-local L2 directory. */
 export async function listAgxRepos(): Promise<
   Result<
