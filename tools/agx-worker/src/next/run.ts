@@ -600,6 +600,8 @@ async function runUnguarded(flags: Flags): Promise<number> {
     return fatal("preflight did not resolve ticket and context");
   const timeoutMs = (ticket.timeout_s ?? 600) * 1000;
   const deadline = AbortSignal.timeout(timeoutMs);
+  // Asked, not read: the answer changes while the run waits.
+  const timeIsUp = (): boolean => deadline.aborted;
   const runStartedAt = performance.now();
   const actualUnit = await invocationUnitFor();
   const ticketName = ticket.name ?? basename(path, ".md");
@@ -655,7 +657,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
           kind: "selected",
           row: pinned.row,
         } satisfies CapacityRetryRouteResult);
-  if (deadline.aborted)
+  if (timeIsUp())
     return fatal("ticket time box expired before worker startup", 124);
   if (selectedRoute.kind === "exhausted")
     return fatal("no roster row satisfies the ticket's requirements", 2);
@@ -1292,7 +1294,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
     );
     if (
       timedOut ||
-      deadline.aborted ||
+      timeIsUp() ||
       workerReceipt.timed_out === true ||
       workerReceipt.outcome === "timeout" ||
       exit !== 0 ||
@@ -1328,6 +1330,12 @@ async function runUnguarded(flags: Flags): Promise<number> {
   };
   while (true) {
     if (!checkEnvironment()) break;
+    // Bun.spawn throws on a signal that has fired; the run would end without a record.
+    if (timeIsUp()) {
+      timedOut = true;
+      exit = 124;
+      break;
+    }
     attemptNumber += 1;
     activeProgressPath = join(
       runDir,
@@ -1378,7 +1386,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
         ? Promise.resolve("")
         : new Response(child.stdout).text();
     exit = await child.exited;
-    timedOut = deadline.aborted;
+    timedOut = timeIsUp();
     killWorker();
     activeChild = undefined;
     await reap();
@@ -1419,7 +1427,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
     const remainingMs = Math.floor(
       timeoutMs - (performance.now() - runStartedAt),
     );
-    if (deadline.aborted || remainingMs <= 0) {
+    if (timeIsUp() || remainingMs <= 0) {
       timedOut = true;
       exit = 124;
       break;
@@ -1439,7 +1447,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
       },
       { capacityRetry: true, timeoutMs: remainingMs },
     );
-    if (deadline.aborted) {
+    if (timeIsUp()) {
       timedOut = true;
       exit = 124;
       break;

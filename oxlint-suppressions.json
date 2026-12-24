@@ -121,7 +121,7 @@
       "count": 2
     },
     "typescript/no-unnecessary-condition": {
-      "count": 12
+      "count": 9
     },
     "unicorn/no-process-exit": {
       "count": 2

@@ -47,16 +47,33 @@ if (process.env.FEEDBACK_MODE === "capacity-refused") process.exitCode = 75;
 `,
   );
   const ticket = join(root, "ticket.md");
-  const command = mode === "long" ? "sleep 3; test -f fixed" : "test -f fixed";
+  const command =
+    mode === "long"
+      ? "touch verifying; until test -e deadline-expired; do sleep 0.1; done; test -f fixed"
+      : "test -f fixed";
   const preload = join(root, "deadline-preload.ts");
   await writeFile(
     preload,
-    `import { writeFileSync } from "node:fs";
+    // The ticket's time box ends at a step of the run, not after a number of seconds.
+    `import { existsSync, writeFileSync } from "node:fs";
 const original = AbortSignal.timeout;
+const start = globalThis.setInterval;
 AbortSignal.timeout = (ms) => {
-  const signal = original(ms === 60000 ? 2000 : ms);
-  if (ms === 60000) signal.addEventListener("abort", () => writeFileSync(process.env.FEEDBACK_DEADLINE_MARKER, "expired"));
-  return signal;
+  if (ms !== 60000) return original(ms);
+  const box = new AbortController();
+  if (process.env.FEEDBACK_MODE === "expired-at-start") {
+    // The run begins to watch progress right before it starts the worker.
+    globalThis.setInterval = (...args) => { box.abort(); return start(...args); };
+  } else {
+    const watch = start(() => {
+      if (!existsSync(process.env.FEEDBACK_VERIFYING)) return;
+      clearInterval(watch);
+      box.abort();
+      writeFileSync(process.env.FEEDBACK_DEADLINE_MARKER, "expired");
+    }, 10);
+    watch.unref();
+  }
+  return box.signal;
 };
 `,
   );
@@ -87,7 +104,9 @@ AbortSignal.timeout = (ms) => {
   const child = Bun.spawn(
     [
       process.execPath,
-      ...(mode === "long" ? ["--preload", preload] : []),
+      ...(["long", "expired-at-start"].includes(mode)
+        ? ["--preload", preload]
+        : []),
       "tools/agx-worker/src/next/cli.ts",
       "run",
       ticket,
@@ -111,11 +130,12 @@ AbortSignal.timeout = (ms) => {
         AGX_WORKER_BIN: worker,
         FEEDBACK_MODE: mode,
         FEEDBACK_DEADLINE_MARKER: join(root, "deadline-expired"),
+        FEEDBACK_VERIFYING: join(root, "verifying"),
         AGX_DISPATCHER_SESSION: "test-dispatcher",
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 55000,
+      timeout: 120_000,
     },
   );
   const [exit, stdout, stderr] = await Promise.all([
@@ -127,6 +147,7 @@ AbortSignal.timeout = (ms) => {
   if (mode === "refused-exit") expectedExit = 1;
   // contract.md: vendor capacity ends the run with exit 75, whatever stops the reroute.
   if (mode === "capacity-refused") expectedExit = 75;
+  if (mode === "expired-at-start") expectedExit = 124;
   expect(exit, stderr).toBe(expectedExit);
   const receipt = decodedJson(Receipt, stdout);
   const report = decodedJson(
@@ -137,10 +158,10 @@ AbortSignal.timeout = (ms) => {
     await readFile(
       join(root, "state", "runs", receipt.id, "calls.jsonl"),
       "utf8",
-    )
+    ).catch(() => "")
   )
-    .trim()
     .split("\n")
+    .filter(Boolean)
     .map((line) =>
       decodedJson(
         z.object({ args: z.array(z.string()), prompt: z.string() }),
@@ -229,6 +250,13 @@ test("first verify completes after the deadline", async () => {
   expect(calls).toHaveLength(1);
   expect(report.verify_rounds).toHaveLength(0);
   expect(ended?.verify).toMatchObject([{ exit: 0, kind: "passed" }]);
+});
+
+test("a time box that ends right before the worker starts is a timeout with a record", async () => {
+  const { receipt, calls, ended } = await exercise("expired-at-start");
+  expect(receipt.outcome).toBe("timeout");
+  expect(calls).toHaveLength(0);
+  expect(ended?.verify).toStrictEqual([]);
 });
 
 test("refused capacity reroute does not verify or resume", async () => {
