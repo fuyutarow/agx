@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { join } from "node:path";
 import { stat } from "node:fs/promises";
+import { physicalPath } from "@agx/shared/physical-path.ts";
 import { doctorSources } from "@agx/shared/doctor-aggregate.ts";
 import { parseInstant } from "@agx/shared/system.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
@@ -155,7 +156,8 @@ async function readActions(
   return { by_session: bySession, repository, land, why };
 }
 
-async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
+async function readStatus(env: NodeJS.ProcessEnv, directory: string) {
+  const cwd = await physicalPath(directory);
   const dir = stateDir(env);
   const paths = {
     current: join(dir, "current-runs.json"),

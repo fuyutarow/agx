@@ -1,5 +1,5 @@
 // `agx ws add` and `agx ws refresh`. Split from workspace.test.ts so that the gate runs the parts side by side.
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
   existsSync,
   mkdirSync,
@@ -25,8 +25,6 @@ import {
   wsDir,
   listing,
 } from "#tests/workspace-fixture.ts";
-
-setDefaultTimeout(60_000);
 
 describe("agx ws add", () => {
   test("JSON output stays machine readable through install chatter and reuse", async () => {

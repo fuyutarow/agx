@@ -149,11 +149,10 @@ test.each(["hang", "kill"] as const)(
     );
     expect(report.checks.map((c) => c.cmd)).toContain("true");
   },
-  120_000,
 );
 
 test("a worker's own final report is left as it wrote it", async () => {
   const run = await dispatch("report");
   expect(run.report).toMatchObject({ summary: "worker's own report" });
   expect(run.report).not.toHaveProperty("source");
-}, 100_000);
+});

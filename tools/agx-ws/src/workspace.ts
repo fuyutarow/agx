@@ -1456,7 +1456,40 @@ const RunRecord = z.looseObject({
 });
 export type RunRecord = z.output<typeof RunRecord>;
 
-/** Fail closed before effects; content equality and elapsed time are not judgments. */
+/** The runs whose judgment decides: the ends of the lineage, the newest of them when their start times can be read. */
+function decidingRuns(lineage: RunRecord[]): RunRecord[] {
+  // Continuations supersede their parents. Timestamps order unrelated runs, irrespective
+  // of the order returned by the inventory. Missing/invalid dates retain all candidates.
+  const parents = new Set(lineage.map((r) => r.continues));
+  const leaves = lineage.filter((r) => !parents.has(r.id));
+  const dates = leaves.map((r) =>
+    parseInstant(r.started_at ?? "")
+      .map((at) => at.epochMilliseconds)
+      .unwrapOr(Number.NaN),
+  );
+  return dates.every((date) => Number.isFinite(date))
+    ? leaves.filter((_, i) => dates[i] === Math.max(...dates))
+    : leaves;
+}
+
+const allRejectedIn = (runs: RunRecord[]): boolean =>
+  runs.every((run) => run.judgment?.decision === "reject");
+
+/** Time to judge or continue a run before its workspace can go. */
+const JUDGMENT_TIME_MS = 24 * 60 * 60 * 1000;
+const hadTimeForJudgment = (run: RunRecord): boolean =>
+  parseInstant(run.ended_at ?? "")
+    .map(
+      (at) =>
+        Temporal.Now.instant().epochMilliseconds - at.epochMilliseconds >
+        JUDGMENT_TIME_MS,
+    )
+    .unwrapOr(false);
+
+/**
+ * Why the runs keep the workspace, before anything looks at its content. A run that nobody judged in time no longer does:
+ * then the content decides, and work that is not on trunk still keeps it.
+ */
 function runRemovalReason(
   dir: string,
   records: RunRecord[],
@@ -1465,26 +1498,17 @@ function runRemovalReason(
   const live = lineage.find((r) => !TERMINAL_STATES.has(r.state));
   if (live !== undefined)
     return `live or continuing run ${live.id} (${live.state})`;
-  // Continuations supersede their parents. Timestamps order unrelated runs, irrespective
-  // of the order returned by the inventory. Missing/invalid dates retain all candidates.
-  const parents = new Set(lineage.map((r) => r.continues));
-  const leaves = lineage.filter((r) => !parents.has(r.id));
-  if (lineage.length > 0 && leaves.length === 0)
+  const deciding = decidingRuns(lineage);
+  if (lineage.length > 0 && deciding.length === 0)
     return "cyclic run lineage; keep";
-  const dates = leaves.map((r) =>
-    parseInstant(r.started_at ?? "")
-      .map((at) => at.epochMilliseconds)
-      .unwrapOr(Number.NaN),
+  const unjudged = deciding.find(
+    (run) =>
+      !["accept", "reject"].includes(run.judgment?.decision ?? "") &&
+      !hadTimeForJudgment(run),
   );
-  const latest = dates.every((date) => Number.isFinite(date))
-    ? leaves.filter((_, i) => dates[i] === Math.max(...dates))
-    : leaves;
-  for (const run of latest) {
-    const decision = run.judgment?.decision;
-    if (decision === "reject") continue;
-    if (decision !== "accept") return `run ${run.id} is unjudged; keep`;
-  }
-  return undefined;
+  return unjudged === undefined
+    ? undefined
+    : `run ${unjudged.id} is unjudged; keep`;
 }
 
 export async function removalGuard(
@@ -1496,18 +1520,16 @@ export async function removalGuard(
   if (records.isErr()) return records;
   const reason = runRemovalReason(dir, records.value);
   if (reason !== undefined) return refuse(reason);
-  if (
-    !lineageOf(records.value, realOr(dir)).some(
-      (r) => r.judgment?.decision === "accept",
-    )
-  )
+  const lineage = lineageOf(records.value, realOr(dir));
+  const accepted = lineage.some((r) => r.judgment?.decision === "accept");
+  if (!accepted && allRejectedIn(decidingRuns(lineage)))
     return Result.ok(undefined);
   const cfg = await readConfig(repo);
   if (cfg.isErr()) return cfg;
   const trunk = await landingTrunk(repo, cfg.value);
   if (trunk.isErr()) return trunk;
   if (trunk.value.commit === null)
-    return refuse("cannot judge accepted work without trunk");
+    return refuse("cannot tell without trunk whether the work has landed");
   const tip =
     forgottenCommit === undefined
       ? await jjOut(
@@ -1536,10 +1558,11 @@ export async function removalGuard(
   const work = await outstanding(repo, tipCommit, baseline);
   if (work.isErr()) return work;
   if (work.value.differing.length === 0) return Result.ok(undefined);
+  const judgment = accepted ? "accepted" : "unjudged";
   const pathReason =
     landedRecord === undefined
-      ? `accepted work has unlanded paths: ${work.value.differing.join(", ")}; land or reject it first`
-      : `accepted work has unlanded paths: ${work.value.differing.join(", ")}; recorded landed commit ${baseline}`;
+      ? `${judgment} work has unlanded paths: ${work.value.differing.join(", ")}; land or reject it first`
+      : `${judgment} work has unlanded paths: ${work.value.differing.join(", ")}; recorded landed commit ${baseline}`;
   return refuse(pathReason);
 }
 
@@ -2815,6 +2838,8 @@ async function classifyGc(
     Temporal.Now.instant().epochMilliseconds - 24 * 60 * 60 * 1000;
   const endedWithoutAcceptanceFor24h =
     !allRejected &&
+    // --abandoned discards work that was rejected, never work that nobody judged.
+    allRejectedIn(decidingRuns(lineage)) &&
     localRuns.length > 0 &&
     !lineage.some((record) => record.judgment?.decision === "accept") &&
     localRuns.every((record) => {
@@ -2953,12 +2978,14 @@ async function classifyGc(
       "broken",
       `cannot list tracked files of ${ws.target}: ${trackedFiles.error.message}`,
     );
+  const heldByTrunk = await commitFiles(repo, commits, trunk);
   const inventory = await untrackedContent(
     ws.dir,
     cfg.regenerable,
     Math.min(gcInventoryTimeoutMs(options), budget?.remainingMs ?? Infinity),
     resultDirs,
     trackedFiles.value,
+    heldByTrunk.unwrapOr(undefined),
   );
   const inventoryElapsed = performance.now() - inventoryStart;
   if (budget !== undefined) budget.remainingMs -= inventoryElapsed;
@@ -3174,6 +3201,7 @@ export async function classify(
   const cutoff = Temporal.Now.instant().epochMilliseconds - 24 * 60 * 60 * 1000;
   if (
     !allRejected &&
+    allRejectedIn(decidingRuns(lineage)) &&
     local.length > 0 &&
     !lineage.some((r) => r.judgment?.decision === "accept") &&
     local.every((r) => {
@@ -3412,12 +3440,45 @@ const TRACKED_COMPARISON_CONCURRENCY = 32;
 const isStore = (path: string): boolean =>
   path.split("/").some((part) => part === ".jj" || part === ".git");
 
+const fileObjects = new WeakMap<Map<string, JjTreeFile>, Set<string>>();
+/** The ids of the contents that a commit holds, whatever their paths. */
+function objectsOf(files: Map<string, JjTreeFile>): Set<string> {
+  const known = fileObjects.get(files);
+  if (known !== undefined) return known;
+  const objects = new Set(
+    [...files.values()]
+      .filter((file) => file.type === "file")
+      .map((file) => file.object),
+  );
+  fileObjects.set(files, objects);
+  return objects;
+}
+
+/** Whether trunk holds the same bytes, at any path: removing this copy loses nothing. */
+async function isHeldBy(objects: Set<string>, path: string): Promise<boolean> {
+  const held = await onPathAsync(path, async () => {
+    const info = await lstat(path);
+    if (!info.isFile() || info.size > MAX_PRESERVED_RESULT_BYTES) return false;
+    const bytes = await readFile(path);
+    return ["sha1", "sha256"].some((algorithm) =>
+      objects.has(
+        createHash(algorithm)
+          .update(`blob ${bytes.length}\0`)
+          .update(bytes)
+          .digest("hex"),
+      ),
+    );
+  });
+  return held.isOk() && held.value;
+}
+
 export async function untrackedContent(
   dir: string,
   regenerable: string[],
   timeoutMs = 10_000,
   resultDirs: string[] = [],
   trackedFiles?: Set<string> | Map<string, JjTreeFile>,
+  trunkFiles?: Map<string, JjTreeFile>,
 ): Promise<
   Result<
     {
@@ -3525,6 +3586,13 @@ export async function untrackedContent(
     if (
       resultDirs.length > 0 &&
       (await preservedResult(dir, path, resultDirs, deadline))
+    )
+      continue;
+    // Half of the time is for comparing; a file that nobody got to counts as untracked and keeps the workspace.
+    if (
+      trunkFiles !== undefined &&
+      performance.now() - startedAt < timeoutMs / 2 &&
+      (await isHeldBy(objectsOf(trunkFiles), join(dir, path)))
     )
       continue;
     untracked.push(path);

@@ -1,4 +1,4 @@
-import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import assert from "node:assert/strict";
 import {
   chmod,
@@ -15,8 +15,6 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { startFakeJev } from "#tests/fake-jev.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
-
-setDefaultTimeout(60000);
 
 const roots: string[] = [];
 afterEach(async () => {

@@ -1,4 +1,4 @@
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import {
   chmod,
   mkdir,
@@ -14,7 +14,6 @@ import { decodedJson } from "@agx/shared/decode.ts";
 import { z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-setDefaultTimeout(60_000);
 const scratch = await mkdtemp(join(tmpdir(), "tkt-lifecycle-"));
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true });
@@ -303,7 +302,7 @@ test("declared directory, all five states, dry-run exactly eligible and GC only 
       .map((n) => `${n}.md`)
       .toSorted(),
   );
-}, 46_000);
+});
 
 // measured 6077ms on alpha 1.22.5 under host load
 test("matching ticket metadata name, foreign repo exclusion, malformed agx fails closed", async () => {

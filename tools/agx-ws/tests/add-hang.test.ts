@@ -172,7 +172,7 @@ process.exitCode = code;`,
     checked.isOk(),
     checked.isOk() ? undefined : String(checked.error.cause),
   ).toBe(true);
-}, 90_000);
+});
 
 // The shared preload still injects retired configuration; isolate refusal tests.
 function stateTestEnv(): NodeJS.ProcessEnv {

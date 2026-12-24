@@ -1,4 +1,4 @@
-import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -18,8 +18,6 @@ import { route } from "#src/next/route.ts";
 import { routingEvents } from "#src/next/routing-events.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { decoded, decodedJson } from "#tests/decode.ts";
-
-setDefaultTimeout(60_000);
 
 const cliPath = new URL("../../src/next/cli.ts", import.meta.url).pathname;
 const examplePolicy = new URL(

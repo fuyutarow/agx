@@ -184,5 +184,4 @@ test.if(process.platform === "linux")(
         .catch(() => ""),
     ).not.toContain(`AGX_RUN_DIR=${runDir}`);
   },
-  90000,
 );

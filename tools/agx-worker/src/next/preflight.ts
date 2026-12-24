@@ -1,4 +1,5 @@
 import { Result } from "better-result";
+import { physicalPath } from "@agx/shared/physical-path.ts";
 import {
   CommandNotStarted,
   errorMessage,
@@ -336,7 +337,7 @@ export async function preflight(
     binding?.success === true &&
     ticket !== undefined &&
     binding.data.ticket === (ticket.name ?? basename(path, ".md")) &&
-    resolve(binding.data.workspace) === cwd
+    (await physicalPath(binding.data.workspace)) === cwd
       ? binding.data.id
       : undefined;
   for (const [index, glob] of (ticket?.writes ?? []).entries()) {

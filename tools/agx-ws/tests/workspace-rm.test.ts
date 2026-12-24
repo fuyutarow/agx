@@ -1,6 +1,6 @@
 // `agx ws rm`. Split from workspace.test.ts so that the gate runs the parts side by side.
 import { jsonOf, z } from "@agx/shared/zod.ts";
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { mkdir, chmod, unlink, symlink } from "node:fs/promises";
@@ -17,8 +17,6 @@ import {
   wsDir,
   symlinkTargets,
 } from "#tests/workspace-fixture.ts";
-
-setDefaultTimeout(60_000);
 
 describe("agx ws rm", () => {
   test("removes only the removed workspace's tracked and trusted mise entries", async () => {

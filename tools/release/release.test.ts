@@ -1,6 +1,6 @@
 import workspace from "#package.json" with { type: "json" };
 import { Result } from "better-result";
-import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import {
   cp,
   chmod,
@@ -39,8 +39,6 @@ import {
   fixtureRun,
   fixtureRun as run,
 } from "#tools/release/fixture-runner.ts";
-
-setDefaultTimeout(120_000);
 
 const build = async (pkg: string, target: string | undefined, root: string) =>
   productionBuild(pkg, target, root, run);
@@ -405,7 +403,7 @@ test("publish and machine survive a three-minute fake brew update", async () => 
     if (oldMode === undefined) delete process.env["RELEASE_TEST_GH_MODE"];
     else process.env["RELEASE_TEST_GH_MODE"] = oldMode;
   });
-}, 200_000);
+});
 
 test("brew update exceeding the old limit completes under the new limit", async () => {
   const f = await suiteFixture();
@@ -1454,7 +1452,7 @@ test("release contract: size", async () => {
     expect(version.exit, version.stderr).toBe(0);
     expect(version.stdout).toBe(`${name} ${info.value.version}\n`);
   }
-}, 600_000);
+});
 
 test("suite archive contains all commands with member versions and only its platform asset", async () => {
   const f = await suiteFixture();

@@ -227,7 +227,7 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
     capacity: 1,
     refused: 1,
   });
-}, 180_000);
+});
 
 test("workspace evidence detects added, deleted and edited files without counting preexisting dirt", () => {
   const root = scratch();
@@ -428,7 +428,7 @@ test("outcome contract: malformed only when the returned report is unreadable", 
       );
     }
   }
-}, 180_000);
+});
 
 test("outcome contract: a capacity reroute that finds a row continues on that row", async () => {
   const root = scratch();
@@ -493,7 +493,7 @@ test("outcome contract: a capacity reroute that finds a row continues on that ro
   if (!receipt.success) return;
   expect(receipt.data.rows).toHaveLength(2);
   expect(receipt.data.outcome).toBe("ok");
-}, 180_000);
+});
 
 test("outcome contract: only changes within writes count, so verification caches cannot make a run ok", () => {
   const cwd = scratch();

@@ -24,6 +24,7 @@ import {
   lstatSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statSync,
 } from "node:fs";
@@ -118,7 +119,8 @@ export type TestTmp = {
 /** Create the run parent (or join the inherited one) and this process's directory under it. */
 export function createTestTmp(
   env: Record<string, string | undefined> = process.env,
-  root: string = tmpdir(),
+  // Its one name: macOS reaches its temporary directory through a symlink, and tests compare paths as text.
+  root: string = realpathSync(tmpdir()),
 ): TestTmp {
   sweepStaleRuns(root);
   const inherited = env[RUN_DIR_ENV];
@@ -180,10 +182,9 @@ process.env["BUN_INSTALL_CACHE_DIR"] ??= join(homedir(), ".bun/install/cache");
 /**
  * How long one test may run before it counts as hung. It detects a stuck test and claims nothing
  * about speed: on a shared machine a test's wall time measures the machine's load. Speed is the
- * CPU budget that tools/test-run.ts judges. bunfig.toml carries the same number; a longer limit
- * is listed, with its reason, in tools/agx-worker/tests/timing-contract.json.
+ * not what a test promises, so no test or file states a limit of its own. bunfig.toml carries the same number.
  */
-export const HANG_DETECTION_MS = 30_000;
+export const HANG_DETECTION_MS = 300_000;
 underBunTest(() => {
   setDefaultTimeout(HANG_DETECTION_MS);
 });

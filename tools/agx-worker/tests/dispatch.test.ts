@@ -1124,7 +1124,7 @@ process.exit(1);
   expect(stderr).toContain("fixture slow check refusal");
   expect(stderr).toContain("check exit=2");
   expect(await Bun.file(f.unitArgs).exists()).toBe(false);
-}, 45_000);
+});
 
 test.each([
   ["foo-bar", false],
@@ -1339,7 +1339,6 @@ console.log(await Bun.file(${JSON.stringify(f.records)}).text());
       expect(await Bun.file(f.unitArgs).exists()).toBe(false);
     }
   },
-  60_000,
 );
 
 test.each(["check", "ls"])(
@@ -1508,7 +1507,7 @@ test("compiled dispatcher outside manager PATH pins its own executable", async (
     args.slice(args.indexOf("--") + 1, args.indexOf("--") + 3),
   ).toStrictEqual([executable, "run"]);
   expect(args).toContain(`--setenv=PATH=${f.env["PATH"]}`);
-}, 40_000);
+});
 
 test.each([false, true])(
   "dispatch passes resolved continuation sandbox and provenance (compiled=%s)",
@@ -1584,7 +1583,6 @@ test.each([false, true])(
       expect(args[args.indexOf("--sandbox-source") + 1]).toBe(item.source);
     }
   },
-  40_000,
 );
 
 test.each([undefined, ""])(

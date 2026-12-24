@@ -2,14 +2,7 @@ import { Result } from "better-result";
 import { waitUntil } from "@agx/shared/test-wait.ts";
 import { sendSignal } from "@agx/shared/system.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
-import {
-  afterAll,
-  afterEach,
-  expect,
-  test,
-  setDefaultTimeout,
-  spyOn,
-} from "bun:test";
+import { afterAll, afterEach, expect, test, spyOn } from "bun:test";
 import {
   appendFileSync,
   existsSync,
@@ -30,7 +23,6 @@ import {
 } from "#src/next/store.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-setDefaultTimeout(60_000);
 const temps = createTempTracker();
 afterAll(temps.assertRemoved);
 const cleanups: (() => Promise<void>)[] = [];
@@ -326,7 +318,7 @@ test("a live worker blocks both modes; another workspace and a run after complet
   expect((await independent.result).exit).toBe(0);
   expect((await f.launch().result).exit).toBe(0);
   expect(f.workers()).toHaveLength(3);
-}, 60_000);
+});
 
 test("simultaneous continuations admit exactly one worker and one started record", async () => {
   const f = await fixture();

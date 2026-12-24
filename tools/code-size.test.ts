@@ -60,4 +60,4 @@ test("live report reconciles and classifies every path", async () => {
     0,
   );
   expect(result.composition.total).toBe(rawCode);
-}, 70000);
+});

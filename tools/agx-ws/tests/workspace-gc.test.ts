@@ -1,5 +1,5 @@
 // `agx ws gc`: listing, jj workspace list and the local trunk. Split from workspace.test.ts so that the gate runs the parts side by side.
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { mkdir, chmod } from "node:fs/promises";
@@ -23,8 +23,6 @@ import {
   pathExists,
   gcRows,
 } from "#tests/workspace-fixture.ts";
-
-setDefaultTimeout(60_000);
 
 const rec = (path: string, slug: string, over: object) => ({
   id: `run-${slug}`,

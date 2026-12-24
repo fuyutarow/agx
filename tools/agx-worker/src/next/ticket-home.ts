@@ -1,4 +1,5 @@
 import { Result, TaggedError } from "better-result";
+import { physicalPath } from "@agx/shared/physical-path.ts";
 import { CommandNotStarted, errorMessage } from "@agx/shared/system.ts";
 import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -243,10 +244,9 @@ export async function ticketPlacement(
   path: string,
   ctx: { root: string; home: string },
 ) {
-  const physical = await realpath(path).catch(() => resolve(path));
+  const physical = await physicalPath(path);
   for (const home of [join(ctx.root, ".agents/tickets"), ctx.home]) {
-    const target = await realpath(home).catch(() => home);
-    if (inside(resolve(path), home) && inside(physical, target)) return null;
+    if (inside(physical, await physicalPath(home))) return null;
   }
   return `refused ticket path ${resolve(path)} is volatile or outside its home; declared home: ${ctx.home}; create a ticket with agx ticket new --repo ${ctx.root} <slug>`;
 }

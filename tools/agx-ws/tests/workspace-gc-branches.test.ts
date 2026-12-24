@@ -1,5 +1,5 @@
 // `agx ws gc` integration branches. Split from workspace.test.ts so that the gate runs the parts side by side.
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
@@ -23,8 +23,6 @@ import {
   wsDir,
   recFor,
 } from "#tests/workspace-fixture.ts";
-
-setDefaultTimeout(60_000);
 
 describe("gc integration branches", () => {
   test("GC preserves ended run results before removing a workspace", async () => {

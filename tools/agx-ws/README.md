@@ -85,11 +85,13 @@ Missing or foreign workspace directories are kept. Ordinary collection requires:
 2. **No live pid.** On Linux no process may have its cwd inside the directory (`/proc/*/cwd`); other
    platforms rely on agx state alone.
 3. **Run judgment permits removal.** Continuations supersede their parents. Latest leaf runs
-   are selected by timestamps; missing/invalid dates retain all leaves. Cycles and
-   unjudged leaves keep the workspace. Rejected leaves do not require acceptance.
+   are selected by timestamps; missing/invalid dates retain all leaves. Cycles keep the
+   workspace, and so does an unjudged leaf for 24 hours after its end. After that its content
+   decides like that of accepted work: only a workspace with nothing to lose goes, also with
+   `--abandoned`. Rejected leaves do not require acceptance.
    Acceptance permits collection when the current workspace content has landed; run-end commit
    reachability is not required after squash or rebase integration.
-4. **No irreplaceable disk content.** Before any removable verdict (including abandoned and land-temporary checkouts), GC compares a filesystem walk with jj's saved tracked-file inventory. It excludes `.jj`/`.git` metadata and regenerable paths. Any remaining untracked or ignored file keeps the workspace with `untracked content: N files (path, ...)`, naming up to five paths. The count includes symlinks and other non-directory entries; directory symlinks are never followed. Inventory read errors or timeouts yield `unknown`, prevent removal and make JSON/cache coverage `complete: false`. The jj listing and filesystem walk each have a 10-second deadline. The same guard runs again under the removal lock for every layout and collection mode.
+4. **No irreplaceable disk content.** Before any removable verdict (including abandoned and land-temporary checkouts), GC compares a filesystem walk with jj's saved tracked-file inventory. It excludes `.jj`/`.git` metadata and regenerable paths. An untracked file whose bytes trunk holds, at any path, does not count: nothing is lost with it. Any remaining untracked file keeps the workspace with `untracked content: N files (path, ...)`, naming up to five paths. The count includes symlinks and other non-directory entries; directory symlinks are never followed. Inventory read errors or timeouts yield `unknown`, prevent removal and make JSON/cache coverage `complete: false`. The jj listing and filesystem walk each have a 10-second deadline. The same guard runs again under the removal lock for every layout and collection mode.
 5. **Nothing unlanded.** Ordinary GC compares the current workspace working-copy commit chain against
    trunk content, including changesets consumed by a release and matching historical release
    snapshots. Recorded `end_commit` values do not retain obsolete content superseded by a

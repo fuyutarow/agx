@@ -1,4 +1,4 @@
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { chmodSync } from "node:fs";
 import {
   chmod,
@@ -16,7 +16,6 @@ import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-setDefaultTimeout(60_000);
 const scratch = await mkdtemp(join(tmpdir(), "ws-gc-lock-scope-"));
 const ws = join(import.meta.dir, "../src/ws.ts");
 const realJj = Bun.which("jj");
@@ -367,7 +366,7 @@ ${delegateJj}`,
   const collected = await gc;
   expect(collected.code, collected.err).toBe(0);
   expect(collected.out).not.toContain("classification holds store lock");
-}, 64000);
+});
 
 test("WS-GC-LOCK-SCOPE: waiting add gets the next turn after one removal; wait names holder and time", async () => {
   const f = await fixture(["a"]);

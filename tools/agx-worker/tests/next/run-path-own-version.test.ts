@@ -162,4 +162,4 @@ test("actual run passes its suite PATH to the worker and verify and records it",
     ).toBe("old-suite\n");
     expect(stderr).toContain("VERIFY exit=0 agx");
   }
-}, 60000);
+});

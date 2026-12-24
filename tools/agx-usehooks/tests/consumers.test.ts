@@ -182,7 +182,7 @@ test("a consumer broken on alpha is PRE-EXISTING; an added consumer error FAILs 
     f.config,
   );
   expect(realpathSync(f.link)).toBe(realpathSync(f.installed));
-}, 120_000);
+});
 
 for (const failing of ["base", "workspace", "both"]) {
   test(`a node launcher unavailable on ${failing} FAILs instead of claiming PRE-EXISTING`, async () => {
@@ -342,7 +342,7 @@ test("CLI --all checks every L2 consumer with no library diff; default still ski
   expect((await run(["--unknown"])).exit).toBe(1);
   expect((await run(["--__proto__"])).exit).toBe(2);
   expect((await run(["unexpected"])).exit).toBe(2);
-}, 120_000);
+});
 
 test("consumer resolution selects exactly L2 usehooks tables and propagates strict errors", async () => {
   const { resolveUsehooksConsumers } = await import("#src/check-consumers.ts");

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, afterEach, expect, test } from "bun:test";
 import {
   existsSync,
   mkdirSync,
@@ -15,8 +15,6 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { judgeRun } from "#src/next/run.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { createTempTracker } from "#tests/temp.ts";
-
-setDefaultTimeout(90_000);
 
 const temps = createTempTracker();
 afterAll(temps.assertRemoved);

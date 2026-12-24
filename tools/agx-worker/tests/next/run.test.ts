@@ -1029,7 +1029,7 @@ describe("agx-worker run", () => {
       "WARN ignored legacy ticket fields:",
     );
     // Four run subprocesses retain their own 10s limits; this case also checks judgment, listing and validation.
-  }, 60_000);
+  });
 
   test("worker contract: verify log keeps failures", async () => {
     const root = await scratch("next-verify-");

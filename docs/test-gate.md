@@ -18,7 +18,7 @@ time.
 
 ## Nothing hangs
 
-One test may run for 30 seconds (`HANG_DETECTION_MS` in `tools/shared/src/test-tmp.ts`, and the
+One test may run for 5 minutes (`HANG_DETECTION_MS` in `tools/shared/src/test-tmp.ts`, and the
 same number in `bunfig.toml`). The limit stops a stuck test. It claims nothing about speed.
 
 ## Speed is checked by counting operations, so far for four commands
@@ -60,6 +60,8 @@ that limit: the route-refusal test, an end-notice test and a public `ls` test. T
 wall clock also moved back about 1.06 seconds every 31.4 seconds.
 
 The limit became 30 seconds, and the 117 per-test limits of 30 seconds or less were removed.
+On 2026-12-24 it became 5 minutes, and the 65 longer limits went with the list that registered
+them: tests timed out on a machine with a load of 112, and nobody is promised how long a test takes.
 
 Measured with a load average between 6 and 21:
 
@@ -80,57 +82,6 @@ failures was a timeout.
 - `release`, "library tarball installs offline, imports and supplies checked public
   declarations": failed once after 10.6 seconds. Its output was not kept, so the cause is
   unknown. The runner now keeps the output of every failing file.
-
-## Limits above 30 seconds
-
-`tools/agx-worker/tests/timing-contract.json` lists every test with a longer limit, and a test
-checks the list against the sources. It holds 65 limits in 47 files. None has a written reason
-in that list; some have a comment at the test. They are, in seconds:
-
-| File                                                              | Limits              |
-| ----------------------------------------------------------------- | ------------------- |
-| `tools/agx-status/tests/published-equality.test.ts`               | 120                 |
-| `tools/agx-ticket/tests/gc-grammar.test.ts`                       | 60                  |
-| `tools/agx-ticket/tests/lifecycle.test.ts`                        | 46, 60              |
-| `tools/agx-usehooks/tests/consumers.test.ts`                      | 120, 120            |
-| `tools/agx-worker/tests/dispatch-ticket-repo.test.ts`             | 60, 60, 60, 60      |
-| `tools/agx-worker/tests/dispatch.test.ts`                         | 40, 120, 40, 45, 60 |
-| `tools/agx-worker/tests/ls-lock-busy.test.ts`                     | 60                  |
-| `tools/agx-worker/tests/next/check-readonly-needs-verify.test.ts` | 60                  |
-| `tools/agx-worker/tests/next/check-repo-commands.test.ts`         | 60                  |
-| `tools/agx-worker/tests/next/continue.test.ts`                    | 60                  |
-| `tools/agx-worker/tests/next/credits-unavailable.test.ts`         | 60                  |
-| `tools/agx-worker/tests/next/intake-floor.test.ts`                | 60                  |
-| `tools/agx-worker/tests/next/judge-lock.test.ts`                  | 40                  |
-| `tools/agx-worker/tests/next/ls-selector.test.ts`                 | 60                  |
-| `tools/agx-worker/tests/next/no-orphan.test.ts`                   | 120                 |
-| `tools/agx-worker/tests/next/outcome.test.ts`                     | 180, 180, 180       |
-| `tools/agx-worker/tests/next/route.test.ts`                       | 60                  |
-| `tools/agx-worker/tests/next/routing-brief.test.ts`               | 60                  |
-| `tools/agx-worker/tests/next/run-dir-bytes.test.ts`               | 60                  |
-| `tools/agx-worker/tests/next/run-path-own-version.test.ts`        | 60                  |
-| `tools/agx-worker/tests/next/run.test.ts`                         | 60                  |
-| `tools/agx-worker/tests/next/ticket-home.test.ts`                 | 60                  |
-| `tools/agx-worker/tests/next/workspace-lock.test.ts`              | 60, 60              |
-| `tools/agx-worker/tests/run-exits-after-end.test.ts`              | 90                  |
-| `tools/agx-worker/tests/run-lock-hold.test.ts`                    | 60                  |
-| `tools/agx-worker/tests/timeout-report.test.ts`                   | 120, 100            |
-| `tools/agx-worker/tests/verify-feedback.test.ts`                  | 60                  |
-| `tools/agx-worker/tests/verify-round-visible.test.ts`             | 60                  |
-| `tools/agx-ws/tests/add-failed-checkout.test.ts`                  | 60, 60              |
-| `tools/agx-ws/tests/add-hang.test.ts`                             | 90                  |
-| `tools/agx-ws/tests/agx-workspace-of.test.ts`                     | 60                  |
-| `tools/agx-ws/tests/gc-contract.test.ts`                          | 120                 |
-| `tools/agx-ws/tests/gc-grammar.test.ts`                           | 120                 |
-| `tools/agx-ws/tests/gc-progress.test.ts`                          | 60                  |
-| `tools/agx-ws/tests/gc-usecases.test.ts`                          | 90                  |
-| `tools/agx-ws/tests/landed-record.test.ts`                        | 90                  |
-| `tools/agx-ws/tests/lock-scope.test.ts`                           | 60, 64              |
-| `tools/agx-ws/tests/trunk-state.test.ts`                          | 60                  |
-| `tools/agx-ws/tests/workspace-*.test.ts` (six files)              | 60                  |
-| `tools/agx/tests/doctor.test.ts`                                  | 45                  |
-| `tools/code-size.test.ts`                                         | 70                  |
-| `tools/release/release.test.ts`                                   | 120, 550, 200, 600  |
 
 ## Claims that still use wall time
 

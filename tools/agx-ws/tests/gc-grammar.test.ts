@@ -10,7 +10,7 @@ const Envelope = z.object({
   broken: z.array(z.unknown()),
   complete: z.boolean(),
 });
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -29,7 +29,6 @@ const tabRows = (out: string) =>
     .trimEnd()
     .split("\n")
     .map((line) => line.split("\t"));
-setDefaultTimeout(120_000);
 const scratch = mkdtempSync(join(tmpdir(), "agx-ws-gc-contract-"));
 const wsCli = process.env["GC_WS_CLI"] ?? join(import.meta.dir, "../src/ws.ts");
 const jj = Bun.which("jj") ?? "jj";

@@ -3,7 +3,7 @@
 linker = "hoisted"
 
 [test]
-timeout = 30000
+timeout = 300000
 preload = ["./tools/test-tmp.ts"]
 
 # `bun fmt`. The style is Prettier's default.

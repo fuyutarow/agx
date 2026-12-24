@@ -93,4 +93,4 @@ test("preflight requires verify for read-only tickets and accepts a human oracle
   const writable = await invoke('["src/**"]', "");
   expect(writable.exit, writable.stderr).toBe(0);
   await server.stop(true);
-}, 60000);
+});

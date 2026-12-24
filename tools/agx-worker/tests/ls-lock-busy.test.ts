@@ -1,4 +1,4 @@
-import { afterAll, afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +6,6 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
-setDefaultTimeout(60_000);
 const temps = createTempTracker();
 afterAll(temps.assertRemoved);
 const holderCleanups: Array<() => Promise<void>> = [];

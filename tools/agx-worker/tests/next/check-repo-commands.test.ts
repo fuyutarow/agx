@@ -136,5 +136,4 @@ exec ${JSON.stringify(process.execPath)} ${JSON.stringify(resolve(join(import.me
         expect(dispatch.err).toContain("fixture stderr");
     }
   },
-  60000,
 );

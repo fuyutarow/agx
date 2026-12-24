@@ -163,4 +163,4 @@ test("intake refuses every launch entry before routing, logs hashes, and admits 
     violations: [],
   });
   expect(requests).toBe(1);
-}, 60_000);
+});

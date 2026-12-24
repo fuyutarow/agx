@@ -346,4 +346,4 @@ test("worker run measures its 300 MiB output and delivers the size notice", asyn
     .map((line) => decodeRecord(line));
   const send = calls.find((call) => call.command === "send");
   expect(send?.args[1]).toContain("300.0 MiB; largest subdirectory: artifacts");
-}, 60000);
+});

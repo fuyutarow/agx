@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, test } from "bun:test";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { append, flushRunPublications } from "#src/next/store.ts";
@@ -136,6 +136,9 @@ test("workspace publication reads no log bytes with a large unrelated history", 
   const opening = spyOn(fs, "openSync");
   const rows = await workspaceRuns(root, root);
   expect(rows.map((run) => run.id)).toStrictEqual(["run-0"]);
+  const linked = join(root, "linked");
+  await symlink(root, linked);
+  expect(await workspaceRuns(linked, root)).toStrictEqual(rows);
   expect(opening).not.toHaveBeenCalled();
 });
 

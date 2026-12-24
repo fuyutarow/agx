@@ -11,7 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, relative } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { parseNextTicket } from "#src/next/ticket.ts";
 import { ticketContext, treeRead } from "#src/next/ticket-home.ts";
@@ -73,6 +73,14 @@ test("new dispatch refuses nonconforming names with agx ticket new repair, witho
   const checked = await f.invoke(["check", valid]);
   expect(checked.exit, checked.err).toBe(0);
   expect(checked.out).toContain("ticket=arena-g3 ");
+  // The home is the same place when the repository is reached through a symlink.
+  const linked = `${f.root}-linked`;
+  await symlink(f.root, linked);
+  const through = await f.invoke([
+    "check",
+    join(linked, relative(f.root, valid)),
+  ]);
+  expect(through.exit, through.err).toBe(0);
   expect(
     await Bun.file(join(f.env.AGX_STATE_DIR, "records.jsonl")).exists(),
   ).toBe(true);
@@ -571,7 +579,7 @@ test("committed relative and absolute homes and the default home are accepted, i
   await writeFile(join(defaultHome, "default.md"), text());
   const fallback = await f.invoke(["check", join(defaultHome, "default.md")]);
   expect(fallback.exit, `${fallback.out}\n${fallback.err}`).toBe(0);
-}, 60000);
+});
 
 test("an uncommitted declaration and a symlink escaping the home cannot bypass placement", async () => {
   const f = await fixture();

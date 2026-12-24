@@ -144,7 +144,7 @@ test("default deadlines allow real-inventory durations and exit 1 findings", asy
       signal: null,
     });
   }
-}, 45000);
+});
 
 test("member deadline names tool, budget and signal even with last-good findings", async () => {
   await using f = await fixture();

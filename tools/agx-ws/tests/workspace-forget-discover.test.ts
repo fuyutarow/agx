@@ -1,5 +1,5 @@
 // forgetting unjudged workspaces and discovering repositories. Split from workspace.test.ts so that the gate runs the parts side by side.
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
@@ -15,12 +15,12 @@ import {
   stateTestEnv,
 } from "#tests/workspace-fixture.ts";
 
-setDefaultTimeout(60_000);
-
 describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
   for (const caller of ["gc", "rm"] as const) {
     for (const state of [
       "unjudged",
+      "unjudged-for-long",
+      "unjudged-for-long-pending",
       "accepted-pending",
       "accepted-landed",
       "rejected",
@@ -35,8 +35,8 @@ describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
           await jj(["log", "--no-graph", "-r", "main", "-T", "commit_id"], path)
         ).out.trim();
         let commit = main;
-        if (state === "accepted-pending") {
-          // Accepted content in the current working-copy chain must survive.
+        if (state.endsWith("-pending")) {
+          // Content in the current working-copy chain must survive.
           await Bun.write(join(dir, "pending.txt"), "unlanded\n");
           commit = (
             await jj(["log", "--no-graph", "-r", "@", "-T", "commit_id"], dir)
@@ -50,14 +50,21 @@ describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
             id: "latest",
             started_at: "2026-10-23T01:00:00Z",
             state: state === "running" ? "running" : "ended",
-            ended_at: "2020-01-01T00:00:00Z",
+            ended_at:
+              state === "unjudged"
+                ? Temporal.Now.instant().toString()
+                : "2020-01-01T00:00:00Z",
             outcome: "ok",
             workspace: dir,
             judgment: decision === undefined ? null : { decision },
             end_commit: commit,
           },
         ]);
-        const allowed = state === "accepted-landed" || state === "rejected";
+        const allowed = [
+          "accepted-landed",
+          "rejected",
+          "unjudged-for-long",
+        ].includes(state);
         let args = ["rm", "guarded"];
         if (caller === "gc")
           args = ["gc", "--apply", "--abandoned", "--include-unrecorded"];
@@ -78,6 +85,31 @@ describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
       });
     }
   }
+
+  test("untracked files keep a workspace unless trunk holds their content, at any path", async () => {
+    const path = await repo('trunk = "main"\n');
+    setRecords([]);
+    expect((await ws(["add", "results"], path)).code).toBe(0);
+    const dir = wsDir(path, "results");
+    // jj records no new file by itself here, as in a repository that turns that off.
+    await jj(
+      ["config", "set", "--repo", "snapshot.auto-track", "none()"],
+      path,
+    );
+    const landed = await Bun.file(join(path, "agx.toml")).text();
+    await Bun.write(join(dir, "outcome/copy.txt"), landed);
+    await Bun.write(join(dir, "outcome/only-here.txt"), "only here\n");
+    const args = ["gc", "--apply", "--grace-minutes", "0"];
+    const kept = await ws(args, path);
+    expect(kept.out).toContain(
+      "untracked content: 1 files (outcome/only-here.txt)",
+    );
+    expect(existsSync(dir)).toBe(true);
+    rmSync(join(dir, "outcome/only-here.txt"));
+    const collected = await ws(args, path);
+    expect(collected.code, collected.out + collected.err).toBe(0);
+    expect(existsSync(dir), collected.out).toBe(false);
+  });
 
   test("latest run wins regardless of inventory order; cwd and continuation links retain work", async () => {
     const path = await repo('trunk = "main"\n');

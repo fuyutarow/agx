@@ -528,7 +528,6 @@ test.each([false, true])(
       sandbox_source: "continued run",
     });
   },
-  60_000,
 );
 
 const Started = z.looseObject({

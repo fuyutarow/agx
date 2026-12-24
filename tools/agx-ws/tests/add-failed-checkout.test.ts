@@ -88,7 +88,7 @@ process.exitCode = code;`,
   })().finally(() => {
     rmSync(root, { recursive: true, force: true });
   });
-}, 60_000);
+});
 
 test("discard-broken removes missing checkout files but retains unsaved edits", async () => {
   expect(realJj).not.toBeNull();
@@ -207,4 +207,4 @@ process.exitCode = await child.exited;
   })().finally(() => {
     rmSync(root, { recursive: true, force: true });
   });
-}, 60_000);
+});

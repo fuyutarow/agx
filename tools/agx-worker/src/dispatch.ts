@@ -1,4 +1,5 @@
 import { Result, TaggedError } from "better-result";
+import { physicalPath } from "@agx/shared/physical-path.ts";
 import {
   errorMessage,
   onPathAsync,
@@ -737,7 +738,7 @@ export async function dispatch(options: {
     };
     if (recorded === undefined || recorded === "" || !isAbsolute(recorded))
       return refuse("missing absolute workspace path in run record");
-    workspace = resolve(recorded);
+    workspace = await physicalPath(recorded);
     if (options.ws !== undefined && basename(workspace) !== `ws_${options.ws}`)
       return refuse(
         `--ws ${options.ws} names a different workspace; omit --ws to continue`,
@@ -799,7 +800,7 @@ export async function dispatch(options: {
       );
       return 1;
     }
-    workspace = resolve(parsedWorkspace.data.workspace);
+    workspace = await physicalPath(parsedWorkspace.data.workspace);
   }
 
   if (previous?.state === "running") {

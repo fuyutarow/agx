@@ -74,7 +74,10 @@ test("repo and cwd identify the same repository and default to the current direc
   const reverse = await run(["--repo", repo, "--json"]);
   const equals = await run(["--json", `--repo=${repo}`]);
   const implicit = await run(["--json"]);
-  for (const result of [old, alias, reverse, equals, implicit]) {
+  const linked = join(root, "linked");
+  await symlink(repo, linked);
+  const through = await run(["--json", "--repo", linked]);
+  for (const result of [old, alias, reverse, equals, implicit, through]) {
     expect(result.exit).toBe(0);
     expect(result.stderr).toBe("");
     const actual = jsonOf(StatusSchema).safeParse(result.stdout);

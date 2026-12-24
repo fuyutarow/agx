@@ -18,6 +18,7 @@ import { hostname } from "node:os";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
+import { physicalPath } from "@agx/shared/physical-path.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { stableCommand, stableSelfCommand } from "#src/self-command.ts";
 import { legacyLandStatus } from "#src/state.ts";
@@ -174,9 +175,7 @@ const contextFor = async (path: string, cwd: string, ticket: NextTicket) => {
   // Placement belongs to the ticket repository; execution provenance belongs to
   // --cd, including a scratch directory with no repository or commit.
   const worker =
-    resolve(cwd) === repository.value.root
-      ? repository
-      : await ticketContext(cwd);
+    cwd === repository.value.root ? repository : await ticketContext(cwd);
   if (worker.isErr()) return fatal(worker.error.message);
   const ctx = {
     ...repository.value,
@@ -410,7 +409,7 @@ const runVerify = async (
 
 export async function check(flags: Flags): Promise<number> {
   const input = value(flags, "ticket");
-  const cwd = resolve(value(flags, "cd") ?? process.cwd());
+  const cwd = await physicalPath(value(flags, "cd") ?? process.cwd());
   if (input === undefined) return fatal("check requires positional TICKET", 2);
   const reference = await resolveTicketReference(input, process.cwd());
   if (reference.contextError !== undefined)
@@ -534,7 +533,7 @@ async function runUnguarded(flags: Flags): Promise<number> {
       2,
     );
   const input = value(flags, "ticket");
-  const cwd = resolve(value(flags, "cd") ?? process.cwd());
+  const cwd = await physicalPath(value(flags, "cd") ?? process.cwd());
   if (input === undefined) return fatal("run requires positional TICKET", 2);
   const reference = await resolveTicketReference(input, process.cwd());
   if (reference.contextError !== undefined)

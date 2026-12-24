@@ -1,4 +1,4 @@
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -8,8 +8,6 @@ import {
   append,
   flushRunPublications,
 } from "#src/next/store.ts";
-
-setDefaultTimeout(60_000);
 
 const roots: string[] = [];
 afterAll(async () => {

@@ -200,7 +200,7 @@ test("agx worker ls selects an id prefix and an exact ticket with newest last", 
   expect(ambiguousPrefix.stderr.toString()).toContain("run id candidates:");
   expect(ambiguousPrefix.stderr.toString()).toContain("run-ticket-extra");
   expect(ambiguousPrefix.stderr.toString().trim().split("\n")).toHaveLength(1);
-}, 60_000);
+});
 
 test("agx worker ls --latest selects a continued run and emits its outcome facts", () => {
   const root = fixture();

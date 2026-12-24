@@ -314,7 +314,7 @@ test("published facts answer the same JSON as the full-replay oracle", async () 
     success: true,
     data: expected.data,
   });
-}, 120_000);
+});
 
 // This machine's clock was measured to step back by a second every half minute, so a later write can carry an earlier time.
 test.each([

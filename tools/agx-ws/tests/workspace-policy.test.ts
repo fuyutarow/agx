@@ -1,5 +1,5 @@
 // trunk marker, untracked content and the shared [ws] policy. Split from workspace.test.ts so that the gate runs the parts side by side.
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
   existsSync,
   mkdirSync,
@@ -25,8 +25,6 @@ import {
   wsDir,
   brokenFixture,
 } from "#tests/workspace-fixture.ts";
-
-setDefaultTimeout(60_000);
 
 const writeL2 = async (path: string, name: string, policy: string) => {
   const directory = join(scratch, "config", "agx", "repos");

@@ -166,7 +166,7 @@ test("budget-limited runs advance and never remove deferred workspaces", async (
   ]);
   expect(small.code, small.err).toBe(0);
   expect(small.err).not.toContain("jj op_store is at least");
-}, 60000);
+});
 
 test("missing and corrupt state use path order", async () => {
   const isolated = { ...env, AGX_STATE_DIR: join(root, "isolated") };

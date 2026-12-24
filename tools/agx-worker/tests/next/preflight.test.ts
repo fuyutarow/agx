@@ -214,7 +214,15 @@ test("check and run report writes, home, mise, live workspace and premises toget
     AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
       .pathname,
   };
-  for (const command of ["check", "run"]) {
+  // The run holds the workspace whatever name the caller gives it.
+  const linked = `${root}-linked`;
+  await symlink(root, linked);
+  for (const [command, directory] of [
+    ["check", root],
+    ["check", linked],
+    ["run", root],
+    ["run", linked],
+  ] as const) {
     const child = Bun.spawn(
       [
         process.execPath,
@@ -222,7 +230,7 @@ test("check and run report writes, home, mise, live workspace and premises toget
         command,
         ticket,
         "--cd",
-        root,
+        directory,
       ],
       { env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000 },
     );

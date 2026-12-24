@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -8,10 +8,9 @@ import {
   resolve,
   sep,
 } from "node:path";
+import { physicalPath } from "@agx/shared/physical-path.ts";
 
 const text = async (path: string) => readFile(path, "utf8").catch(() => null);
-const canonical = async (path: string) =>
-  realpath(path).catch(() => resolve(path));
 const inside = (root: string, path: string) => {
   const tail = relative(root, path);
   return (
@@ -30,24 +29,24 @@ async function directoryStores(directory: string): Promise<string[]> {
     const pointer = /^gitdir:\s*(.+)$/mu
       .exec((await text(dotGit)) ?? "")?.[1]
       ?.trim();
-    const gitDir = await canonical(
+    const gitDir = await physicalPath(
       pointer === undefined ? dotGit : resolve(directory, pointer),
     );
     paths.push(gitDir);
     const common = (await text(join(gitDir, "commondir")))?.trim();
     if (common !== undefined)
-      paths.push(await canonical(resolve(gitDir, common)));
+      paths.push(await physicalPath(resolve(gitDir, common)));
   }
   if (jjStat !== null) {
     const pointer = jjStat.isFile() ? (await text(jj))?.trim() : undefined;
-    const repo = await canonical(
+    const repo = await physicalPath(
       pointer === undefined ? jj : resolve(dirname(jj), pointer),
     );
     paths.push(repo);
     // A git-backed jj repo writes the git directory its store names on every commit (git export).
     const gitTarget = (await text(join(repo, "store", "git_target")))?.trim();
     if (gitTarget !== undefined && gitTarget !== "")
-      paths.push(await canonical(resolve(repo, "store", gitTarget)));
+      paths.push(await physicalPath(resolve(repo, "store", gitTarget)));
   }
   return [...new Set(paths)];
 }
@@ -66,7 +65,7 @@ async function stores(cwd: string): Promise<string[]> {
 
 /** The VCS stores a workspace-write worker in `cwd` writes when it commits and that lie outside `cwd`. */
 export async function externalVcsStores(cwd: string): Promise<string[]> {
-  const root = await canonical(cwd);
+  const root = await physicalPath(cwd);
   return (await stores(root)).filter((path) => !inside(root, path));
 }
 
@@ -487,7 +486,7 @@ export async function inspectSandboxNeeds(
     )
       warn("user-systemd-bus", `${source}: ${command}`);
   }
-  const root = await canonical(cwd);
+  const root = await physicalPath(cwd);
   const allStores = await stores(root);
   const external = allStores.filter((path) => !inside(root, path));
   const evidence = [

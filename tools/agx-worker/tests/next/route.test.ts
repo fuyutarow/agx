@@ -3,14 +3,7 @@ import {
   recordRoutingRefusal,
   routingEvents,
 } from "#src/next/routing-events.ts";
-import {
-  afterEach,
-  describe,
-  expect,
-  setDefaultTimeout,
-  spyOn,
-  test,
-} from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, rmSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -30,9 +23,6 @@ import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 // Each route() reads the roster and usage state from disk; on a loaded host a
-// test with several picks exceeds the 5 s default.
-setDefaultTimeout(60_000);
-
 const RoutingRequest = z.looseObject({
   state: z.looseObject({
     task: z.string(),

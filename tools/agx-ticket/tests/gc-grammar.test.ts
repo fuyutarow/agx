@@ -5,7 +5,7 @@ const Envelope = z.object({
   broken: z.array(z.unknown()),
   complete: z.boolean(),
 });
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import {
   chmod,
   mkdir,
@@ -18,7 +18,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-setDefaultTimeout(60_000);
 const scratch = await mkdtemp(join(tmpdir(), "tkt-lifecycle-"));
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true });

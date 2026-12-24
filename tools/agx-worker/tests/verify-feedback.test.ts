@@ -1,4 +1,4 @@
-import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,8 +7,6 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { decodedJson } from "#tests/decode.ts";
 import { REPORT_INSTRUCTION } from "#src/report.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
-
-setDefaultTimeout(60000);
 
 const roots: string[] = [];
 afterEach(async () => {

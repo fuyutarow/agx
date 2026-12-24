@@ -27,7 +27,6 @@ import {
   mkdir,
   open,
   rename,
-  realpath,
   writeFile,
   stat as recordStat,
 } from "node:fs/promises";
@@ -380,6 +379,7 @@ function parseCompleteRecordLines(
   return { events: parsedEvents, lineCount: lines.length };
 }
 
+import { physicalPath } from "@agx/shared/physical-path.ts";
 import { stateDir } from "#src/state.ts";
 export { stateDir };
 export const recordPath = (root = stateDir()): string =>
@@ -587,13 +587,16 @@ export async function acquireWorkspaceLockUntilAvailable(
 export const runningWorkspaceRun = async (
   workspace: string,
   exceptId?: string,
-) =>
-  (await foldedRuns()).find(
-    (run) =>
-      run.id !== exceptId &&
-      run.state === "running" &&
-      resolve(run.workspace) === resolve(workspace),
+) => {
+  const wanted = await physicalPath(workspace);
+  const running = (await foldedRuns()).filter(
+    (run) => run.id !== exceptId && run.state === "running",
   );
+  const places = await Promise.all(
+    running.map(async (run) => physicalPath(run.workspace)),
+  );
+  return running.find((_, index) => places[index] === wanted);
+};
 
 /** The routing audit is written once, to routing.jsonl; a started record carries only its decision_id. */
 function withDecisionReference(
@@ -1314,10 +1317,11 @@ const workspacePublicationPath = (workspace: string, root: string) =>
 
 /** Only the selected workspace's full fold is read; the event log is stat'ed, never opened. */
 export async function workspaceRuns(
-  workspace: string,
+  named: string,
   root = stateDir(),
   malformed?: Record<string, unknown>[],
 ): Promise<ListedRun[]> {
+  const workspace = await physicalPath(named);
   const before = await recordIdentity(root);
   const publication = jsonOf(WorkspacePublication).safeParse(
     await Bun.file(workspacePublicationPath(workspace, root))
@@ -1347,8 +1351,7 @@ export async function workspaceRuns(
   const canonical = new Map(
     await Promise.all(
       [...new Set(runs.map((run) => run.workspace))].map(
-        async (path) =>
-          [path, await realpath(path).catch(() => resolve(path))] as const,
+        async (path) => [path, await physicalPath(path)] as const,
       ),
     ),
   );
@@ -1372,8 +1375,7 @@ async function publishWorkspaceRuns(
   const canonical = new Map(
     await Promise.all(
       [...new Set(cached.runs.map((run) => run.workspace))].map(
-        async (path) =>
-          [path, await realpath(path).catch(() => resolve(path))] as const,
+        async (path) => [path, await physicalPath(path)] as const,
       ),
     ),
   );

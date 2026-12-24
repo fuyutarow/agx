@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { appendFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,8 +11,6 @@ import {
 } from "#src/next/store.ts";
 import { judgeRun } from "#src/next/run.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
-
-setDefaultTimeout(40_000);
 
 const roots: string[] = [];
 const cli = resolve(import.meta.dir, "../../src/next/cli.ts");

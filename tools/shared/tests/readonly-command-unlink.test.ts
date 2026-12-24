@@ -66,5 +66,4 @@ process.exit(exit);
     expect(exit, err).toBe(0);
     expect(rest).toBe("success\n");
   },
-  90_000,
 );

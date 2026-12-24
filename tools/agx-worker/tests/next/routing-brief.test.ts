@@ -131,4 +131,4 @@ test("agx worker check sends the ticket verify line to Jev in the task text", as
   expect(task).toContain('writes: ["agx-smoke.result.txt"]');
   expect(task).toContain("outcome: Produce the smoke result");
   expect(task).toContain("refuted_by: the result file is empty or missing");
-}, 60000);
+});
