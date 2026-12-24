@@ -7,6 +7,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push replaces the run of an older one, or they would queue for the same macOS machines. A release commit has a group
+# of its own: release:publish also reads the run of the commit before it.
+concurrency:
+  group: test-${{ startsWith(github.event.head_commit.message, 'Release suite') && github.sha || github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     name: ${{ matrix.os }} ${{ matrix.run }}
