@@ -490,7 +490,7 @@ test("a folder without a run stays", async () => {
   const { path, dir } = await finished("alone");
   const alone = await ws(["store", "--apply"], path);
   expect(rowOf(alone.out, dir)[3], alone.out).toBe(
-    "no run is recorded here, and it changed less than 24 h ago",
+    "no run is recorded here, and it changed less than 7 days ago",
   );
   expect(existsSync(dir)).toBe(true);
 });
@@ -528,7 +528,7 @@ async function unused(slug: string) {
   return { path, dir };
 }
 
-test("a workspace that no run used is stored when nothing changed in it for a day", async () => {
+test("a workspace that no run used is stored when nothing changed in it for a week", async () => {
   const { path, dir } = await unused("by-hand");
   const stored = await ws(["store", "--apply"], path);
   const [, verdict, commit = ""] = rowOf(stored.out, dir);

@@ -231,7 +231,7 @@ const storeCommand = command(
     ignoreArgv: rejectPrototypeFlag,
     help: {
       description:
-        "default: report; --apply stores. For each workspace whose runs all ended over 24 hours ago, or that no run used and nothing changed for 24 hours, put every file into the workspace's commit, compare, and remove the folder. When the folder is gone already, only its record goes. A file that jj does not take keeps the folder, and so does an ignored one outside node_modules and [ws].regenerable. Print TSV: path, stored|due|kept, commit, how to get the folder back or why it stays. [ws].keep, live runs and working processes keep a workspace, as in gc.",
+        "default: report; --apply stores. For each workspace whose runs all ended over 24 hours ago, or that no run used and nothing changed for 7 days, put every file into the workspace's commit, compare, and remove the folder. When the folder is gone already, only its record goes. A file that jj does not take keeps the folder, and so does an ignored one outside node_modules and [ws].regenerable. Print TSV: path, stored|due|kept, commit, how to get the folder back or why it stays. [ws].keep, live runs and working processes keep a workspace, as in gc.",
     },
     flags: {
       repo: repoFlag,

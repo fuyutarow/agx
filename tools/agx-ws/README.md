@@ -65,7 +65,7 @@ agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [
   `$AGX_STATE_DIR/ws-rm/`, or a note with the jj error if the missing objects prevent a complete
   diff. It refuses unsaved real edits it cannot preserve.
 - **store** — ends workspaces without a decision about their content. A workspace whose runs are all over for 24 hours,
-  or that no run used and in which nothing changed for 24 hours, is a copy: `store` puts every file into its commit (new files too), compares the folder with the commit, forgets the
+  or that no run used and in which nothing changed for 7 days, is a copy: `store` puts every file into its commit (new files too), compares the folder with the commit, forgets the
   workspace and buries the folder. It prints `path <TAB> stored|due|kept <TAB> commit <TAB> how to get it back, or why it stays`.
   `agx ws add <slug> --rev <commit>` creates the folder again. Before a folder goes, `$AGX_STATE_DIR/ws-stored.jsonl`
   gets a line with its workspace, commit and runs. The commit stays a visible head of the repository: `jj util gc` keeps
@@ -76,6 +76,18 @@ agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [
   declares go without being stored. The commit is not on trunk: landing or dropping it
   stays a decision. When the folder is gone already, its record goes and the commit stays; while the directory that held
   the folder is missing too, the record stays, because a disk may not be mounted.
+
+  Plain `jj log` shows every stored commit, since nothing is on top of it. To see only work that a workspace or a bookmark
+  holds, set the revset that `jj log` uses (tried with jj 0.48):
+
+  ```toml
+  [revsets]
+  log = "present(@) | ancestors(trunk()..(working_copies() | bookmarks()), 2) | trunk()"
+  ```
+
+  It also leaves out other commits that no workspace and no bookmark holds. This lists them with the stored ones:
+  `jj log -r 'heads(all()) ~ working_copies() ~ bookmarks() ~ remote_bookmarks()'`.
+
 - **gc** — one line per registered candidate: `path <TAB> kind <TAB> verdict <TAB> change id <TAB> age <TAB> reason`.
   `--dry-run` removes no workspace and checks the same initial preconditions as a real run. Inventory and initial
   classification use saved jj snapshots without locking, snapshotting or repairing stale

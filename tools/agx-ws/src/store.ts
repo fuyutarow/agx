@@ -46,8 +46,11 @@ export type StoreRow = {
 };
 
 const INVENTORY_MS = 60_000;
-/** A workspace that no run used is over when nothing changed in it for this long, the time that a run's result has too. */
-const UNUSED_MS = 24 * 3_600_000;
+/**
+ * A workspace that no run used is over when nothing changed in it for this long. A person or a session made it by hand and may
+ * be waiting for something, so it has longer than the result of a run.
+ */
+const UNUSED_DAYS = 7;
 /**
  * Workspaces that go under one lock, so that the list of all workspaces and the run records are read once for them. A batch
  * starts at one and doubles: a run passes its budget by about the time it has already spent, and a waiting `agx ws add`
@@ -98,9 +101,10 @@ async function recentlyChanged(
     moved.map((info) => info.mtimeMs).unwrapOr(0),
   );
   // An unreadable time compares as false, so it keeps the workspace.
-  return Temporal.Now.instant().epochMilliseconds - last >= UNUSED_MS
+  return Temporal.Now.instant().epochMilliseconds - last >=
+    UNUSED_DAYS * 86_400_000
     ? undefined
-    : "no run is recorded here, and it changed less than 24 h ago";
+    : `no run is recorded here, and it changed less than ${UNUSED_DAYS} days ago`;
 }
 
 /** Why the folder is still somebody's, or undefined when its runs are over and have had their time for a judgment. */
