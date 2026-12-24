@@ -92,11 +92,11 @@ export async function pushBookmark(
   name: string,
 ): Promise<string> {
   const remote = join(scratch, `remote-${name}.git`);
-  const init = Bun.spawn(["git", "init", "--bare", remote], {
-    stdout: "pipe",
-    stderr: "pipe",
-    timeout: 120_000,
-  });
+  // A clone follows the branch that the remote names as its own; the system's Git setting must not choose it.
+  const init = Bun.spawn(
+    ["git", "init", "--bare", `--initial-branch=${name}`, remote],
+    { stdout: "pipe", stderr: "pipe", timeout: 120_000 },
+  );
   const [, , initCode] = await Promise.all([
     new Response(init.stdout).text(),
     new Response(init.stderr).text(),

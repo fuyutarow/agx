@@ -17,7 +17,7 @@
 // are ever removed — nothing else in the temp directory is touched.
 
 import { afterAll, afterEach, beforeEach, setDefaultTimeout } from "bun:test";
-import { mkdir, mkdtemp, readlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readlink, symlink, writeFile } from "node:fs/promises";
 import {
   chmodSync,
   existsSync,
@@ -173,13 +173,14 @@ export function installTestTmp(
 const processTmp = installTestTmp();
 
 /**
- * The commands of this tree, first on PATH. A test that names `agx-worker` would otherwise start the release that the
- * machine has installed, and pass or fail for code that is not in the tree.
+ * The commands of this tree and the Bun that runs the tests, first on PATH. A test that names `agx-worker` or `bun` would
+ * otherwise start what the machine has installed, and pass or fail for code that is not in the tree.
  */
 async function commandsOfThisTree(dir: string): Promise<string> {
   const bin = join(dir, "bin");
   const tools = join(import.meta.dir, "../..");
   await mkdir(bin);
+  await symlink(process.execPath, join(bin, "bun"));
   await Promise.all(
     Object.entries({
       agx: "agx/src/agx.ts",

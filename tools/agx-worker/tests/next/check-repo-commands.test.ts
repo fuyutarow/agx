@@ -96,9 +96,10 @@ exec ${JSON.stringify(process.execPath)} ${JSON.stringify(resolve(join(import.me
 `,
       { mode: 0o755 },
     );
-    await writeFile(join(root, "bin", "systemctl"), "#!/bin/sh\nexit 3\n", {
-      mode: 0o755,
-    });
+    for (const systemd of ["systemctl", "systemd-run"])
+      await writeFile(join(root, "bin", systemd), "#!/bin/sh\nexit 3\n", {
+        mode: 0o755,
+      });
     await writeFile(join(root, "bin", "mise"), '#!/bin/sh\nprintf "{}\\n"\n', {
       mode: 0o755,
     });
