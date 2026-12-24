@@ -1932,6 +1932,26 @@ export function emptyCommitGraph(): CommitGraph {
   });
 }
 
+/** The files of a commit with their object ids, as the repository or workspace at `dir` names the commit. */
+async function filesOfCommit(
+  dir: string,
+  commit: string,
+): Promise<Result<Map<string, JjTreeFile>, WorkspaceError>> {
+  const out = await jjOut(
+    [
+      "file",
+      "list",
+      "-r",
+      commit,
+      "-T",
+      'json({"path" => self.path(), "object" => if(self.normal_value(), stringify(self.normal_value()), ""), "type" => self.file_type(), "executable" => self.executable()}) ++ "\\0"',
+    ],
+    dir,
+    true,
+  );
+  return out.isOk() ? parseJjTreeFiles(out.value) : out;
+}
+
 /**
  * One commit's tracked files. The aggregate graph does not carry them: with hundreds of workspaces
  * it listed every file of every workspace tree each run, which took minutes. Only the workspaces
@@ -1944,23 +1964,7 @@ async function commitFiles(
 ): Promise<Result<Map<string, JjTreeFile>, WorkspaceError>> {
   const cached = graph.trees.get(commit);
   if (cached !== undefined) return cached;
-  const read = (async () => {
-    const out = await jjOut(
-      [
-        "-R",
-        repo.backing,
-        "file",
-        "list",
-        "-r",
-        commit,
-        "-T",
-        'json({"path" => self.path(), "object" => if(self.normal_value(), stringify(self.normal_value()), ""), "type" => self.file_type(), "executable" => self.executable()}) ++ "\\0"',
-      ],
-      repo.backing,
-      true,
-    );
-    return out.isOk() ? parseJjTreeFiles(out.value) : out;
-  })();
+  const read = filesOfCommit(repo.backing, commit);
   graph.trees.set(commit, read);
   return read;
 }
@@ -2149,68 +2153,16 @@ export function protectedWorkspace(
   return keepEntries(repo, cfg, ws).length > 0;
 }
 
-/** Compare raw bytes (including binary files) without opening or snapshotting the orphan. */
-async function orphanFileDifference(
-  dir: string,
-  revision: string,
-  path: string,
-): Promise<string | undefined> {
-  const disk = join(dir, path);
-  const info = await onPathAsync(disk, async () => lstat(disk));
-  if (info.isErr()) {
-    return PathMissing.is(info.error)
-      ? `yes: missing ${path}`
-      : `unknown: ${info.error.message}`;
-  }
-  if (!info.value.isFile() && !info.value.isSymbolicLink())
-    return `yes: file type differs at ${path}`;
-  const compared = await onPathAsync(disk, async () => {
-    const ran = await runStep(
-      [
-        "jj",
-        "--ignore-working-copy",
-        "--no-pager",
-        "file",
-        "show",
-        "-r",
-        revision,
-        rootFileFileset(path),
-      ],
-      dir,
-    );
-    if (ran.isErr()) return `unknown: ${ran.error.message}`;
-    const { out: expected, err, code } = ran.value;
-    if (code !== 0) return `unknown: ${err.trim()}`;
-    const actual = info.value.isSymbolicLink()
-      ? Buffer.from(await readlink(disk))
-      : Buffer.from(await Bun.file(disk).arrayBuffer());
-    return actual.equals(Buffer.from(expected))
-      ? undefined
-      : `yes: bytes differ at ${path}`;
-  });
-  return compared.isOk()
-    ? compared.value
-    : `unknown: ${compared.error.message}`;
-}
-
-/** Compare tracked disk bytes with the saved working-copy tree without taking a jj snapshot. */
+/** Compare every tracked file on disk with the saved working-copy commit without taking a jj snapshot. */
 export async function workingCopyDifference(
   dir: string,
 ): Promise<string | undefined> {
-  const listed = await jjOut(
-    ["file", "list", "-r", "@", "-T", 'json(path) ++ "\\n"'],
-    dir,
-    true,
-  );
-  if (listed.isErr())
-    return `unknown: cannot list working-copy files: ${listed.error.message}`;
-  for (const line of listed.value.split("\n").filter(Boolean)) {
-    const path = jsonOf(z.string()).safeParse(line);
-    if (!path.success) return "unknown: invalid working-copy file list";
-    const difference = await orphanFileDifference(dir, "@", path.data);
-    if (difference !== undefined) return difference;
-  }
-  return undefined;
+  const files = await filesOfCommit(dir, "@");
+  if (files.isErr())
+    return `unknown: cannot list working-copy files: ${files.error.message}`;
+  const difference = await trackedDifferenceOf(dir, [...files.value]);
+  if (difference === undefined) return undefined;
+  return `${difference.startsWith("cannot ") ? "unknown" : "yes"}: ${difference}`;
 }
 
 /** Freeze one real trunk commit for the whole repo; root is not a usable integration branch. */
@@ -3632,6 +3584,78 @@ async function reportIgnored(ws: Workspace, cfg: Config): Promise<void> {
   );
 }
 
+/** How a file on disk differs from the object that a commit holds for it. */
+async function trackedFileDifference(
+  dir: string,
+  path: string,
+  expected: JjTreeFile,
+): Promise<string | undefined> {
+  if (expected.object === "") return `cannot compare tracked file: ${path}`;
+  const target = join(dir, path);
+  const actual = await onPathAsync(target, async () => lstat(target));
+  const inspectionError = (failed: { error: PathError }): string =>
+    PathMissing.is(failed.error)
+      ? `sparse or missing tracked file: ${path}`
+      : `cannot inspect tracked file ${path}: ${failed.error.message}`;
+  if (actual.isErr()) return inspectionError(actual);
+  let content: Uint8Array;
+  if (expected.type === "file" && actual.value.isFile()) {
+    const read = await onPathAsync(target, async () => readFile(target));
+    if (read.isErr()) return inspectionError(read);
+    content = read.value;
+  } else if (expected.type === "symlink" && actual.value.isSymbolicLink()) {
+    const read = await onPathAsync(target, async () => readlink(target));
+    if (read.isErr()) return inspectionError(read);
+    content = Buffer.from(read.value);
+  } else if (expected.type === "git-submodule" && actual.value.isDirectory()) {
+    return undefined;
+  } else if (expected.type === "tree" && actual.value.isDirectory()) {
+    return undefined;
+  } else {
+    return `bytes differ at ${path}`;
+  }
+  let algorithm: "sha1" | "sha256" | undefined;
+  if (expected.object.length === 40) algorithm = "sha1";
+  else if (expected.object.length === 64) algorithm = "sha256";
+  if (algorithm === undefined)
+    return `cannot compare tracked file object id: ${path}`;
+  const hash = createHash(algorithm)
+    .update(`blob ${content.byteLength}\0`)
+    .update(content)
+    .digest("hex");
+  if (hash !== expected.object) return `bytes differ at ${path}`;
+  if (
+    expected.type === "file" &&
+    expected.executable !== ((actual.value.mode & 0o111) !== 0)
+  )
+    return `mode differs at ${path}`;
+  return undefined;
+}
+
+/** The first difference that is found between a commit's files and the disk. */
+async function trackedDifferenceOf(
+  dir: string,
+  files: [string, JjTreeFile][],
+  stopped: () => boolean = () => false,
+): Promise<string | undefined> {
+  // Reading and hashing one tracked file at a time made a large workspace take seconds; the
+  // comparisons are independent, so a bounded pool runs them together.
+  let next = 0;
+  let found: string | undefined;
+  const worker = async (): Promise<void> => {
+    while (found === undefined && next < files.length && !stopped()) {
+      const item = files[next++];
+      if (item === undefined) return;
+      const difference = await trackedFileDifference(dir, item[0], item[1]);
+      found ??= difference;
+    }
+  };
+  await Promise.all(
+    Array.from({ length: TRACKED_COMPARISON_CONCURRENCY }, worker),
+  );
+  return found;
+}
+
 export async function untrackedContent(
   dir: string,
   regenerable: string[],
@@ -3743,54 +3767,6 @@ export async function untrackedContent(
   const timedOut = () => expired || performance.now() >= deadline;
   const timeoutDiagnostic = (): Result<never, WorkspaceError> =>
     timeoutFailure();
-  const compareTracked = async (
-    path: string,
-    expected: JjTreeFile,
-  ): Promise<string | undefined> => {
-    if (expected.object === "") return `cannot compare tracked file: ${path}`;
-    const target = join(dir, path);
-    const actual = await onPathAsync(target, async () => lstat(target));
-    const inspectionError = (failed: { error: PathError }): string =>
-      PathMissing.is(failed.error)
-        ? `sparse or missing tracked file: ${path}`
-        : `cannot inspect tracked file ${path}: ${failed.error.message}`;
-    if (actual.isErr()) return inspectionError(actual);
-    let content: Uint8Array;
-    if (expected.type === "file" && actual.value.isFile()) {
-      const read = await onPathAsync(target, async () => readFile(target));
-      if (read.isErr()) return inspectionError(read);
-      content = read.value;
-    } else if (expected.type === "symlink" && actual.value.isSymbolicLink()) {
-      const read = await onPathAsync(target, async () => readlink(target));
-      if (read.isErr()) return inspectionError(read);
-      content = Buffer.from(read.value);
-    } else if (
-      expected.type === "git-submodule" &&
-      actual.value.isDirectory()
-    ) {
-      return undefined;
-    } else if (expected.type === "tree" && actual.value.isDirectory()) {
-      return undefined;
-    } else {
-      return `bytes differ at ${path}`;
-    }
-    let algorithm: "sha1" | "sha256" | undefined;
-    if (expected.object.length === 40) algorithm = "sha1";
-    else if (expected.object.length === 64) algorithm = "sha256";
-    if (algorithm === undefined)
-      return `cannot compare tracked file object id: ${path}`;
-    const hash = createHash(algorithm)
-      .update(`blob ${content.byteLength}\0`)
-      .update(content)
-      .digest("hex");
-    if (hash !== expected.object) return `bytes differ at ${path}`;
-    if (
-      expected.type === "file" &&
-      expected.executable !== ((actual.value.mode & 0o111) !== 0)
-    )
-      return `mode differs at ${path}`;
-    return undefined;
-  };
   const compareAll = async (): Promise<
     Result<
       {
@@ -3801,20 +3777,7 @@ export async function untrackedContent(
       WorkspaceError
     >
   > => {
-    // Reading and hashing one tracked file at a time made a large workspace take seconds; the
-    // comparisons are independent, so a bounded pool runs them together.
-    let next = 0;
-    const worker = async (): Promise<void> => {
-      while (next < comparisons.length && !timedOut()) {
-        const item = comparisons[next++];
-        if (item === undefined) return;
-        const difference = await compareTracked(item[0], item[1]);
-        trackedDifference ??= difference;
-      }
-    };
-    await Promise.all(
-      Array.from({ length: TRACKED_COMPARISON_CONCURRENCY }, worker),
-    );
+    trackedDifference = await trackedDifferenceOf(dir, comparisons, timedOut);
     if (timedOut()) return timeoutDiagnostic();
     return Result.ok({
       count: 0,

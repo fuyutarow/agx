@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { chmod, mkdir, readlink, symlink, utimes } from "node:fs/promises";
+import { delimiter, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   baseEnv,
   jj,
   repo,
+  scratch,
   setRecords,
   ws,
   wsDir,
@@ -74,6 +76,10 @@ const rowOf = (out: string, dir: string) =>
 
 test("a finished workspace becomes a commit that holds every file, and comes back from it", async () => {
   const { path, dir } = await finished("done");
+  await symlink("evidence.md", join(dir, "found/latest"));
+  await symlink("nowhere", join(dir, "found/dangling"));
+  await Bun.write(join(dir, "found/run.sh"), "#!/bin/sh\n");
+  await chmod(join(dir, "found/run.sh"), 0o755);
   setRecords([ended(dir)]);
   const report = await ws(["store"], path);
   expect(rowOf(report.out, dir)[1], report.err).toBe("due");
@@ -117,6 +123,82 @@ test("a finished workspace becomes a commit that holds every file, and comes bac
   expect(await Bun.file(join(dir, "found/evidence.md")).text()).toBe(
     "evidence\n",
   );
+  expect(await readlink(join(dir, "found/latest"))).toBe("evidence.md");
+  expect(await readlink(join(dir, "found/dangling"))).toBe("nowhere");
+});
+
+test("an edit that jj did not see keeps the folder, also in a file that the commit did not change", async () => {
+  const { path, dir } = await finished("unseen");
+  const file = join(dir, "b.txt");
+  const old =
+    Temporal.Instant.from("2026-10-23T00:00:00Z").epochMilliseconds / 1000;
+  await Bun.write(file, "one\n");
+  await utimes(file, old, old);
+  for (const args of [
+    ["file", "track", "root:."],
+    ["commit", "-m", "b"],
+  ])
+    expect((await jj(args, dir)).code, args.join(" ")).toBe(0);
+  // The same size and time as before: jj takes the file for unchanged.
+  await Bun.write(file, "two\n");
+  await utimes(file, old, old);
+  setRecords([ended(dir)]);
+  const kept = await ws(["store", "--apply"], path);
+  expect(rowOf(kept.out, dir)[1], kept.out).toBe("kept");
+  expect(kept.out).toContain("bytes differ at b.txt");
+  expect(await Bun.file(file).text()).toBe("two\n");
+  setRecords([]);
+});
+
+test("more files do not mean more jj processes", async () => {
+  const { path, dir } = await finished("few");
+  expect((await ws(["add", "many"], path)).code).toBe(0);
+  const many = wsDir(path, "many");
+  await Promise.all(
+    Array.from({ length: 40 }, async (_, i) =>
+      Bun.write(join(many, `found/${i}.txt`), `${i}\n`),
+    ),
+  );
+  const watched = join(scratch, "watched-jj");
+  const log = join(watched, "calls");
+  await mkdir(watched);
+  await Bun.write(
+    join(watched, "jj"),
+    `#!/bin/sh\necho call >> '${log}'\nexec '${Bun.which("jj")}' "$@"\n`,
+  );
+  await chmod(join(watched, "jj"), 0o755);
+  const callsFor = async (folder: string) => {
+    await Bun.write(log, "");
+    setRecords([ended(folder)]);
+    const env = baseEnv();
+    const stored = await ws(["store", "--apply"], path, {
+      ...env,
+      PATH: `${watched}${delimiter}${env["PATH"]}`,
+    });
+    expect(rowOf(stored.out, folder)[1], stored.out + stored.err).toBe(
+      "stored",
+    );
+    return Bun.file(log).size;
+  };
+  const few = await callsFor(dir);
+  expect(few).toBeGreaterThan(1);
+  expect(await callsFor(many)).toBeLessThanOrEqual(few);
+  setRecords([]);
+});
+
+test("a workspace whose only change is a new file is stored with that file", async () => {
+  const { path } = await finished("other");
+  expect((await ws(["add", "added"], path)).code).toBe(0);
+  const dir = wsDir(path, "added");
+  await Bun.write(join(dir, "found/evidence.md"), "evidence\n");
+  setRecords([ended(dir)]);
+  const stored = await ws(["store", "--apply"], path);
+  const [, verdict, commit = ""] = rowOf(stored.out, dir);
+  expect(verdict, stored.out + stored.err).toBe("stored");
+  expect(
+    (await jj(["file", "show", "-r", commit, "found/evidence.md"], path)).out,
+  ).toBe("evidence\n");
+  setRecords([]);
 });
 
 test("--limit leaves the rest for the next run", async () => {

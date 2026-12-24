@@ -98,10 +98,11 @@ async function contentInCommit(
   if (ignored.value.length > 0) return refuse(ignoredReason(ignored.value));
   const tracked = await jjOut(["file", "track", "root:."], ws.dir, false);
   if (tracked.isErr()) return tracked;
+  // jj file track only marks the new files; the next snapshot puts them into the commit, so this read takes one.
   const described = await jjOut(
     ["log", "--no-graph", "-r", "@", "-T", 'if(empty, "empty", description)'],
     ws.dir,
-    true,
+    false,
   );
   if (described.isErr()) return described;
   if (described.value === "") {

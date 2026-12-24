@@ -51,7 +51,7 @@ async function help(): Promise<void> {
       "  Validate/start/run workers: agx worker check|dispatch|run.\n" +
       "  Inspect and judge runs: agx worker ls|judge.\n" +
       "  Issue/collect tickets: agx ticket new|gc.\n" +
-      "  Create/adopt/refresh/remove/collect workspaces: agx ws add|adopt|refresh|rm|gc.\n" +
+      "  Create/adopt/refresh/remove/store/collect workspaces: agx ws add|adopt|refresh|rm|store|gc.\n" +
       "  Message other sessions: Reason Network (send_message, list_team) or reason-network send.\n" +
       "  Refresh/read suite health: agx doctor, agx status.\n" +
       "\nOPTIONS:\n  -h, --help  Show help\n  -V, --version  Show version\n",

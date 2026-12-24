@@ -2,7 +2,7 @@
 alias = "t"
 description = "Run every test file, each in a process of its own"
 # Half the cores at a time, costliest file first. It fails only on a failing file and keeps that file's
-# output under .agent-state/test-run/failed/. The 30 s test timeout only detects a hang; the gate does not
+# output under .agent-state/test-run/failed/. The test timeout in bunfig.toml only detects a hang; the gate does not
 # check speed (docs/test-gate.md).
 run = "bun tools/test-run.ts"
 # Under `check`, start after the linters: the type-aware lint takes every core while it runs.
