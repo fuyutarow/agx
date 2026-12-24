@@ -4,6 +4,7 @@ import {
   mkdtemp,
   readdir,
   rm,
+  stat,
   utimes,
   writeFile,
 } from "node:fs/promises";
@@ -87,13 +88,6 @@ async function fixture(name: string, stale: boolean): Promise<string> {
     dispatcher_session: "sessionB",
     judgment: { decision: "accept" },
   };
-  await put(dir, "current-runs.json", {
-    output: JSON.stringify({ runs: [], summary }),
-    capturedAt: snapshotAt,
-    exit: 0,
-    endedRuns: [pending, accepted],
-    acceptedRuns: [accepted],
-  });
   await put(dir, "workspace-verdicts.json", {
     counts: { ...counts, capturedAt: snapshotAt },
     capturedAt: snapshotAt,
@@ -135,6 +129,20 @@ async function fixture(name: string, stale: boolean): Promise<string> {
       "",
     ].join("\n"),
   );
+  // A stale snapshot was made before the log grew to its size.
+  const log = await stat(join(dir, "records.jsonl"));
+  await put(dir, "current-runs.json", {
+    output: JSON.stringify({ runs: [], summary }),
+    capturedAt: snapshotAt,
+    exit: 0,
+    source: {
+      size: stale ? log.size - 1 : log.size,
+      ino: log.ino,
+      dev: log.dev,
+    },
+    endedRuns: [pending, accepted],
+    acceptedRuns: [accepted],
+  });
   if (!stale) {
     const old = (Temporal.Now.instant().epochMilliseconds - 120_000) / 1000;
     await utimes(join(dir, "records.jsonl"), old, old);

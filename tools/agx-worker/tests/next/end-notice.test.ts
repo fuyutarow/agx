@@ -83,7 +83,8 @@ async function fixture(mode = "ok", missing = false) {
     resultPath: null,
     verifyExits: [],
     parentPid: dead.pid,
-    deadlineMs: 800,
+    // Short only where the deadline is what the test waits for; elsewhere a busy machine must not end the notice.
+    deadlineMs: mode === "hang" ? 800 : 30_000,
   });
   const invoke = async (
     runId = id,

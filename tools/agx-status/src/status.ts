@@ -65,6 +65,11 @@ const endedRun = z.object({
   judgment: z.object({ decision: z.string() }).nullable(),
 });
 const snapshot = z.object({
+  /** The log that the snapshot was made from, as far as it had grown. */
+  source: z
+    .object({ size: z.number(), ino: z.number(), dev: z.number() })
+    .nullable()
+    .optional(),
   output: jsonOf(listing),
   capturedAt: z.number(),
   exit: z.literal(0),
@@ -168,7 +173,8 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
     findings: join(dir, "doctor.json"),
     records: join(dir, "records.jsonl"),
   };
-  const [currentText, wsText, doctorText, times] = await Promise.all([
+  const [records, currentText, wsText, doctorText, times] = await Promise.all([
+    stat(paths.records).catch(() => null),
     Bun.file(paths.current)
       .text()
       .catch(() => null),
@@ -195,8 +201,15 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
   const snap = current?.success === true ? current.data : undefined;
   const workspace = ws?.success === true ? ws.data : undefined;
   const doctorData = doctor?.success === true ? doctor.data : undefined;
-  const [runsAt = 0, recordsAt = 0, wsAt = 0, doctorAt = 0] = times;
-  const runsStale = runsAt < recordsAt;
+  const [, recordsAt = 0, wsAt = 0, doctorAt = 0] = times;
+  // The log only grows, so the same file at the same size holds what the snapshot was made from.
+  const runsStale =
+    snap?.source === undefined ||
+    snap.source === null ||
+    records === null ||
+    snap.source.size !== records.size ||
+    snap.source.ino !== records.ino ||
+    snap.source.dev !== records.dev;
   const freshFindings =
     doctorData === undefined
       ? undefined

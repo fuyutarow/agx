@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, utimes, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdir,
+  mkdtemp,
+  stat,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
@@ -280,8 +287,6 @@ test("published facts answer the same JSON as the full-replay oracle", async () 
   // Reconciliation can append lost-run records and queue a second publication.
   // Both readers must observe the same completed publication.
   await flushRunPublications();
-  const old = Temporal.Now.instant().epochMilliseconds - 5000;
-  await utimes(join(dir, "records.jsonl"), old / 1000, old / 1000);
 
   const oracle = await status(oraclePath, dir, repo);
   const published = await status(cliPath, dir, repo);
@@ -302,14 +307,44 @@ test("published facts answer the same JSON as the full-replay oracle", async () 
   ).toBeGreaterThanOrEqual(3);
   expect(published.stdout).toContain('"__proto__"');
   // A second answer after the log becomes unreadable proves records.jsonl is never opened.
-  await writeFile(join(dir, "records.jsonl"), "not json\n");
-  await utimes(join(dir, "records.jsonl"), old / 1000, old / 1000);
+  const log = join(dir, "records.jsonl");
+  await writeFile(log, "x".repeat((await stat(log)).size));
   const blind = await status(cliPath, dir, repo);
   expect(jsonOf(output).safeParse(blind.stdout)).toStrictEqual({
     success: true,
     data: expected.data,
   });
 }, 120_000);
+
+// This machine's clock was measured to step back by a second every half minute, so a later write can carry an earlier time.
+test.each([
+  {
+    event: "nothing was recorded since",
+    append: "",
+    shift: 60,
+    source: "current",
+  },
+  {
+    event: "a run was recorded since",
+    append: "\n",
+    shift: -60,
+    source: "stale",
+  },
+])(
+  "whatever the clock says, the runs are $source when $event",
+  async ({ append, shift, source }) => {
+    const { dir, repo } = await generated();
+    await publishCurrentRuns(dir);
+    await flushRunPublications();
+    const records = join(dir, "records.jsonl");
+    await appendFile(records, append);
+    const published = (await stat(join(dir, "current-runs.json"))).mtimeMs;
+    await utimes(records, published / 1000 + shift, published / 1000 + shift);
+    const answer = await status(cliPath, dir, repo);
+    const parsed = jsonOf(output).safeParse(answer.stdout);
+    expect(parsed.success && parsed.data.runs.source).toBe(source);
+  },
+);
 
 test("a snapshot without ended-run facts reports them unpublished", async () => {
   const { dir, repo } = await generated();

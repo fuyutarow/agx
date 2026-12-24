@@ -1760,6 +1760,11 @@ export async function publishCurrentRuns(
       JSON.stringify({
         output,
         capturedAt,
+        // What the reader compares with the log: times would mislead it when the clock steps back.
+        source:
+          source === null
+            ? null
+            : { size: source.size, ino: source.ino, dev: source.dev },
         exit: 0,
         ...(await endedFacts(runs, capturedAt)),
       }),
