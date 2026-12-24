@@ -2978,14 +2978,13 @@ async function classifyGc(
       "broken",
       `cannot list tracked files of ${ws.target}: ${trackedFiles.error.message}`,
     );
-  const heldByTrunk = await commitFiles(repo, commits, trunk);
   const inventory = await untrackedContent(
     ws.dir,
     cfg.regenerable,
     Math.min(gcInventoryTimeoutMs(options), budget?.remainingMs ?? Infinity),
     resultDirs,
     trackedFiles.value,
-    heldByTrunk.unwrapOr(undefined),
+    async () => commitFiles(repo, commits, trunk),
   );
   const inventoryElapsed = performance.now() - inventoryStart;
   if (budget !== undefined) budget.remainingMs -= inventoryElapsed;
@@ -3478,7 +3477,8 @@ export async function untrackedContent(
   timeoutMs = 10_000,
   resultDirs: string[] = [],
   trackedFiles?: Set<string> | Map<string, JjTreeFile>,
-  trunkFiles?: Map<string, JjTreeFile>,
+  /** Asked only when there is an untracked file. */
+  trunkFiles?: () => Promise<Result<Map<string, JjTreeFile>, WorkspaceError>>,
 ): Promise<
   Result<
     {
@@ -3578,6 +3578,7 @@ export async function untrackedContent(
   // Git has named every file that is not ignored. One that jj does not track settles the question, so nothing is walked
   // and no tracked file is read. A nested repository is named with a slash at its end and counts as content too.
   const untracked: string[] = [];
+  let trunkObjects: Set<string> | undefined;
   for (const path of visible) {
     if (performance.now() >= deadline) return timeoutFailure();
     if (files.has(path) || isRegenerable(path) || isStore(path)) continue;
@@ -3589,10 +3590,13 @@ export async function untrackedContent(
     )
       continue;
     // Half of the time is for comparing; a file that nobody got to counts as untracked and keeps the workspace.
+    trunkObjects ??= objectsOf(
+      (await trunkFiles?.())?.unwrapOr(undefined) ??
+        new Map<string, JjTreeFile>(),
+    );
     if (
-      trunkFiles !== undefined &&
       performance.now() - startedAt < timeoutMs / 2 &&
-      (await isHeldBy(objectsOf(trunkFiles), join(dir, path)))
+      (await isHeldBy(trunkObjects, join(dir, path)))
     )
       continue;
     untracked.push(path);

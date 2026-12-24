@@ -6,7 +6,7 @@ import { enterStep, watchChild } from "#src/deadline.ts";
 import { timing } from "#src/timing.ts";
 import { requireJjTemplateVersion } from "@agx/shared/jj-version.ts";
 
-export const STEP_TIMEOUT_MS = timing.stepTimeoutMs;
+export const STEP_TIMEOUT_MS = 900_000;
 type StepResult = { code: number; out: Buffer; err: string };
 
 export async function runStep(

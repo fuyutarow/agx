@@ -17,6 +17,5 @@ function testDuration(name: string, fallback: number): number {
 export const timing = {
   lockWaitMs: testDuration("AGX_WS_TEST_LOCK_WAIT_MS", 900_000),
   lockPollMs: testDuration("AGX_WS_TEST_LOCK_POLL_MS", 100),
-  stepTimeoutMs: testDuration("AGX_WS_TEST_STEP_TIMEOUT_MS", 900_000),
   drainGraceMs: testDuration("AGX_WS_TEST_DRAIN_GRACE_MS", 100),
 };

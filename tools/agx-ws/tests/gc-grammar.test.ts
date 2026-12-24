@@ -104,10 +104,8 @@ async function fixture(
     GRAVEYARD: graveyard,
     JJ_USER: "gc contract",
     JJ_EMAIL: "gc-contract@example.test",
-    WS_ADD_TIMEOUT_MS: "4000",
     AGX_WS_TEST_LOCK_WAIT_MS: "100",
     AGX_WS_TEST_LOCK_POLL_MS: "1",
-    AGX_WS_TEST_STEP_TIMEOUT_MS: "4000",
     AGX_WS_TEST_DRAIN_GRACE_MS: "1",
   };
   const initialized = await run([jj, "git", "init", repo], parent, baseEnv);

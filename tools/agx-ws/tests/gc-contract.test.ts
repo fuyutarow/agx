@@ -99,10 +99,8 @@ async function fixture(
     GRAVEYARD: graveyard,
     JJ_USER: "gc contract",
     JJ_EMAIL: "gc-contract@example.test",
-    WS_ADD_TIMEOUT_MS: "4000",
     AGX_WS_TEST_LOCK_WAIT_MS: "100",
     AGX_WS_TEST_LOCK_POLL_MS: "1",
-    AGX_WS_TEST_STEP_TIMEOUT_MS: "4000",
     AGX_WS_TEST_DRAIN_GRACE_MS: "1",
   };
   const initialized = await run([jj, "git", "init", repo], parent, baseEnv);
@@ -1159,7 +1157,7 @@ test("ws contract: gc summary counts removed and kept by reason", async () => {
       (entry) => entry.root === f.repo,
     );
     expect(repo?.counts).toStrictEqual(allParsed.data.counts);
-    expect(repo?.counts.kept.removable).toBe(1);
+    expect(repo?.counts.kept.removable, all.out).toBe(1);
   }
   expect(plain.code, plain.err).toBe(0);
   const repoLine = plain.out
