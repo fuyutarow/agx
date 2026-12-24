@@ -1,6 +1,10 @@
 name: Test
-# The local check runs on Linux. This runs every test file on macOS, for which agx is released as well.
+# The local check runs on Linux. This runs every test file on macOS, for which agx is released as well. Only
+# release:version writes the changelog, so every release commit starts it; release:publish asks for its success.
 on:
+  push:
+    branches: [alpha]
+    paths: [CHANGELOG.md]
   workflow_dispatch:
 permissions:
   contents: read

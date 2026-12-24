@@ -62,6 +62,10 @@ mise run push  # moves alpha; release:publish requires HEAD to be alpha
 mise run check # every test on that content; release:publish asks for this pass
 ```
 
+The push of a release commit starts the Test workflow, which runs every test on macOS. `release:publish`
+refuses until it has passed for the commit at alpha. After a later fix, start it by hand:
+`gh workflow run test.yml --ref alpha`.
+
 Check after the push, because a push that rebases changes the content.
 
 ## Build and preview

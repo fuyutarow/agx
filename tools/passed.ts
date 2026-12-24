@@ -4,7 +4,8 @@
 // again alone on the same content.
 //
 //   bun tools/passed.ts record          the last step of `check`: fmt:check, lint and every test file have passed
-//   bun tools/passed.ts require <rev>   exit 1 unless the tree of <rev> has that record
+//   bun tools/passed.ts require <rev>   exit 1 unless the tree of <rev> has that record and the Test workflow passed on
+//                                       macOS for that commit
 import { join, resolve } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
@@ -72,6 +73,64 @@ export async function refusalOf(revision: string): Promise<string | undefined> {
   return undefined;
 }
 
+const Runs = jsonOf(
+  z.array(
+    z.object({
+      status: z.string(),
+      conclusion: z.string(),
+      databaseId: z.number(),
+    }),
+  ),
+);
+
+/** Why macOS users may not get this commit yet: the machine that releases runs Linux, so GitHub runs the tests there. */
+export function macosRefusalOf(
+  revision: string,
+  read: (command: string[]) => string = output,
+): string | undefined {
+  const commit = read([
+    "jj",
+    "--no-pager",
+    "log",
+    "--no-graph",
+    "-r",
+    revision,
+    "-T",
+    "commit_id",
+  ]).trim();
+  const runs = Runs.safeParse(
+    read([
+      "gh",
+      "run",
+      "list",
+      "--workflow",
+      "test.yml",
+      "--commit",
+      commit,
+      "--json",
+      "status,conclusion,databaseId",
+    ]),
+  );
+  if (!runs.success)
+    return "cannot read the macOS test runs from GitHub; check `gh auth status`";
+  if (runs.data.some((run) => run.conclusion === "success")) return undefined;
+  const going = runs.data.find((run) => run.status !== "completed");
+  if (going !== undefined)
+    return `the macOS tests of ${commit.slice(0, 12)} are not done; wait with \`gh run watch ${going.databaseId} --exit-status\``;
+  return runs.data.length === 0
+    ? `the macOS tests have not run on ${commit.slice(0, 12)}; start them with \`gh workflow run test.yml --ref alpha\``
+    : `the macOS tests of ${commit.slice(0, 12)} failed; see \`gh run view ${runs.data[0]?.databaseId} --log-failed\``;
+}
+
+function output(command: string[]): string {
+  const ran = Bun.spawnSync(command, {
+    stdout: "pipe",
+    stderr: "inherit",
+    timeout: 60_000,
+  });
+  return ran.exitCode === 0 ? ran.stdout.toString() : "";
+}
+
 async function record(): Promise<string | undefined> {
   const content = contentOf("@");
   const passed = await passedOf(content);
@@ -85,7 +144,9 @@ async function record(): Promise<string | undefined> {
 if (import.meta.main) {
   const [action, revision = "alpha"] = process.argv.slice(2);
   const refusal =
-    action === "record" ? await record() : await refusalOf(revision);
+    action === "record"
+      ? await record()
+      : ((await refusalOf(revision)) ?? macosRefusalOf(revision));
   if (refusal !== undefined) process.stderr.write(`${refusal}\n`);
   process.exitCode = refusal === undefined ? 0 : 1;
 }
