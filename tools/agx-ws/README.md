@@ -64,7 +64,7 @@ agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [
 - **gc** — one line per registered candidate: `path <TAB> kind <TAB> verdict <TAB> change id <TAB> age <TAB> reason`.
   `--dry-run` removes no workspace and checks the same initial preconditions as a real run. Inventory and initial
   classification use saved jj snapshots without locking, snapshotting or repairing stale
-  workspaces. Untracked and ignored disk files are checked even in a dry run. Unsnapshotted tracked edits can change a dry-run verdict; collection always snapshots and
+  workspaces. Untracked files are checked even in a dry run; files that `.gitignore` excludes are not, and go with the workspace. Unsnapshotted tracked edits can change a dry-run verdict; collection always snapshots and
   re-checks the selected workspace under the lock before removal.
 
 To protect a workspace, set `keep = ["ws_<name>"]` under `[ws]` in the repository root
@@ -91,7 +91,7 @@ Missing or foreign workspace directories are kept. Ordinary collection requires:
    `--abandoned`. Rejected leaves do not require acceptance.
    Acceptance permits collection when the current workspace content has landed; run-end commit
    reachability is not required after squash or rebase integration.
-4. **No irreplaceable disk content.** Before any removable verdict (including abandoned and land-temporary checkouts), GC compares a filesystem walk with jj's saved tracked-file inventory. It excludes `.jj`/`.git` metadata and regenerable paths. An untracked file whose bytes trunk holds, at any path, does not count: nothing is lost with it. Any remaining untracked file keeps the workspace with `untracked content: N files (path, ...)`, naming up to five paths. The count includes symlinks and other non-directory entries; directory symlinks are never followed. Inventory read errors or timeouts yield `unknown`, prevent removal and make JSON/cache coverage `complete: false`. The jj listing and filesystem walk each have a 10-second deadline. The same guard runs again under the removal lock for every layout and collection mode.
+4. **No irreplaceable disk content.** Before any removable verdict (including abandoned and land-temporary checkouts), GC compares the files that Git lists as not ignored with jj's saved tracked-file inventory. It excludes `.jj`/`.git` metadata and regenerable paths. A file that `.gitignore` excludes keeps nothing: put a result that must survive where it is not ignored. An untracked file whose bytes trunk holds, at any path, does not count: nothing is lost with it. Any remaining untracked file keeps the workspace with `untracked content: N files (path, ...)`, naming up to five paths. The count includes symlinks and other non-directory entries; directory symlinks are never followed. Inventory read errors or timeouts yield `unknown`, prevent removal and make JSON/cache coverage `complete: false`. The inventory has a 10-second deadline. The same guard runs again under the removal lock for every layout and collection mode.
 5. **Nothing unlanded.** Ordinary GC compares the current workspace working-copy commit chain against
    trunk content, including changesets consumed by a release and matching historical release
    snapshots. Recorded `end_commit` values do not retain obsolete content superseded by a
