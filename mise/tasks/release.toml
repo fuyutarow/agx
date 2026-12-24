@@ -8,7 +8,6 @@ run = "bun tools/release/build.ts"
 
 ["release:version"]
 description = "Apply all pending changesets and advance the suite once"
-depends = ["test:jj:oldest"]
 run = "bun tools/changeset/apply.ts"
 
 ["release:publish"]

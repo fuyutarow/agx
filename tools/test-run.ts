@@ -17,6 +17,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { cpus } from "node:os";
 import { dirname, join, relative } from "node:path";
+import { parseArgs } from "node:util";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { contentOf, passedOf, writePassed } from "#tools/passed.ts";
 
@@ -152,7 +153,24 @@ const share = (file: string): number => {
 // last (three files that wait out a 60 s time box on 2 s of CPU ended the run of 2026-11-26).
 const content = contentOf("@");
 const before = await passedOf(content);
-const all = await testFiles();
+// `--shard 2/5` takes every fifth file from the second on: neighbours in the list belong to one package and cost alike,
+// so each machine of the Test workflow gets some of each.
+const { shard = "1/1" } = parseArgs({
+  options: { shard: { type: "string" } },
+}).values;
+const [part = 0, parts = 0] = shard.split("/").map(Number);
+if (!(
+  Number.isInteger(part) &&
+  Number.isInteger(parts) &&
+  part >= 1 &&
+  part <= parts
+)) {
+  process.stderr.write(
+    `--shard ${shard}: expected <part>/<parts>, for example 2/5\n`,
+  );
+  process.exit(2);
+}
+const all = (await testFiles()).filter((_, i) => i % parts === part - 1);
 const files = all
   .filter((file) => !before.files.includes(file))
   .toSorted((a, b) =>

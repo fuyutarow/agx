@@ -1,6 +1,7 @@
 name: Test
-# The local check runs on Linux. This runs every test file on macOS, for which agx is released as well. Only
-# release:version writes the changelog, so every release commit starts it; release:publish asks for its success.
+# Runs every test file on macOS and on Linux, each system's files divided among machines, and the workspace tests under the
+# oldest jj that agx accepts. Only release:version writes the changelog, so every release commit starts it;
+# release:publish asks for its success.
 on:
   push:
     branches: [alpha]
@@ -12,20 +13,37 @@ concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 60
+  test:
+    name: ${{ matrix.os }} ${{ matrix.run }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # GitHub runs at most five macOS jobs of one account at once.
+        os: [macos-latest, ubuntu-latest]
+        run: [--shard 1/5, --shard 2/5, --shard 3/5, --shard 4/5, --shard 5/5]
+        include:
+          - os: ubuntu-latest
+            run: oldest jj
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v5
-      - run: brew install rm-improved
+      # Homebrew is on GitHub's Linux machines too, outside PATH.
+      - run: |
+          PATH="$PATH:/home/linuxbrew/.linuxbrew/bin"
+          brew install rm-improved
+          brew --prefix | sed 's|$|/bin|' >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
       # The runner names a tree by its content, which it asks jj for.
       - run: jj git init --colocate
-      - run: bun tools/test-run.ts
+      - run: bun tools/test-jj-oldest.ts
+        if: matrix.run == 'oldest jj'
+      - run: bun tools/test-run.ts ${{ matrix.run }}
+        if: matrix.run != 'oldest jj'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: failed-tests
+          name: failed-tests-${{ strategy.job-index }}
           path: .agent-state/test-run
           include-hidden-files: true

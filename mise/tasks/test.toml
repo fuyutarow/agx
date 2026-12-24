@@ -9,7 +9,7 @@ run = "bun tools/test-run.ts"
 wait_for = ["push:check"]
 
 ["test:jj:oldest"]
-description = "Run the workspace tests under the oldest jj that agx accepts; release:version runs it first"
+description = "Run the workspace tests under the oldest jj that agx accepts; the Test workflow runs it for every release"
 run = "bun tools/test-jj-oldest.ts"
 
 [loc]
