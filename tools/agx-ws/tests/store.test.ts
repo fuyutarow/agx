@@ -265,48 +265,78 @@ exec '${Bun.which("git")}' "$@"`,
   setRecords([]);
 });
 
-/** New files that jj has not recorded, while the workspace's commit is rebased from the main checkout. */
-async function rebasedElsewhere(slug: string) {
+/** What others can do to the commit of a workspace while its folder holds files that jj has not recorded. */
+const REWRITES = {
+  rebased: (slug: string) => [
+    ["commit", "-m", "trunk moved"],
+    ["bookmark", "set", "main", "-r", "@-"],
+    ["rebase", "-r", `ws_${slug}@`, "-d", "main"],
+  ],
+  "parent-rewritten": () => [
+    ["squash", "--ignore-immutable", "-m", "base again"],
+  ],
+  abandoned: (slug: string) => [["abandon", `ws_${slug}@`]],
+};
+type Rewrite = keyof typeof REWRITES;
+const KINDS: Rewrite[] = ["rebased", "parent-rewritten", "abandoned"];
+
+async function rewrittenElsewhere(kind: Rewrite, trunkFile = "trunk.txt") {
+  const slug = `stale-${kind}`;
   const { path, dir } = await finished(slug);
   expect(
     (await jj(["config", "unset", "--repo", "snapshot.auto-track"], path)).code,
   ).toBe(0);
-  await Bun.write(join(path, "trunk.txt"), "trunk moved\n");
-  for (const args of [
-    ["commit", "-m", "trunk moved"],
-    ["bookmark", "set", "main", "-r", "@-"],
-    ["rebase", "-r", `ws_${slug}@`, "-d", "main"],
-  ])
+  // jj has recorded the folder as it was; one more file comes after that.
+  expect((await jj(["status"], dir)).code).toBe(0);
+  await Bun.write(join(dir, "found/late.md"), "late\n");
+  await Bun.write(join(path, trunkFile), "trunk moved\n");
+  for (const args of REWRITES[kind](slug))
     expect((await jj(args, path)).code, args.join(" ")).toBe(0);
   expect((await jj(["status"], dir)).err).toContain("working copy is stale");
-  return { path, dir };
+  return { slug, path, dir };
 }
 
-test("refresh leaves the files of the folder in it when its commit was rewritten elsewhere", async () => {
-  const { path, dir } = await rebasedElsewhere("moved");
-  const refreshed = await ws(["refresh", "moved"], path);
-  expect(refreshed.code, refreshed.err).toBe(0);
-  expect(refreshed.err).toContain("was also rewritten elsewhere");
-  expect(await Bun.file(join(dir, "a.txt")).text()).toBe("edited\n");
-  expect(await Bun.file(join(dir, "found/evidence.md")).text()).toBe(
-    "evidence\n",
-  );
-  expect((await jj(["status"], dir)).code).toBe(0);
-});
+const FOLDER_FILES = [
+  ["a.txt", "edited\n"],
+  ["found/evidence.md", "evidence\n"],
+  ["found/late.md", "late\n"],
+] as const;
 
-test("a stale workspace is stored with the files of its folder", async () => {
-  const { path, dir } = await rebasedElsewhere("behind");
+test.each(KINDS)(
+  "refresh leaves the files in the folder when its commit was rewritten elsewhere: %s",
+  async (kind) => {
+    const { slug, path, dir } = await rewrittenElsewhere(kind);
+    const refreshed = await ws(["refresh", slug], path);
+    expect(refreshed.code, refreshed.err).toBe(0);
+    for (const [file, text] of FOLDER_FILES)
+      expect(await Bun.file(join(dir, file)).text()).toBe(text);
+    expect((await jj(["status"], dir)).code).toBe(0);
+  },
+);
+
+test.each(KINDS)(
+  "a stale workspace is stored with the files of its folder: %s",
+  async (kind) => {
+    const { path, dir } = await rewrittenElsewhere(kind);
+    setRecords([ended(dir)]);
+    const stored = await ws(["store", "--apply"], path);
+    const [, verdict, commit = ""] = rowOf(stored.out, dir);
+    expect(verdict, stored.out + stored.err).toBe("stored");
+    for (const [file, text] of FOLDER_FILES)
+      expect((await jj(["file", "show", "-r", commit, file], path)).out).toBe(
+        text,
+      );
+    setRecords([]);
+  },
+);
+
+test("a stale workspace whose changes conflict with its rewritten parent is kept, its files in the folder", async () => {
+  const { path, dir } = await rewrittenElsewhere("parent-rewritten", "a.txt");
   setRecords([ended(dir)]);
-  const stored = await ws(["store", "--apply"], path);
-  const [, verdict, commit = ""] = rowOf(stored.out, dir);
-  expect(verdict, stored.out + stored.err).toBe("stored");
-  for (const [file, text] of [
-    ["a.txt", "edited\n"],
-    ["found/evidence.md", "evidence\n"],
-  ] as const)
-    expect((await jj(["file", "show", "-r", commit, file], path)).out).toBe(
-      text,
-    );
+  const kept = await ws(["store", "--apply"], path);
+  expect(kept.out + kept.err).toContain("conflict with its rewritten parent");
+  expect(await Bun.file(join(dir, "found/late.md")).text()).toBe("late\n");
+  expect(await Bun.file(join(dir, "a.txt")).text()).toContain("edited");
   setRecords([]);
 });
 

@@ -206,73 +206,108 @@ async function folderObjects(
   return Result.ok(objects);
 }
 
-/**
- * jj update-stale records the folder and then shows the version of the change that others see. When both were edited they are
- * two versions of one change, and files leave the folder. The version that holds every file that left is put back; when
- * none does, this refuses and names them.
- */
-async function keepFolderVersion(
+/** How far back a version's history is searched for the commit that recorded the folder: jj writes at most a rebase after it. */
+const RECORDED_WITHIN = 10;
+
+type Version = { commit: string; conflict: boolean; lacking: string[] };
+
+/** The files that left the folder and that no commit in the history of this version holds as they were. */
+async function lackingIn(
   dir: string,
-  before: Map<string, string>,
-): Promise<Result<void, WorkspaceError>> {
-  const listed = await jjOut(
+  commit: string,
+  left: [string, string][],
+): Promise<Result<string[], WorkspaceError>> {
+  const history = await jjOut(
     [
-      "log",
+      "evolog",
       "--no-graph",
       "-r",
-      "@",
+      commit,
+      "-n",
+      String(RECORDED_WITHIN),
       "-T",
-      'if(divergent, change_id, "") ++ "\\t" ++ commit_id',
+      'commit.commit_id() ++ "\\n"',
     ],
     dir,
     true,
   );
-  if (listed.isErr()) return listed;
-  const [change = "", shown = ""] = listed.value.trim().split("\t");
-  if (shown === "" || change === "") return Result.ok(undefined);
+  if (history.isErr()) return history;
+  let fewest = left.map(([path]) => path);
+  for (const recorded of history.value.split("\n").filter(Boolean)) {
+    const files = await filesOfCommit(dir, recorded);
+    if (files.isErr()) return files;
+    const lacking = left
+      .filter(([path, object]) => files.value.get(path)?.object !== object)
+      .map(([path]) => path);
+    if (lacking.length < fewest.length) fewest = lacking;
+    if (fewest.length === 0) break;
+  }
+  return Result.ok(fewest);
+}
+
+/**
+ * jj update-stale records the folder in a commit and then shows the workspace's commit as others left it. When that one does
+ * not come from the recorded commit (it was rebased, its parent was rewritten, or it was abandoned elsewhere) the files leave
+ * the folder. This goes back to the version that does come from it, whose own changes are those of the folder.
+ */
+async function keepFolderVersion(
+  dir: string,
+  before: Map<string, string>,
+  operation: string,
+): Promise<Result<void, WorkspaceError>> {
+  const listed = async (revset: string) =>
+    jjOut(
+      [
+        "log",
+        "--no-graph",
+        "-r",
+        revset,
+        "-T",
+        'commit_id ++ "\\t" ++ conflict ++ "\\t" ++ change_id ++ "\\n"',
+      ],
+      dir,
+      true,
+    );
+  const current = await listed("@");
+  if (current.isErr()) return current;
+  const [shown = "", , change = ""] = current.value.trim().split("\t");
   const now = await folderObjects(dir, shown);
   if (now.isErr()) return now;
   const left = [...before].filter(
     ([path, object]) => now.value.get(path) !== object,
   );
   if (left.length === 0) return Result.ok(undefined);
-  const versions = await jjOut(
-    [
-      "log",
-      "--no-graph",
-      "-r",
-      `change_id(${change})`,
-      "-T",
-      'commit_id ++ "\\n"',
-    ],
-    dir,
-    true,
+  const others = await listed(
+    `(change_id(${change}) | (all() ~ at_operation(${operation}, all()))) ~ @`,
   );
-  if (versions.isErr()) return versions;
-  const others = versions.value
-    .split("\n")
-    .filter((id) => id !== "" && id !== shown);
-  for (const version of others) {
-    const files = await filesOfCommit(dir, version);
-    if (files.isErr()) return files;
-    if (left.some(([path, object]) => files.value.get(path)?.object !== object))
-      continue;
-    const edited = await jjOut(["edit", version], dir, false);
+  if (others.isErr()) return others;
+  let best: Version | undefined;
+  for (const row of [current.value.trim(), ...others.value.split("\n")]) {
+    const [commit = "", conflict] = row.split("\t");
+    if (commit === "" || best?.lacking.length === 0) continue;
+    const lacking = await lackingIn(dir, commit, left);
+    if (lacking.isErr()) return lacking;
+    if (best === undefined || lacking.value.length < best.lacking.length)
+      best = { commit, conflict: conflict === "true", lacking: lacking.value };
+  }
+  if (best === undefined) return refuse(`cannot read the commit of ${dir}`);
+  if (best.commit !== shown) {
+    const edited = await jjOut(["edit", best.commit], dir, false);
     if (edited.isErr()) return edited;
     writeSync(
       2,
-      `ws: ${dir}: its change was also rewritten elsewhere; the folder stays at ${version.slice(0, 12)}, which has its ${left.length} files that ${shown.slice(0, 12)} lacks or has otherwise\n`,
+      `ws: ${dir}: its commit was also rewritten elsewhere (${shown.slice(0, 12)}); the folder stays at ${best.commit.slice(0, 12)}, which has the changes made in it\n`,
     );
-    return Result.ok(undefined);
   }
-  return refuse(
-    `its change has several versions and none holds every file that left the folder (${left
-      .slice(0, 5)
-      .map(([path]) => path)
-      .join(
-        ", ",
-      )}): ${[shown, ...others].join(", ")}; choose with jj edit <commit>`,
-  );
+  if (best.lacking.length > 0)
+    return refuse(
+      `${best.lacking.length} files of the folder are in no version of its commit (${best.lacking.slice(0, 5).join(", ")}); the folder is at ${best.commit.slice(0, 12)}, the closest one; look for them with jj op log`,
+    );
+  return best.conflict && best.commit !== shown
+    ? refuse(
+        `the changes made in the folder conflict with its rewritten parent; resolve them in the folder, which is at ${best.commit.slice(0, 12)}`,
+      )
+    : Result.ok(undefined);
 }
 
 /** Let jj diagnose staleness; unrelated status failures must never trigger a repair. */
@@ -288,12 +323,20 @@ export async function updateStale(
   if (!isStale(status.error)) return status;
   const before = await folderObjects(dir, "@");
   if (before.isErr()) return before;
+  const operation = await jjOut(
+    ["op", "log", "--no-graph", "-n", "1", "-T", "id"],
+    dir,
+    true,
+  );
+  if (operation.isErr()) return operation;
   const updated = await jjOut(
     [...flags, "workspace", "update-stale"],
     dir,
     false,
   );
-  return updated.isOk() ? keepFolderVersion(dir, before.value) : updated;
+  return updated.isOk()
+    ? keepFolderVersion(dir, before.value, operation.value.trim())
+    : updated;
 }
 
 export function resolveRepo(path: string): Result<Repo, WorkspaceError> {
