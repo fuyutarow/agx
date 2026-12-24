@@ -153,8 +153,8 @@ const share = (file: string): number => {
 // last (three files that wait out a 60 s time box on 2 s of CPU ended the run of 2026-11-26).
 const content = contentOf("@");
 const before = await passedOf(content);
-// `--shard 2/5` takes every fifth file from the second on: neighbours in the list belong to one package and cost alike,
-// so each machine of the Test workflow gets some of each.
+// `--shard 2/5` takes the second of five parts, one for each machine of the Test workflow. A new machine has no record of
+// times, so the size of a file stands for them: the largest first, each to the part that has least.
 const { shard = "1/1" } = parseArgs({
   options: { shard: { type: "string" } },
 }).values;
@@ -170,9 +170,21 @@ if (!(
   );
   process.exit(2);
 }
-const all = (await testFiles()).filter((_, i) => i % parts === part - 1);
+const everyFile = await testFiles();
+const bytes = new Map(
+  everyFile.map((file) => [file, Bun.file(join(root, file)).size]),
+);
+const sizeOf = (file: string): number => bytes.get(file) ?? 0;
+const load = Array.from({ length: parts }, () => 0);
+const mine = new Set<string>();
+for (const file of everyFile.toSorted((a, b) => sizeOf(b) - sizeOf(a))) {
+  const least = load.indexOf(Math.min(...load));
+  load[least] = (load[least] ?? 0) + sizeOf(file);
+  if (least === part - 1) mine.add(file);
+}
+const all = everyFile.filter((file) => mine.has(file));
 const files = all
-  .filter((file) => !before.files.includes(file))
+  .filter((file) => !before.includes(file))
   .toSorted((a, b) =>
     cost(a) === cost(b) ? a.localeCompare(b) : cost(b) - cost(a),
   );
@@ -190,13 +202,10 @@ const failed = outcomes.filter((outcome) => outcome.exit !== 0);
 
 // An edit during the run means that nobody knows which content each file saw.
 if (contentOf("@") === content)
-  await writePassed(content, {
-    complete: before.complete && failed.length === 0,
-    files: all.filter((file) => failed.every((one) => one.file !== file)),
-    retried: [
-      ...new Set([...before.retried, ...failed.map((one) => one.file)]),
-    ].toSorted(),
-  });
+  await writePassed(
+    content,
+    all.filter((file) => failed.every((one) => one.file !== file)),
+  );
 
 await rm(failedDir, { recursive: true, force: true });
 for (const outcome of failed) {

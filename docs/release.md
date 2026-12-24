@@ -58,15 +58,17 @@ Release commands never commit. Review the changes, then:
 
 ```sh
 mise run commit -- -m 'Release suite <version>' <path>...
-mise run push  # moves alpha; release:publish requires HEAD to be alpha
-mise run check # every test on that content; release:publish asks for this pass
+mise run push  # moves alpha and starts the Test workflow; release:publish requires HEAD to be alpha
+mise run release:publish -- suite --yes
 ```
 
-The push of a release commit starts the Test workflow, which runs every test on macOS. `release:publish`
-refuses until it has passed for the commit at alpha. After a later fix, start it by hand:
-`gh workflow run test.yml --ref alpha`.
+The push of a release commit starts the Test workflow: every test file on macOS and on Linux, divided among five
+machines each, and the workspace tests under the oldest jj that agx accepts. `release:publish` waits for it and refuses
+unless it has passed for the commit at alpha. After a later fix, start it by hand:
+`gh workflow run test.yml --ref alpha`. `mise run check` runs the same files on this machine; a release does not need it.
 
-Check after the push, because a push that rebases changes the content.
+Commit the changes and the new version before one push, so that the tests run once. GitHub sometimes finds no macOS
+machine at first and tries again every five minutes (seen four times on 2026-12-24).
 
 ## Build and preview
 

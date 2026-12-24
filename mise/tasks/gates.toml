@@ -1,13 +1,7 @@
 [check]
 alias = "c"
-description = "Format, lint and every test file; release:publish asks for the pass it records"
-depends = ["check:record"]
-
-["check:record"]
-hide = true
-description = "Record that this content passed"
+description = "Format, lint and every test file on this machine; for a release the Test workflow runs them on GitHub"
 depends = ["push:check", "test"]
-run = "bun tools/passed.ts record"
 
 ["push:check"]
 description = "The part of check that takes seconds: format, rules, types and unused code. A push runs it on the tree that leaves"

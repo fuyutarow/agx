@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { macosRefusalOf } from "#tools/passed.ts";
+import { untestedReasonOf } from "#tools/release/tested.ts";
 
 const commit = "0123456789abcdef0123456789abcdef01234567";
 const run = (status: string, conclusion: string, databaseId: number) => ({
@@ -41,12 +41,26 @@ test.each([
     refusal: "may be released",
   },
   { state: "no answer from GitHub", runs: "", refusal: "cannot read" },
-])("a release with $state on macOS", ({ runs, refusal }) => {
+])("a release with $state", async ({ runs, refusal }) => {
   const asked: string[][] = [];
-  const answer = macosRefusalOf("alpha", (command) => {
+  const read = (command: string[]) => {
     asked.push(command);
     return command[0] === "jj" ? `${commit}\n` : runs;
-  });
+  };
+  const answer = await untestedReasonOf("alpha", read, 0);
   expect(answer ?? "may be released").toContain(refusal);
   expect(asked[1]).toContain(commit);
+});
+
+test("a release waits for the run that is going and then takes its result", async () => {
+  let watched = false;
+  const answer = await untestedReasonOf("alpha", (command) => {
+    if (command[0] === "jj") return `${commit}\n`;
+    if (command[2] === "watch") watched = true;
+    return JSON.stringify([
+      watched ? run("completed", "success", 7) : run("in_progress", "", 7),
+    ]);
+  });
+  expect(answer).toBeUndefined();
+  expect(watched).toBe(true);
 });

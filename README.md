@@ -28,8 +28,8 @@ linux-x64, linux-arm64, darwin-x64, and darwin-arm64. Local library linking is d
 [agx-usehooks](tools/agx-usehooks/README.md). Acceptance, landing, and host hook
 deployment belong to the consumer repository.
 
-Releases are prepared with `mise run release:version`, committed, pushed and checked with `mise run check`, then
-started with `mise run release:publish -- suite --yes`. The local command pushes
+Releases are prepared with `mise run release:version`, committed and pushed, which starts every test on GitHub, then
+started with `mise run release:publish -- suite --yes`, which waits for those tests. The local command pushes
 alpha and both tags, then triggers the Homebrew tap formula update workflow.
 GitHub Actions builds and uploads the four platform archives and the usehooks
 package.

@@ -233,11 +233,12 @@ const installProductionRun: typeof productionRun = async (
           stderr: "",
         };
   }
-  if (cmd[0] === "gh" && cmd[1] === "api") {
+  const readsFormula = cmd.some((arg) => arg.includes("Formula/agx.rb"));
+  if (cmd[0] === "gh" && cmd[1] === "api" && !readsFormula) {
     await record(cmd.slice(1));
     return { exit: 0, stdout: "alpha\n", stderr: "" };
   }
-  if (cmd[0] === "curl") {
+  if (readsFormula) {
     await record(cmd.slice(1));
     const previous = Number(process.env["RELEASE_TEST_FORMULA_OLD_COUNT"] ?? 0);
     if (previous > 0) {
@@ -907,7 +908,9 @@ for (const mode of ["success", "retry"]) {
     const uploads = ghCalls.filter((line) => line.includes('"upload"'));
     expect(uploads).toHaveLength(mode === "retry" ? 9 : 5);
     expect(uploads[0]).not.toContain("--clobber");
-    if (mode === "retry") expect(uploads[2]).toContain("--clobber");
+    expect(uploads.filter((line) => line.includes("--clobber"))).toHaveLength(
+      mode === "retry" ? 4 : 0,
+    );
   });
 }
 

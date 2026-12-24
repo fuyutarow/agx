@@ -367,7 +367,7 @@
   },
   "tools/release/release.test.ts": {
     "bun:test/no-conditional-expect": {
-      "count": 22
+      "count": 21
     },
     "no-template-curly-in-string": {
       "count": 2

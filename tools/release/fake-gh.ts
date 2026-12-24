@@ -1,5 +1,6 @@
 // Test-only gh protocol fixture. Never invokes gh or any network process.
-import { appendFile, stat } from "node:fs/promises";
+import { rmSync } from "node:fs";
+import { appendFile, mkdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
@@ -24,6 +25,18 @@ function refuse(message: string): never {
   process.stderr.write(`Fake gh refused: ${message}\n`);
   process.exit(98);
 }
+// Uploads run side by side, and each reads the state and writes it back.
+const lock = `${path}.lock`;
+while (
+  await mkdir(lock).then(
+    () => false,
+    () => true,
+  )
+)
+  await Bun.sleep(10);
+process.on("exit", () => {
+  rmSync(lock, { recursive: true, force: true });
+});
 const parsed = jsonOf(stateSchema).safeParse(
   (await file.exists())
     ? await file.text()

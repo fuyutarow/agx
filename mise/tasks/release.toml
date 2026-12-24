@@ -12,7 +12,7 @@ run = "bun tools/changeset/apply.ts"
 
 ["release:publish"]
 description = "Preview the release; --yes publishes, triggers the tap formula update and verifies mise consumers"
-run = ["bun tools/passed.ts require alpha", "bun tools/release/publish.ts"]
+run = ["bun tools/release/tested.ts alpha", "bun tools/release/publish.ts"]
 
 ["release:machine"]
 description = "Wait for the suite assets, trigger the tap formula update and verify mise consumers"

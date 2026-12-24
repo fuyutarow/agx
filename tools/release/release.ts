@@ -987,13 +987,17 @@ async function publishAssets(
         `Release stopped at ${commandFailure(command, result)}${command === create ? `\nCreation may have left a draft; inspect it first.\n${recovery}` : ""}`,
       );
   }
-  for (const asset of assets) {
-    const uploaded = await uploadAsset(upload(asset.archive), root, runner);
+  const uploads = await Promise.all(
+    assets.map(async ({ archive, name }) => ({
+      name,
+      uploaded: await uploadAsset(upload(archive), root, runner),
+    })),
+  );
+  for (const { name, uploaded } of uploads)
     if (uploaded.isErr())
       return refuse(
-        `Asset upload failed for ${asset.name} after 3 attempts. Draft ${tag} retained.\n${uploaded.error.message}\n${recovery}`,
+        `Asset upload failed for ${name} after 3 attempts. Draft ${tag} retained.\n${uploaded.error.message}\n${recovery}`,
       );
-  }
   const inspected = await runner(view, root);
   if (inspected.exit !== 0)
     return refuse(
@@ -1139,14 +1143,19 @@ export async function machineSwap(
     return refuse(
       `formula-wait in ${root}: cannot resolve tap default branch: ${branch.stderr}${branch.stdout}`,
     );
-  const formulaUrl = `https://raw.githubusercontent.com/fuyutarow/homebrew-tap/${defaultBranch}/Formula/agx.rb`;
+  // The API, not raw.githubusercontent.com: that one may serve the previous formula for five minutes.
+  const readFormula = [
+    "gh",
+    "api",
+    "-H",
+    "Accept: application/vnd.github.raw+json",
+    `repos/fuyutarow/homebrew-tap/contents/Formula/agx.rb?ref=${defaultBranch}`,
+  ];
   const formulaDeadline = performance.now() + formulaSeconds * 1000;
   while (true) {
-    const fetched = await execute(
-      ["curl", "--fail", "--silent", "--show-error", formulaUrl],
-      root,
-      { deadline: formulaDeadline },
-    );
+    const fetched = await execute(readFormula, root, {
+      deadline: formulaDeadline,
+    });
     const formulaVersion = fetched.stdout.match(
       /^\s*version\s+"([^"]+)"/mu,
     )?.[1];

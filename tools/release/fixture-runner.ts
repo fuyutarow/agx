@@ -33,15 +33,17 @@ export async function fixtureRun(
       : process.env["RELEASE_TEST_REAL_GIT"] === "1";
   const [binary, ...args] = cmd;
   const logRoot = process.env["RELEASE_TEST_LOG_ROOT"] ?? cwd;
+  const readsFormula = args.some((arg) => arg.includes("Formula/agx.rb"));
   if (
     process.env["RELEASE_TEST_GH_MODE"] !== undefined &&
     binary === "gh" &&
-    args[0] === "api"
+    args[0] === "api" &&
+    !readsFormula
   ) {
     await appendFile(join(logRoot, "calls"), JSON.stringify(args) + "\n");
     return { ...success, stdout: "alpha\n" };
   }
-  if (process.env["RELEASE_TEST_GH_MODE"] !== undefined && binary === "curl") {
+  if (process.env["RELEASE_TEST_GH_MODE"] !== undefined && readsFormula) {
     await appendFile(join(logRoot, "calls"), JSON.stringify(args) + "\n");
     const old = Number(process.env["RELEASE_TEST_FORMULA_OLD_COUNT"] ?? 0);
     if (old > 0) {
