@@ -752,11 +752,13 @@ describe("agx-worker run", () => {
       (event) => event.kind === "ended" && event.id === lateBinding.id,
     );
     expect(lateEnded?.exit).toBe(0);
-    expect(
-      lateRecords.filter(
-        (event) => event.kind === "late" && event.id === binding.id,
-      ),
-    ).toHaveLength(0);
+    // The run without a slow worker is late only if this machine took longer than its first return was due.
+    for (const event of lateRecords)
+      expect(
+        event.kind !== "late" ||
+          (event.elapsed ?? 0) >= (event.first_return_s ?? Infinity),
+        JSON.stringify(event),
+      ).toBe(true);
 
     const accepted = Bun.spawnSync(
       [

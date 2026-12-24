@@ -28,6 +28,7 @@ import {
   trackedDifferenceOf,
   untrackedContent,
   untrackMiseWorkspace,
+  updateStale,
   withLock,
   type WorkingProcess,
   workingProcesses,
@@ -116,7 +117,13 @@ async function intoCommit(
 ): Promise<Result<void, WorkspaceError>> {
   // Without --ignore-working-copy jj takes the edits of tracked files into the commit first.
   let described = await jjOut(DESCRIPTION, ws.dir, false);
-  if (described.isErr()) return described;
+  if (described.isErr()) {
+    // A stale workspace is brought up to date first; any other failure comes back from there as it is.
+    const fresh = await updateStale(ws.dir);
+    if (fresh.isErr()) return fresh;
+    described = await jjOut(DESCRIPTION, ws.dir, false);
+    if (described.isErr()) return described;
+  }
   const files = await filesOfCommit(ws.dir, "@");
   if (files.isErr()) return files;
   const left = await untrackedContent(

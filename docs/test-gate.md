@@ -101,5 +101,5 @@ Three tests still wait out a real 60-second time box, because 60 is the smallest
 ticket accepts: `timeout-report` (the hanging worker), `next/run-reap` and the timeout case of
 `next/outcome`. Each uses a few seconds of CPU and about 60 seconds of the clock.
 
-Two in `tools/agx-ws/tests/lock-scope.test.ts` (under 7 and under 13 seconds) cannot take that
-form: their holder releases the lock after a fixed time. The rest have not been read.
+One in `tools/agx-ws/tests/lock-scope.test.ts` (under 7 seconds) cannot take that
+form: its holder releases the lock after a fixed time. The rest have not been read.

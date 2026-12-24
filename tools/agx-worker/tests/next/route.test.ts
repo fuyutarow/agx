@@ -234,7 +234,8 @@ function pickAuditOf(
 async function expectRefusal(brief: string, timeoutS = 600) {
   const result = await route(brief, [], timeoutS, [], {}, null, {
     capacityRetry: true,
-    timeoutMs: 2000,
+    // Only stops a server that never answers; a slow machine must not turn the answer into a timeout.
+    timeoutMs: 15_000,
   });
   expect(result.kind).toBe("refused");
   if (result.kind !== "refused") return expect.unreachable("not refused");

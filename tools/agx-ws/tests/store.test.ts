@@ -265,6 +265,51 @@ exec '${Bun.which("git")}' "$@"`,
   setRecords([]);
 });
 
+/** New files that jj has not recorded, while the workspace's commit is rebased from the main checkout. */
+async function rebasedElsewhere(slug: string) {
+  const { path, dir } = await finished(slug);
+  expect(
+    (await jj(["config", "unset", "--repo", "snapshot.auto-track"], path)).code,
+  ).toBe(0);
+  await Bun.write(join(path, "trunk.txt"), "trunk moved\n");
+  for (const args of [
+    ["commit", "-m", "trunk moved"],
+    ["bookmark", "set", "main", "-r", "@-"],
+    ["rebase", "-r", `ws_${slug}@`, "-d", "main"],
+  ])
+    expect((await jj(args, path)).code, args.join(" ")).toBe(0);
+  expect((await jj(["status"], dir)).err).toContain("working copy is stale");
+  return { path, dir };
+}
+
+test("refresh leaves the files of the folder in it when its commit was rewritten elsewhere", async () => {
+  const { path, dir } = await rebasedElsewhere("moved");
+  const refreshed = await ws(["refresh", "moved"], path);
+  expect(refreshed.code, refreshed.err).toBe(0);
+  expect(refreshed.err).toContain("was also rewritten elsewhere");
+  expect(await Bun.file(join(dir, "a.txt")).text()).toBe("edited\n");
+  expect(await Bun.file(join(dir, "found/evidence.md")).text()).toBe(
+    "evidence\n",
+  );
+  expect((await jj(["status"], dir)).code).toBe(0);
+});
+
+test("a stale workspace is stored with the files of its folder", async () => {
+  const { path, dir } = await rebasedElsewhere("behind");
+  setRecords([ended(dir)]);
+  const stored = await ws(["store", "--apply"], path);
+  const [, verdict, commit = ""] = rowOf(stored.out, dir);
+  expect(verdict, stored.out + stored.err).toBe("stored");
+  for (const [file, text] of [
+    ["a.txt", "edited\n"],
+    ["found/evidence.md", "evidence\n"],
+  ] as const)
+    expect((await jj(["file", "show", "-r", commit, file], path)).out).toBe(
+      text,
+    );
+  setRecords([]);
+});
+
 test("a workspace whose only change is a new file is stored with that file", async () => {
   const { path } = await finished("other");
   expect((await ws(["add", "added"], path)).code).toBe(0);

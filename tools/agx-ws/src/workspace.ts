@@ -166,6 +166,115 @@ export async function jjOut(
       );
 }
 
+/** Inside a jj or git store of the workspace itself; the slash at the end of a nested repository is not one. */
+const isStore = (path: string): boolean =>
+  path.split("/").some((part) => part === ".jj" || part === ".git");
+
+const isStale = (error: WorkspaceError): boolean =>
+  error.message.includes("working copy is stale");
+
+/** The files of a folder that Git does not ignore, and those that `commit` tracks, with the ids of their contents. */
+async function folderObjects(
+  dir: string,
+  commit: string,
+): Promise<Result<Map<string, string>, WorkspaceError>> {
+  const tracked = await filesOfCommit(dir, commit);
+  if (tracked.isErr()) return tracked;
+  const listed = await listedByGit(dir, ["--exclude-standard"], [], 60_000);
+  if (listed.isErr()) return listed;
+  const objects = new Map<string, string>();
+  const ordinary: string[] = [];
+  for (const path of new Set([...listed.value, ...tracked.value.keys()])) {
+    const target = join(dir, path);
+    const info = onPath(target, () => lstatSync(target));
+    if (info.isErr() || isStore(path)) continue;
+    if (info.value.isFile()) ordinary.push(path);
+    if (!info.value.isSymbolicLink()) continue;
+    const link = Buffer.from(readlinkSync(target));
+    objects.set(
+      path,
+      createHash("sha1")
+        .update(`blob ${link.length}\0`)
+        .update(link)
+        .digest("hex"),
+    );
+  }
+  const hashes = await hashesOf(dir, ordinary);
+  if (hashes.isErr()) return hashes;
+  for (const [index, path] of ordinary.entries())
+    objects.set(path, hashes.value[index] ?? "");
+  return Result.ok(objects);
+}
+
+/**
+ * jj update-stale records the folder and then shows the version of the change that others see. When both were edited they are
+ * two versions of one change, and files leave the folder. The version that holds every file that left is put back; when
+ * none does, this refuses and names them.
+ */
+async function keepFolderVersion(
+  dir: string,
+  before: Map<string, string>,
+): Promise<Result<void, WorkspaceError>> {
+  const listed = await jjOut(
+    [
+      "log",
+      "--no-graph",
+      "-r",
+      "@",
+      "-T",
+      'if(divergent, change_id, "") ++ "\\t" ++ commit_id',
+    ],
+    dir,
+    true,
+  );
+  if (listed.isErr()) return listed;
+  const [change = "", shown = ""] = listed.value.trim().split("\t");
+  if (shown === "" || change === "") return Result.ok(undefined);
+  const now = await folderObjects(dir, shown);
+  if (now.isErr()) return now;
+  const left = [...before].filter(
+    ([path, object]) => now.value.get(path) !== object,
+  );
+  if (left.length === 0) return Result.ok(undefined);
+  const versions = await jjOut(
+    [
+      "log",
+      "--no-graph",
+      "-r",
+      `change_id(${change})`,
+      "-T",
+      'commit_id ++ "\\n"',
+    ],
+    dir,
+    true,
+  );
+  if (versions.isErr()) return versions;
+  const others = versions.value
+    .split("\n")
+    .filter((id) => id !== "" && id !== shown);
+  for (const version of others) {
+    const files = await filesOfCommit(dir, version);
+    if (files.isErr()) return files;
+    if (left.some(([path, object]) => files.value.get(path)?.object !== object))
+      continue;
+    const edited = await jjOut(["edit", version], dir, false);
+    if (edited.isErr()) return edited;
+    writeSync(
+      2,
+      `ws: ${dir}: its change was also rewritten elsewhere; the folder stays at ${version.slice(0, 12)}, which has its ${left.length} files that ${shown.slice(0, 12)} lacks or has otherwise\n`,
+    );
+    return Result.ok(undefined);
+  }
+  return refuse(
+    `its change has several versions and none holds every file that left the folder (${left
+      .slice(0, 5)
+      .map(([path]) => path)
+      .join(
+        ", ",
+      )}): ${[shown, ...others].join(", ")}; choose with jj edit <commit>`,
+  );
+}
+
 /** Let jj diagnose staleness; unrelated status failures must never trigger a repair. */
 export async function updateStale(
   dir: string,
@@ -176,13 +285,15 @@ export async function updateStale(
     : [];
   const status = await jjOut([...flags, "status"], dir, false);
   if (status.isOk()) return Result.ok(undefined);
-  if (!status.error.message.includes("working copy is stale")) return status;
+  if (!isStale(status.error)) return status;
+  const before = await folderObjects(dir, "@");
+  if (before.isErr()) return before;
   const updated = await jjOut(
     [...flags, "workspace", "update-stale"],
     dir,
     false,
   );
-  return updated.isOk() ? Result.ok(undefined) : updated;
+  return updated.isOk() ? keepFolderVersion(dir, before.value) : updated;
 }
 
 export function resolveRepo(path: string): Result<Repo, WorkspaceError> {
@@ -3561,10 +3672,6 @@ async function preservedResultCopy(
 /** Inventory disk entries against the saved snapshot; never follow directory symlinks. */
 const TRACKED_COMPARISON_CONCURRENCY = 32;
 
-/** Inside a jj or git store of the workspace itself; the slash at the end of a nested repository is not one. */
-const isStore = (path: string): boolean =>
-  path.split("/").some((part) => part === ".jj" || part === ".git");
-
 const fileObjects = new WeakMap<Map<string, JjTreeFile>, Set<string>>();
 /** The ids of the contents that a commit holds, whatever their paths. */
 function objectsOf(files: Map<string, JjTreeFile>): Set<string> {
@@ -3771,7 +3878,37 @@ export async function inParallel<T, R>(
   return answers;
 }
 
-/** How ordinary files differ from their objects. One Git process hashes them all: thousands of files would keep this thread busy. */
+/** The object ids of ordinary files, in their order. One Git process hashes them all: thousands of files would keep this thread busy. */
+async function hashesOf(
+  dir: string,
+  paths: string[],
+): Promise<Result<string[], WorkspaceError>> {
+  if (paths.length === 0) return Result.ok([]);
+  // Git reads one path a line and unquotes one that starts with a quote.
+  const odd = paths.find((path) => /^"|\n/u.test(path));
+  if (odd !== undefined)
+    return refuse(`cannot hash a file of this name: ${JSON.stringify(odd)}`);
+  const gitDir = await gitDirOf(dir);
+  if (gitDir.isErr()) return gitDir;
+  const ran = await runStep(
+    [
+      "git",
+      `--git-dir=${gitDir.value}`,
+      `--work-tree=${dir}`,
+      "hash-object",
+      "--no-filters",
+      "--stdin-paths",
+    ],
+    dir,
+    { input: paths.map((path) => `${path}\n`).join("") },
+  );
+  if (ran.isErr()) return ran;
+  return ran.value.code === 0
+    ? Result.ok(ran.value.out.toString().trimEnd().split("\n"))
+    : refuse(ran.value.err.trim());
+}
+
+/** How ordinary files differ from their objects. */
 async function hashedDifference(
   dir: string,
   files: [string, JjTreeFile][],
@@ -3788,27 +3925,14 @@ async function hashedDifference(
     if (expected.executable !== ((info.value.mode & 0o111) !== 0))
       mode ??= `mode differs at ${path}`;
   }
-  const gitDir = await gitDirOf(dir);
-  if (gitDir.isErr())
-    return `cannot compare tracked files: ${gitDir.error.message}`;
-  const ran = await runStep(
-    [
-      "git",
-      `--git-dir=${gitDir.value}`,
-      `--work-tree=${dir}`,
-      "hash-object",
-      "--no-filters",
-      "--stdin-paths",
-    ],
+  const hashes = await hashesOf(
     dir,
-    { input: files.map(([path]) => `${path}\n`).join("") },
+    files.map(([path]) => path),
   );
-  if (ran.isErr()) return `cannot compare tracked files: ${ran.error.message}`;
-  if (ran.value.code !== 0)
-    return `cannot compare tracked files: ${ran.value.err.trim()}`;
-  const hashes = ran.value.out.toString().split("\n");
+  if (hashes.isErr())
+    return `cannot compare tracked files: ${hashes.error.message}`;
   const differing = files.find(
-    ([, expected], index) => hashes[index] !== expected.object,
+    ([, expected], index) => hashes.value[index] !== expected.object,
   );
   return differing === undefined ? mode : `bytes differ at ${differing[0]}`;
 }

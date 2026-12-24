@@ -50,7 +50,9 @@ agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [
   a worker. A whole-command deadline can interrupt rollback. `--reuse` returns an
   existing registered workspace unchanged; it does not rerun readiness or widen sparse patterns.
 - **refresh** — checks the named registered workspace with `jj status` and runs
-  `jj workspace update-stale` only when jj reports `working copy is stale`. Other failures are
+  `jj workspace update-stale` only when jj reports `working copy is stale`. When the workspace's commit was also
+  rewritten elsewhere, jj then shows another version of the change than the one that holds the folder's files;
+  refresh puts that one back after comparing every file, or refuses and names the versions. Other failures are
   returned without attempting repair. It does not run readiness, trust mise, or change sparse
   patterns. Repeating refresh on a current workspace succeeds. It requires valid shared
   repository policy, refuses a root `.ws.toml`, needs no readiness declaration or graveyard,

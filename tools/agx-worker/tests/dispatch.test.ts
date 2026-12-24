@@ -565,7 +565,8 @@ test("a second continuation is refused with the existing continuation while the 
     ]),
   );
   f.env["FAKE_ACTIVE"] = "yes";
-  f.env["AGX_DISPATCH_CONTINUE_WAIT_MS"] = "3000";
+  // The first keeps waiting until this test has seen the second refused, and is stopped then.
+  f.env["AGX_DISPATCH_CONTINUE_WAIT_MS"] = "240000";
   const first = Bun.spawn(
     [
       process.execPath,
@@ -580,7 +581,7 @@ test("a second continuation is refused with the existing continuation while the 
       env: f.env,
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   const lock = join(

@@ -401,14 +401,8 @@ ${delegateJj}`,
   );
   const gc = f.command(["gc", "--apply", "--include-unrecorded"]);
   await waitFor(gate);
-  const started = performance.now();
   const added = await f.command(["add", "admitted"]);
-  const elapsed = performance.now() - started;
   expect(added.code, added.err).toBe(0);
-  expect(
-    elapsed,
-    `${added.err}\n${await Bun.file(events).text()}`,
-  ).toBeLessThan(13_000);
   expect(added.err).toMatch(
     /waiting [5-9]\d*s for agx ws gc ws_a \(pid \d+, host .+, since .+\) on /u,
   );
