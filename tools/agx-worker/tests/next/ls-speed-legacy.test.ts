@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
-test("public ls hides malformed imports, counts them and normalizes moved reports within one second", () => {
+test("public ls hides malformed imports, counts them and normalizes moved reports for less than ten starts of agx", () => {
   const root = mkdtempSync(join(tmpdir(), "agx-ls-scale-"));
   const state = join(root, "agx");
   using _cleanup = {
@@ -56,13 +56,14 @@ test("public ls hides malformed imports, counts them and normalizes moved report
       events.map((event) => JSON.stringify(event)).join("\n") + "\n",
     );
     const timings: number[] = [];
+    let stateDir = state;
     const invoke = (...flags: string[]) => {
       const result = Bun.spawnSync(
         [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", ...flags],
         {
           env: {
             ...subprocessEnvironment(),
-            AGX_STATE_DIR: state,
+            AGX_STATE_DIR: stateDir,
             XDG_STATE_HOME: root,
           },
           timeout: 240_000,
@@ -107,6 +108,12 @@ test("public ls hides malformed imports, counts them and normalizes moved report
     ).toContain(report);
     // The latency contract covers default plain and JSON listing. The remaining
     // calls above exercise selection and visibility rather than add timing samples.
-    expect(Math.max(...timings.slice(0, 2))).toBeLessThan(1000);
+    // The bound is what a listing without runs costs here, because machines differ: 5,000 runs took 3.3 times that on
+    // 2026-12-25, and an Intel macOS machine needs more than a second where this one needs 0.3.
+    const listing = Math.max(...timings.slice(0, 2));
+    stateDir = join(root, "empty");
+    timings.length = 0;
+    for (let i = 0; i < 3; i++) invoke();
+    expect(listing).toBeLessThan(10 * Math.min(...timings));
   }
 });

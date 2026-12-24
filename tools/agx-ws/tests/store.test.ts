@@ -607,7 +607,16 @@ test("a folder that belongs to another repository is not touched", async () => {
   const operation = async () =>
     (
       await jj(
-        ["--ignore-working-copy", "op", "log", "--no-graph", "-n", "1"],
+        [
+          "--ignore-working-copy",
+          "op",
+          "log",
+          "--no-graph",
+          "-n",
+          "1",
+          "-T",
+          "id",
+        ],
         dir,
       )
     ).out;
