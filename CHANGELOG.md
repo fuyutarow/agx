@@ -1,5 +1,9 @@
 # Changelog
 
+## 11.11.0 — 2026-12-24
+
+- `agx ws store --apply` ends the workspaces whose runs have all been over for 24 hours: it puts every file into the workspace's commit, compares the two, removes the folder and prints the commit. `agx ws add <slug> --rev <commit>` brings the folder back. A file that jj does not take, such as one above `snapshot.max-new-file-size`, keeps the folder and is named, and so does an ignored file, unless it is in `node_modules` or declared in `[ws].regenerable`. Without `--apply` it reports. `agx ws gc` follows the same rule for ignored files: it removed them with the workspace before, and now keeps the workspace and names them with their sizes. `agx ws rm` still takes them along and names them.
+
 ## 11.10.0 — 2026-12-24
 
 - `agx worker run` ends with outcome `timeout` when the ticket's time box runs out just before the worker starts. It crashed with an `AbortError` and left the run without an end.
