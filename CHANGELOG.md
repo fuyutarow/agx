@@ -1,5 +1,9 @@
 # Changelog
 
+## 11.9.3 — 2026-12-24
+
+- `agx status` decides whether its run facts are current by the part of the log they were made from, not by the times of two files. On a machine whose clock steps back, as WSL2's does, it could call an outdated snapshot `current`, or a current one `stale`.
+
 ## 11.9.2 — 2026-12-23
 
 - `agx ws rm`, `agx ws gc` and a failed `agx ws add` print `ws: buried <workspace> at <path>` on stderr for every checkout they move to the graveyard. It is stored there under another name, so nothing led back to it.
