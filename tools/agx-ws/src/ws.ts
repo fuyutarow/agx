@@ -52,13 +52,13 @@ const rejectPrototypeFlag = (type: string, flag: string): void => {
   }
 };
 
-/** A usage or outcome refusal that has no failure value behind it. */
-const refused = (message: string): void => {
-  fail(new WorkspaceRefused({ message }));
-};
 const fail = (error: WorkspaceError): void => {
   writeSync(2, `ws: ${error.message}\n`);
   process.exitCode = failureExitCode(error);
+};
+/** A usage or outcome refusal that has no failure value behind it. */
+const refused = (message: string): void => {
+  fail(new WorkspaceRefused({ message }));
 };
 
 const repoFlag = {
@@ -241,7 +241,7 @@ const storeCommand = command(
         type: Number,
         default: 600,
         description:
-          "start no further workspace after this many seconds (1..86400)",
+          "start no second workspace after this many seconds (1..86400)",
       },
       limit: {
         type: Number,

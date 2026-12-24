@@ -87,23 +87,16 @@ test.each(["read", "exception"])(
     }
     writeFileSync(join(next, "untracked"), "keep the next workspace");
     const wrapper = join(parent, "inject.ts");
-    writeFileSync(
-      wrapper,
-      `import { mock } from "bun:test";
-const fs = await import("node:fs/promises");
-const target = ${JSON.stringify(join(first, "tracked"))};
-const originalReadFile = fs.readFile;
-const originalLstat = fs.lstat;
-mock.module("node:fs/promises", () => ({ ...fs, readFile: (...args) => {
-  if (${JSON.stringify(failure)} === "read" && args[0] === target) throw Object.assign(new Error("injected missing"), { code: "ENOENT" });
-  return originalReadFile(...args);
-}, lstat: (...args) => {
-  if (${JSON.stringify(failure)} === "exception" && args[0] === target) throw new Error("injected unexpected classification error");
-  return originalLstat(...args);
-} }));
-await import(${JSON.stringify(cli)});
-`,
-    );
+    writeFileSync(wrapper, `await import(${JSON.stringify(cli)});\n`);
+    // The file goes away after Git has listed the folder and before the files are compared.
+    if (failure === "read") {
+      const git = join(bin, "git");
+      writeFileSync(
+        git,
+        `#!/bin/sh\n'${Bun.which("git")}' "$@"\ncode=$?\ncase "$*" in *"--work-tree=${first} "*ls-files*) rm -f '${join(first, "tracked")}';; esac\nexit $code\n`,
+      );
+      chmodSync(git, 0o755);
+    }
     // Throw outside the guarded file operations, while classifyGc is running.
     if (failure === "exception")
       writeFileSync(

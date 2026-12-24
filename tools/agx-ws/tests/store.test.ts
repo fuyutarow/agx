@@ -6,6 +6,7 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   baseEnv,
   jj,
+  records,
   repo,
   scratch,
   setRecords,
@@ -186,6 +187,84 @@ test("more files do not mean more jj processes", async () => {
   setRecords([]);
 });
 
+/** Four finished workspaces in one repository; the listing begins with them, so batches hold one, two and one. */
+async function fourFinished() {
+  const { path, dir } = await finished("a");
+  const dirs = [dir];
+  for (const slug of ["b", "c", "d"]) {
+    expect((await ws(["add", slug], path)).code).toBe(0);
+    dirs.push(wsDir(path, slug));
+  }
+  setRecords(
+    dirs.map((folder, index) => ended(folder, { id: `run-${index}` })),
+  );
+  return { path, dirs };
+}
+/** Runs store with a program of the test before the real one on PATH. */
+async function storeWith(path: string, name: string, script: string) {
+  const bin = join(scratch, `${name}-${crypto.randomUUID()}`);
+  await mkdir(bin);
+  await Bun.write(join(bin, name), `#!/bin/sh\n${script}\n`);
+  await chmod(join(bin, name), 0o755);
+  const env = baseEnv();
+  return ws(["store", "--apply"], path, {
+    ...env,
+    PATH: `${bin}${delimiter}${env["PATH"]}`,
+  });
+}
+
+test("when jj refuses a common forget, each workspace still goes by itself", async () => {
+  const { path, dirs } = await fourFinished();
+  const stored = await storeWith(
+    path,
+    "jj",
+    `case "$*" in
+*"workspace forget ws_"*" ws_"*|*"workspace forget ws_c"*) echo "forget refused by the test" >&2; exit 1;;
+esac
+exec '${Bun.which("jj")}' "$@"`,
+  );
+  const verdicts = dirs.map((dir) => rowOf(stored.out, dir)[1]);
+  expect(verdicts, stored.out + stored.err).toStrictEqual([
+    "stored",
+    "stored",
+    "kept",
+    "stored",
+  ]);
+  expect(stored.out).toContain("forget refused by the test");
+  expect(dirs.map((dir) => existsSync(dir))).toStrictEqual([
+    false,
+    false,
+    true,
+    false,
+  ]);
+  setRecords([]);
+});
+
+test("a run that starts while its folder is compared keeps it, and the others go", async () => {
+  const { path, dirs } = await fourFinished();
+  const [, , third = ""] = dirs;
+  const now = await Bun.file(records).text();
+  const running = JSON.stringify([
+    ...dirs.map((folder, index) => ended(folder, { id: `run-${index}` })),
+    ended(third, { id: "just-started", state: "running", ended_at: null }),
+  ]);
+  const later = join(scratch, "later.json");
+  await Bun.write(later, running);
+  // The third folder is hashed in the batch where the run starts; the records are read once more after that.
+  const stored = await storeWith(
+    path,
+    "git",
+    `case "$*" in *"--work-tree=${third} "*hash-object*) cp '${later}' '${records}';; esac
+exec '${Bun.which("git")}' "$@"`,
+  );
+  await Bun.write(records, now);
+  expect(rowOf(stored.out, third)[1], stored.out + stored.err).toBe("kept");
+  expect(rowOf(stored.out, third)[3]).toContain("just-started");
+  expect(existsSync(third)).toBe(true);
+  expect(dirs.filter((dir) => existsSync(dir))).toStrictEqual([third]);
+  setRecords([]);
+});
+
 test("a workspace whose only change is a new file is stored with that file", async () => {
   const { path } = await finished("other");
   expect((await ws(["add", "added"], path)).code).toBe(0);
@@ -215,6 +294,31 @@ test("--limit leaves the rest for the next run", async () => {
   expect(new Set([existsSync(dir), existsSync(second)])).toStrictEqual(
     new Set([false, true]),
   );
+  setRecords([]);
+});
+
+test("a budget that the listing alone uses up still lets one workspace through", async () => {
+  const { path, dir } = await finished("slow");
+  expect((await ws(["add", "next"], path)).code).toBe(0);
+  const next = wsDir(path, "next");
+  setRecords([ended(dir), ended(next, { id: "other" })]);
+  const slow = join(scratch, "slow-jj");
+  await mkdir(slow);
+  await Bun.write(
+    join(slow, "jj"),
+    `#!/bin/sh\ncase "$*" in *"workspace list"*) sleep 1.1;; esac\nexec '${Bun.which("jj")}' "$@"\n`,
+  );
+  await chmod(join(slow, "jj"), 0o755);
+  const env = baseEnv();
+  const some = await ws(["store", "--apply", "--budget-seconds", "1"], path, {
+    ...env,
+    PATH: `${slow}${delimiter}${env["PATH"]}`,
+  });
+  expect(
+    new Set([rowOf(some.out, dir)[1], rowOf(some.out, next)[1]]),
+    some.out + some.err,
+  ).toStrictEqual(new Set(["due", "stored"]));
+  expect(some.out).toContain("out of time; the next run takes it");
   setRecords([]);
 });
 

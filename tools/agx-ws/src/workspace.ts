@@ -14,6 +14,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   accessSync,
+  lstatSync,
   constants,
   existsSync,
   readdirSync,
@@ -83,8 +84,8 @@ type MissingWorkspaceForget = {
   rm?: true;
   storedIn?: undefined;
 };
-/** The commit that holds every file of the folder; agx ws store has compared them. */
-type StoredWorkspaceForget = { storedIn: string };
+/** For each name the commit that holds every file of its folder; agx ws store has compared them. */
+type StoredWorkspaceForget = { storedIn: ReadonlyMap<string, string> };
 
 /** jj string literals allow raw UTF-8; only backslashes and double quotes need escaping. */
 export const rootFileFileset = (path: string): string =>
@@ -120,9 +121,21 @@ export async function jjOut(
   missingWorkspace?: MissingWorkspaceForget | StoredWorkspaceForget,
 ): Promise<Result<string, WorkspaceError>> {
   // All forget callers, including readiness rollback, cross this boundary.
-  if (args[0] === "workspace" && args[1] === "forget") {
+  if (
+    args[0] === "workspace" &&
+    args[1] === "forget" &&
+    missingWorkspace?.storedIn !== undefined
+  ) {
+    const unmoved = await storedStill(
+      cwd,
+      args.slice(2),
+      missingWorkspace.storedIn,
+    );
+    if (unmoved.isErr()) return unmoved;
+  } else if (args[0] === "workspace" && args[1] === "forget") {
     const name = args[2];
-    if (name === undefined) return refuse("workspace forget requires a name");
+    if (name === undefined || args.length > 3)
+      return refuse("workspace forget requires one name");
     const repo = resolveRepo(cwd);
     if (repo.isErr()) return repo;
     const root = await jjOut(["workspace", "root", "--name", name], cwd, true);
@@ -131,7 +144,7 @@ export async function jjOut(
       cwd,
       name,
       root,
-      missingWorkspace,
+      missingWorkspace?.storedIn === undefined ? missingWorkspace : undefined,
     );
     if (allowed.isErr()) return allowed;
   }
@@ -244,27 +257,49 @@ function miseStateDir(): string {
   return join(xdgStateHome(), "mise");
 }
 
+/** Whether each workspace is still at the commit that its folder was compared with. */
+async function storedStill(
+  cwd: string,
+  names: string[],
+  storedIn: ReadonlyMap<string, string>,
+): Promise<Result<void, WorkspaceError>> {
+  if (names.length === 0) return refuse("workspace forget requires a name");
+  const listed = await jjOut(
+    ["workspace", "list", "-T", 'name ++ "\\t" ++ target.commit_id() ++ "\\n"'],
+    cwd,
+    true,
+  );
+  if (listed.isErr()) return listed;
+  const now = new Map(
+    listed.value
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [name = "", commit = ""] = line.split("\t");
+        return [name, commit];
+      }),
+  );
+  const moved = names.filter(
+    (name) =>
+      storedIn.get(name) === undefined || storedIn.get(name) !== now.get(name),
+  );
+  return moved.length === 0
+    ? Result.ok(undefined)
+    : refuse(
+        `the workspace moved on after its content was stored: ${moved.join(", ")}`,
+      );
+}
+
 async function guardWorkspaceForget(
   repo: Repo,
   cwd: string,
   name: string,
   root: Result<string, WorkspaceError>,
-  missing?: MissingWorkspaceForget | StoredWorkspaceForget,
+  missing?: MissingWorkspaceForget,
 ): Promise<Result<void, WorkspaceError>> {
   if (missing === undefined) {
     if (root.isErr()) return root;
     return removalGuard(repo, resolve(cwd, root.value.trim()));
-  }
-  if (missing.storedIn !== undefined) {
-    const target = await jjOut(
-      ["log", "--no-graph", "-r", `${name}@`, "-T", "commit_id"],
-      repo.backing,
-      true,
-    );
-    if (target.isErr()) return target;
-    return target.value.trim() === missing.storedIn
-      ? Result.ok(undefined)
-      : refuse("the workspace moved on after its content was stored");
   }
   if (missing.name !== name)
     return refuse("missing workspace proof does not match forget target");
@@ -493,24 +528,28 @@ export async function unlanded(
   return Result.ok(found);
 }
 
-/** Linux: pids whose cwd lies inside `dir` (a process may work there with no agx record). */
-export function pidsInside(dir: string): number[] {
+export type WorkingProcess = { pid: number; cwd: string };
+
+/** Linux: every process with the directory it works in; a process may work in a folder with no agx record. */
+export function workingProcesses(): WorkingProcess[] {
   if (!existsSync("/proc/self/cwd")) return [];
-  const inside = (cwd: string): boolean =>
-    cwd === dir || cwd.startsWith(dir + sep);
   return readdirSync("/proc")
     .filter((entry) => /^\d+$/u.test(entry))
-    .filter((entry) => {
+    .flatMap((entry) => {
       const cwd = onPath(`/proc/${entry}/cwd`, () =>
         readlinkSync(`/proc/${entry}/cwd`),
       );
-      return cwd.isOk() && inside(cwd.value);
-    })
-    .map(Number);
+      return cwd.isOk() ? [{ pid: Number(entry), cwd: cwd.value }] : [];
+    });
 }
 
-export function busy(dir: string): string | undefined {
-  const pids = pidsInside(dir);
+export function busy(
+  dir: string,
+  processes = workingProcesses(),
+): string | undefined {
+  const pids = processes
+    .filter(({ cwd }) => cwd === dir || cwd.startsWith(dir + sep))
+    .map(({ pid }) => pid);
   return pids.length === 0
     ? undefined
     : `processes are working inside ${dir} (pid ${pids.join(", ")})`;
@@ -534,7 +573,7 @@ export async function forgetAndTombstone(
   repo: Repo,
   name: string,
   dir: string,
-  { abandon = false, storedIn }: { abandon?: boolean; storedIn?: string } = {},
+  { abandon = false }: { abandon?: boolean } = {},
 ): Promise<Result<TombstonedWorkspace, WorkspaceError>> {
   if (Bun.which("rip") === null)
     return refuse("rip is not on PATH: mise run install:tools");
@@ -567,7 +606,6 @@ export async function forgetAndTombstone(
     ["workspace", "forget", name],
     repo.backing,
     false,
-    storedIn === undefined ? undefined : { storedIn },
   );
   if (forgot.isErr()) return forgot;
   if (abandon && !immutable && tipId !== undefined) {
@@ -576,19 +614,29 @@ export async function forgetAndTombstone(
       return abandoned;
     immutable = abandoned.isErr();
   }
+  const moved = await moveToTombstone(name, dir);
+  return moved.isOk()
+    ? Result.ok({ tombstone: moved.value, immutable })
+    : moved;
+}
+
+/** The folder of a forgotten workspace leaves its place at once; deleteTombstone buries it without the store lock. */
+export async function moveToTombstone(
+  name: string,
+  dir: string,
+): Promise<Result<string, WorkspaceError>> {
   const tombstone = join(
     dirname(dir),
     `.agx-ws-tombstone-${crypto.randomUUID()}`,
   );
   const moved = await onPathAsync(dir, async () => rename(dir, tombstone));
   return moved.isOk()
-    ? Result.ok({ tombstone, immutable })
+    ? Result.ok(tombstone)
     : refuse(
         `workspace ${name} was forgotten but could not be tombstoned: ${moved.error.message}`,
       );
 }
 
-/** Delete a detached tree only after releasing the store lock. */
 /** The checkout leaves under another name; the printed line is what leads back to it while the graveyard keeps it. */
 export async function deleteTombstone(
   graveyard: Graveyard,
@@ -1656,6 +1704,70 @@ export function lineageOf(records: RunRecord[], dir: string): RunRecord[] {
   return records.filter((r) => seen.has(r.id));
 }
 
+/**
+ * lineageOf for many folders at once. `continues` links runs both ways, so a lineage is a union of connected components:
+ * they are found once in a time linear in the records, instead of once for each folder.
+ */
+export function lineagesOf(
+  records: RunRecord[],
+  dirs: string[],
+): Map<string, RunRecord[]> {
+  const parent = new Map<string, string>();
+  const root = (id: string): string => {
+    let top = id;
+    for (let up = parent.get(top); up !== undefined; up = parent.get(top))
+      top = up;
+    // Later searches from the same run take one step.
+    for (let at = id; at !== top;) {
+      const up = parent.get(at) ?? top;
+      parent.set(at, top);
+      at = up;
+    }
+    return top;
+  };
+  for (const { id, continues } of records) {
+    if (continues === null || continues === undefined) continue;
+    const [a, b] = [root(id), root(continues)];
+    if (a !== b) parent.set(a, b);
+  }
+  const wanted = new Set(dirs);
+  const rootsOf = new Map(dirs.map((dir) => [dir, new Set<string>()]));
+  const members = new Map<string, RunRecord[]>();
+  for (const run of records) {
+    const component = root(run.id);
+    const known = members.get(component);
+    if (known === undefined) members.set(component, [run]);
+    else known.push(run);
+    for (const dir of [
+      ...foldersAbove(run.workspace, wanted),
+      ...foldersAbove(run.cwd, wanted),
+    ])
+      rootsOf.get(dir)?.add(component);
+  }
+  return new Map(
+    dirs.map((dir) => [
+      dir,
+      [...(rootsOf.get(dir) ?? [])].flatMap((id) => members.get(id) ?? []),
+    ]),
+  );
+}
+
+/** Which of the folders hold a path: its ancestors are few, the folders many. */
+function foldersAbove(
+  path: string | null | undefined,
+  folders: ReadonlySet<string>,
+): string[] {
+  if (path === null || path === undefined || path === "") return [];
+  const held: string[] = [];
+  let at = realOr(path);
+  for (;;) {
+    if (folders.has(at)) held.push(at);
+    const up = dirname(at);
+    if (up === at) return held;
+    at = up;
+  }
+}
+
 export type GcOptions = {
   repo: string;
   env?: NodeJS.ProcessEnv;
@@ -1700,17 +1812,23 @@ type JjCommit = {
   remoteBookmarks: string[];
   changedPaths: string[];
 };
-type JjTreeFile = {
+export type JjTreeFile = {
   object: string;
   type: "file" | "symlink" | "tree" | "git-submodule" | "conflict";
   executable: boolean;
 };
-const JjTreeFileSchema = z.object({
-  path: z.string().min(1),
-  object: z.string(),
-  type: z.enum(["file", "symlink", "tree", "git-submodule", "conflict"]),
-  executable: z.boolean(),
-});
+/** object id, type, executable, path; the path is last, so whatever it contains stays in it. */
+const TREE_ROW =
+  /^([0-9a-f]*)\t(file|symlink|tree|git-submodule|conflict)\t(true|false)\t([^]+)$/u;
+const TREE_ROW_TEMPLATE =
+  'if(self.normal_value(), stringify(self.normal_value()), "") ++ "\\t" ++ self.file_type() ++ "\\t" ++ self.executable() ++ "\\t" ++ self.path() ++ "\\0"';
+const TreeFileType = z.enum([
+  "file",
+  "symlink",
+  "tree",
+  "git-submodule",
+  "conflict",
+]);
 const WorkspaceRowSchema = z.object({
   name: z.string().min(1),
   root: z.string().nullable(),
@@ -1896,13 +2014,15 @@ function parseJjTreeFiles(
 ): Result<Map<string, JjTreeFile>, WorkspaceError> {
   const files = new Map<string, JjTreeFile>();
   for (const fileRow of encoded.split("\0").filter(Boolean)) {
-    const parsed = jsonOf(JjTreeFileSchema).safeParse(fileRow);
-    if (!parsed.success)
-      return refuse(
-        "invalid aggregate workspace file row: " + parsed.error.message,
-      );
-    const { path, ...file } = parsed.data;
-    files.set(path, file);
+    const [, object, kind, executable, path] = TREE_ROW.exec(fileRow) ?? [];
+    const type = TreeFileType.safeParse(kind);
+    if (object === undefined || path === undefined || !type.success)
+      return refuse(`invalid tracked file row: ${fileRow.slice(0, 200)}`);
+    files.set(path, {
+      object,
+      type: type.data,
+      executable: executable === "true",
+    });
   }
   return Result.ok(files);
 }
@@ -1933,19 +2053,12 @@ export function emptyCommitGraph(): CommitGraph {
 }
 
 /** The files of a commit with their object ids, as the repository or workspace at `dir` names the commit. */
-async function filesOfCommit(
+export async function filesOfCommit(
   dir: string,
   commit: string,
 ): Promise<Result<Map<string, JjTreeFile>, WorkspaceError>> {
   const out = await jjOut(
-    [
-      "file",
-      "list",
-      "-r",
-      commit,
-      "-T",
-      'json({"path" => self.path(), "object" => if(self.normal_value(), stringify(self.normal_value()), ""), "type" => self.file_type(), "executable" => self.executable()}) ++ "\\0"',
-    ],
+    ["file", "list", "-r", commit, "-T", TREE_ROW_TEMPLATE],
     dir,
     true,
   );
@@ -3074,8 +3187,8 @@ export async function classify(
   checkStatus = true,
   inventoryTimeoutMs = 10_000,
 ): Promise<Classification> {
-  let change = ws.change ?? "?";
-  let age = ws.age ?? "?";
+  let change = ws.change;
+  let age = ws.age;
   const verdict = (
     label: string,
     reason: string,
@@ -3484,6 +3597,19 @@ async function isHeldBy(objects: Set<string>, path: string): Promise<boolean> {
   return held.isOk() && held.value;
 }
 
+/** The Git directory behind the jj store that a workspace belongs to. */
+async function gitDirOf(dir: string): Promise<Result<string, WorkspaceError>> {
+  const owner = jjWorkspace(dir);
+  if (owner.isErr()) return owner;
+  const backing = join(owner.value.backingRoot, ".jj", "repo", "store");
+  const target = await onPathAsync(join(backing, "git_target"), async () =>
+    readFile(join(backing, "git_target"), "utf8"),
+  );
+  return target.isErr()
+    ? refuse(`cannot locate the Git directory: ${target.error.message}`)
+    : Result.ok(resolve(backing, target.value.trim()));
+}
+
 /** The files on disk that no index holds, as Git's ignore rules sort them. */
 async function listedByGit(
   dir: string,
@@ -3491,20 +3617,14 @@ async function listedByGit(
   excluded: string[],
   timeoutMs: number,
 ): Promise<Result<string[], WorkspaceError>> {
-  const owner = jjWorkspace(dir);
-  if (owner.isErr()) return owner;
-  const backing = join(owner.value.backingRoot, ".jj", "repo", "store");
-  const gitTarget = await onPathAsync(join(backing, "git_target"), async () =>
-    readFile(join(backing, "git_target"), "utf8"),
-  );
-  if (gitTarget.isErr())
-    return refuse(`cannot locate ignore rules: ${gitTarget.error.message}`);
+  const gitDir = await gitDirOf(dir);
+  if (gitDir.isErr()) return gitDir;
   // An empty index makes Git apply ignore rules independently of the backing
   // checkout's index; jj's saved snapshot is the authority for tracked files.
   const listing = await runStep(
     [
       "git",
-      `--git-dir=${resolve(backing, gitTarget.value.trim())}`,
+      `--git-dir=${gitDir.value}`,
       `--work-tree=${dir}`,
       "-c",
       "core.excludesFile=/dev/null",
@@ -3632,28 +3752,91 @@ async function trackedFileDifference(
   return undefined;
 }
 
+/** Work on every item, at most `width` at once; the answers keep the order of the items. */
+export async function inParallel<T, R>(
+  items: readonly T[],
+  width: number,
+  work: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const answers: R[] = [];
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++;
+      const item = items[index];
+      if (item !== undefined) answers[index] = await work(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, width) }, worker));
+  return answers;
+}
+
+/** How ordinary files differ from their objects. One Git process hashes them all: thousands of files would keep this thread busy. */
+async function hashedDifference(
+  dir: string,
+  files: [string, JjTreeFile][],
+): Promise<string | undefined> {
+  let mode: string | undefined;
+  for (const [path, expected] of files) {
+    const target = join(dir, path);
+    const info = onPath(target, () => lstatSync(target));
+    if (info.isErr())
+      return PathMissing.is(info.error)
+        ? `sparse or missing tracked file: ${path}`
+        : `cannot inspect tracked file ${path}: ${info.error.message}`;
+    if (!info.value.isFile()) return `bytes differ at ${path}`;
+    if (expected.executable !== ((info.value.mode & 0o111) !== 0))
+      mode ??= `mode differs at ${path}`;
+  }
+  const gitDir = await gitDirOf(dir);
+  if (gitDir.isErr())
+    return `cannot compare tracked files: ${gitDir.error.message}`;
+  const ran = await runStep(
+    [
+      "git",
+      `--git-dir=${gitDir.value}`,
+      `--work-tree=${dir}`,
+      "hash-object",
+      "--no-filters",
+      "--stdin-paths",
+    ],
+    dir,
+    { input: files.map(([path]) => `${path}\n`).join("") },
+  );
+  if (ran.isErr()) return `cannot compare tracked files: ${ran.error.message}`;
+  if (ran.value.code !== 0)
+    return `cannot compare tracked files: ${ran.value.err.trim()}`;
+  const hashes = ran.value.out.toString().split("\n");
+  const differing = files.find(
+    ([, expected], index) => hashes[index] !== expected.object,
+  );
+  return differing === undefined ? mode : `bytes differ at ${differing[0]}`;
+}
+
 /** The first difference that is found between a commit's files and the disk. */
-async function trackedDifferenceOf(
+export async function trackedDifferenceOf(
   dir: string,
   files: [string, JjTreeFile][],
   stopped: () => boolean = () => false,
 ): Promise<string | undefined> {
-  // Reading and hashing one tracked file at a time made a large workspace take seconds; the
-  // comparisons are independent, so a bounded pool runs them together.
-  let next = 0;
-  let found: string | undefined;
-  const worker = async (): Promise<void> => {
-    while (found === undefined && next < files.length && !stopped()) {
-      const item = files[next++];
-      if (item === undefined) return;
-      const difference = await trackedFileDifference(dir, item[0], item[1]);
-      found ??= difference;
-    }
-  };
-  await Promise.all(
-    Array.from({ length: TRACKED_COMPARISON_CONCURRENCY }, worker),
+  // Git reads one path a line and unquotes one that starts with a quote; links are hashed by their target.
+  const ordinary = files.filter(
+    ([path, { type, object }]) =>
+      type === "file" && object !== "" && !/^"|\n/u.test(path),
   );
-  return found;
+  const taken = new Set(ordinary.map(([path]) => path));
+  const others = await inParallel(
+    files.filter(([path]) => !taken.has(path)),
+    TRACKED_COMPARISON_CONCURRENCY,
+    async ([path, expected]) =>
+      stopped() ? undefined : trackedFileDifference(dir, path, expected),
+  );
+  return (
+    others.find((difference) => difference !== undefined) ??
+    (ordinary.length === 0 || stopped()
+      ? undefined
+      : hashedDifference(dir, ordinary))
+  );
 }
 
 export async function untrackedContent(
@@ -3914,6 +4097,10 @@ function reportRemoval(enabled: boolean, path: string, ms: number): void {
     );
 }
 
+/** A signal handler sets it during an await, which narrowing at an earlier check does not see. */
+const gcInterrupted = (journal: GcOptions["journal"]): boolean =>
+  journal?.signal !== undefined;
+
 function decrementGcRemaining(journal: GcOptions["journal"]): void {
   if (journal !== undefined) journal.remaining--;
 }
@@ -4040,9 +4227,11 @@ export async function gc(
     };
     for (const ws of orderGcCandidates(candidates.value, classified)) {
       if (options.journal?.signal !== undefined) break;
+      // One candidate goes through in any case: a repository whose listing alone takes the budget would never advance.
       if (
+        completed > 0 &&
         performance.now() - repoStarted >=
-        (options.repoBudgetSeconds ?? 180) * 1000
+          (options.repoBudgetSeconds ?? 180) * 1000
       ) {
         repoBudgetExhausted = true;
         deferred++;
@@ -4161,7 +4350,7 @@ export async function gc(
       if (
         missingDirectory &&
         !options.dryRun &&
-        options.journal?.signal === undefined &&
+        !gcInterrupted(options.journal) &&
         missingCommit !== undefined &&
         // A record that stays needs no lock: the answer was the same in every run.
         (land !== undefined || c.verdict === "removable") &&
@@ -4245,11 +4434,7 @@ export async function gc(
         reason = outcome.reason;
         recordMissingGcRemoval(c, ws.dir, options.journal);
       }
-      if (
-        c.collect &&
-        !options.dryRun &&
-        options.journal?.signal === undefined
-      ) {
+      if (c.collect && !options.dryRun && !gcInterrupted(options.journal)) {
         const removalStart = performance.now();
         const done = await withLock<GcRemovalResult>(
           repo,
