@@ -70,7 +70,7 @@ agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [
   `agx ws add <slug> --rev <commit>` creates the folder again. Before a folder goes, `$AGX_STATE_DIR/ws-stored.jsonl`
   gets a line with its workspace, commit and runs. The commit stays a visible head of the repository: `jj util gc` keeps
   it, also after `jj op abandon`; only `jj abandon` drops it. An unjudged run does not keep its folder: judge it from the
-  commit, or pass `--judged-only` where people read the folder first. Kept are `[ws].keep`, live runs, runs without a recorded end,
+  commit, or pass `--judged-only` where people read the folder first. Kept are `[ws].keep`, folders outside `<repo>.ws/`, live runs, runs without a recorded end,
   folders that a process works in, and folders with a file that jj does not take
   (`snapshot.max-new-file-size`, a nested repository) or an ignored file. Only `node_modules` and what `[ws].regenerable`
   declares go without being stored. The commit is not on trunk: landing or dropping it

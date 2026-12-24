@@ -30,6 +30,7 @@ import {
   untrackedContent,
   untrackMiseWorkspace,
   updateStale,
+  within,
   withLock,
   type WorkingProcess,
   workingProcesses,
@@ -119,6 +120,9 @@ function stillInUse(
   if (ws.recordError !== undefined) return ws.recordError;
   if (protectedWorkspace(repo, cfg, ws)) return "declared in [ws].keep";
   if (landState(ws) !== undefined) return "a checkout of agx land";
+  // agx makes workspaces only there; a folder elsewhere was put in its place by somebody who does not expect it to go.
+  if (existsSync(ws.dir) && !within(realOr(ws.dir), realOr(repo.wsRoot)))
+    return `outside ${repo.wsRoot}, where agx makes workspaces`;
   if (!existsSync(ws.dir) && !existsSync(dirname(ws.dir)))
     return `${dirname(ws.dir)} is not there; a disk may not be mounted`;
   const unjudged = judgedOnly

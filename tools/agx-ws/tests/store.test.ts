@@ -578,3 +578,22 @@ test("a record stays while the place of its folder is missing too", async () => 
   );
   setRecords([]);
 });
+
+test("a workspace that somebody put outside the workspace root stays, also when its run is long over", async () => {
+  const { path } = await finished("inside");
+  const dir = join(path, "..", "by-hand");
+  expect(
+    (
+      await jj(
+        ["workspace", "add", "--name", "by-hand", "-r", "main", dir],
+        path,
+      )
+    ).code,
+  ).toBe(0);
+  setRecords([ended(dir)]);
+  const kept = await ws(["store", "--apply"], path);
+  expect(rowOf(kept.out, dir)[1], kept.out + kept.err).toBe("kept");
+  expect(rowOf(kept.out, dir)[3]).toContain("where agx makes workspaces");
+  expect(existsSync(join(dir, "a.txt"))).toBe(true);
+  setRecords([]);
+});
