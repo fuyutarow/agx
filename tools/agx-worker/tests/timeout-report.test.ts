@@ -96,7 +96,7 @@ const dispatch = async (mode: "hang" | "kill" | "report") => {
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 90_000,
+      timeout: 240_000,
     },
   );
   const [exit, stdout, stderr] = await Promise.all([

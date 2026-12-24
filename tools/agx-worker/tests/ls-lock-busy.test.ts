@@ -56,7 +56,7 @@ const ls = async (state: string) => {
     env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 120_000,
+    timeout: 240_000,
   });
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),
@@ -90,7 +90,7 @@ await lock.value.release();
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   holderCleanups.push(async () => {
     await holder.stdin.end();

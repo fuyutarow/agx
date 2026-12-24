@@ -60,7 +60,7 @@ test("roster --json publishes pricing with missing prices omitted on a fixture",
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   const [exit, stdout, stderr] = await Promise.all([

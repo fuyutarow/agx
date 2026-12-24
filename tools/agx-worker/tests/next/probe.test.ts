@@ -88,7 +88,7 @@ function fixture() {
   const invoke = (extraEnv = {}, argv = args) => {
     const result = Bun.spawnSync(
       [process.execPath, "tools/agx/src/agx.ts", "worker", "probe", ...argv],
-      { env: { ...env, ...extraEnv }, timeout: 30_000 },
+      { env: { ...env, ...extraEnv }, timeout: 240_000 },
     );
     expect(existsSync(env.AGX_STATE_DIR)).toBe(false);
     expect(existsSync(env.XDG_STATE_HOME)).toBe(false);

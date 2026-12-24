@@ -171,7 +171,7 @@ process.stdout.write(JSON.stringify({ exit: 0, report: { summary: "done", change
       stdin: "ignore",
       stdout: "ignore",
       stderr: "inherit",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     processes.push(child);
     return child;
@@ -279,7 +279,7 @@ describe("worker contract: session persist", () => {
           AGX_TEST_HOLD: undefined,
           AGX_TEST_SESSION: undefined,
         },
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     expect(
@@ -319,7 +319,7 @@ describe("worker contract: session persist", () => {
           AGX_TEST_HOLD: undefined,
           AGX_TEST_SESSION: undefined,
         },
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     expect(

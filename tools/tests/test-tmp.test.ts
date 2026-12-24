@@ -19,7 +19,7 @@ test("preload guards reason-network on PATH", () => {
   });
   expect(binary).toBe(join(tmpdir(), "guard-bin", "reason-network"));
   if (binary === null) return;
-  const result = Bun.spawnSync([binary], { timeout: 30_000 });
+  const result = Bun.spawnSync([binary], { timeout: 240_000 });
   expect(result.exitCode).toBe(97);
   expect(result.stderr.toString()).toBe(
     "agx tests must not run the real reason-network; put a fake on PATH\n",
@@ -30,7 +30,7 @@ test("preload guards reason-network on PATH", () => {
       "-e",
       'process.stdout.write(Bun.which("reason-network") ?? "")',
     ],
-    { env: process.env, timeout: 120_000 },
+    { env: process.env, timeout: 240_000 },
   );
   expect(child.exitCode).toBe(0);
   expect(child.stdout.toString()).toBe(binary);

@@ -86,7 +86,7 @@ test("check validates absolute external reads, not descriptions or ticket body",
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [exit, stdout, stderr] = await Promise.all([

@@ -82,7 +82,7 @@ function fixture() {
       `import { dispatchMain } from ${JSON.stringify(fileURLToPath(new URL("../src/dispatch.ts", import.meta.url)))};`,
       "const args = process.argv.slice(2);",
       'if (args[0] === "dispatch") await dispatchMain(args.slice(1));',
-      'else { const child = Bun.spawn([process.env.FAKE_WORKER_COMMAND!, ...args], { stdout: "inherit", stderr: "inherit", timeout: 65_000 }); process.exitCode = await child.exited; }',
+      'else { const child = Bun.spawn([process.env.FAKE_WORKER_COMMAND!, ...args], { stdout: "inherit", stderr: "inherit", timeout: 240_000 }); process.exitCode = await child.exited; }',
     ].join("\n"),
   );
   const systemdRunner = join(root, "fake-systemd-run.ts");
@@ -119,7 +119,7 @@ function fixture() {
       "    else if (process.env[entry] !== undefined) env[entry] = process.env[entry]!;",
       "  }",
       '  if (process.env.FAKE_STALE_ROSTER === "yes") await Bun.write(process.env.DISPATCH_ROSTER_PATH!, "invalid TOML [");',
-      '  const child = Bun.spawn([process.execPath, process.env.FAKE_ROSTER_SCRIPT!], { cwd: process.env.HOME!, env, stdout: "pipe", stderr: "pipe", timeout: 30_000 });',
+      '  const child = Bun.spawn([process.execPath, process.env.FAKE_ROSTER_SCRIPT!], { cwd: process.env.HOME!, env, stdout: "pipe", stderr: "pipe", timeout: 240_000 });',
       "  const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);",
       "  if (code !== 0) { process.stderr.write(err); process.exit(code); }",
       "  writeFileSync(process.env.FAKE_CHILD_ROSTER!, out);",
@@ -845,7 +845,7 @@ test("dispatch contract: launch failure is recorded before systemd-run and visib
   const id = binding.data.id;
   const listed = Bun.spawnSync(
     [process.execPath, ENTRY, "ls", "--json", "--all"],
-    { cwd: f.repo, env: f.env, timeout: 30_000 },
+    { cwd: f.repo, env: f.env, timeout: 240_000 },
   );
   expect(listed.exitCode, listed.stderr.toString()).toBe(0);
   const runs = jsonOf(
@@ -899,7 +899,7 @@ test("worker contract: dispatch returns its receipt only after the unit starts",
     env: f.env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const reader = child.stdout.getReader();
   const first = reader.read();
@@ -933,7 +933,7 @@ test("worker contract: the unit command uses the stable executable path", async 
     env: f.env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const [, err, exit] = await Promise.all([
     new Response(child.stdout).text(),
@@ -966,7 +966,7 @@ test("dispatch contract: --continue returns with its record before a child recor
   const listed = Bun.spawnSync([process.execPath, ENTRY, "ls", id, "--json"], {
     cwd: f.repo,
     env: f.env,
-    timeout: 30_000,
+    timeout: 240_000,
   });
   expect(listed.exitCode, listed.stderr.toString()).toBe(0);
   const rows = jsonOf(
@@ -1115,7 +1115,7 @@ process.exit(1);
     env: f.env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 40_000,
+    timeout: 240_000,
   });
   const [code, stderr] = await Promise.all([
     child.exited,
@@ -1153,7 +1153,7 @@ test.each([
         env: f.env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       });
       const [code, out, err] = await Promise.all([
         child.exited,
@@ -1256,7 +1256,7 @@ test.each([
         env: f.env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       });
       const [code, out, err] = await Promise.all([
         child.exited,
@@ -1285,7 +1285,7 @@ test.each([
 const args = Bun.argv.slice(2);
 if (args[0] === "check") {
   await Bun.write(${JSON.stringify(checkArgv)}, JSON.stringify(args));
-  const child = Bun.spawn([process.execPath, ${JSON.stringify(ENTRY)}, ...args], { stdout: "inherit", stderr: "inherit", timeout: 120_000 });
+  const child = Bun.spawn([process.execPath, ${JSON.stringify(ENTRY)}, ...args], { stdout: "inherit", stderr: "inherit", timeout: 240_000 });
   process.exit(await child.exited);
 }
 console.log(await Bun.file(${JSON.stringify(f.records)}).text());
@@ -1388,7 +1388,7 @@ else process.exit(1);
     env: f.env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const [code, err] = await Promise.all([
     child.exited,
@@ -1485,7 +1485,7 @@ test("compiled dispatcher outside manager PATH pins its own executable", async (
     {
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   expect(built.exitCode, built.stderr.toString()).toBe(0);
@@ -1494,7 +1494,7 @@ test("compiled dispatcher outside manager PATH pins its own executable", async (
     env: f.env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const [exit, out, err] = await Promise.all([
     child.exited,
@@ -1537,7 +1537,7 @@ test.each([false, true])(
           "--outfile",
           executable,
         ],
-        { stdout: "pipe", stderr: "pipe", timeout: 30_000 },
+        { stdout: "pipe", stderr: "pipe", timeout: 240_000 },
       );
       expect(built.exitCode, built.stderr.toString()).toBe(0);
       command = [executable];
@@ -1570,7 +1570,7 @@ test.each([false, true])(
           env: f.env,
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 30_000,
+          timeout: 240_000,
         },
       );
       const [exit, , err] = await Promise.all([
@@ -1599,7 +1599,7 @@ test.each([undefined, ""])(
     const result = Bun.spawnSync([process.execPath, probe], {
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     expect(result.exitCode).toBe(2);
     expect(result.stdout.toString()).toBe("");

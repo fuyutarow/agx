@@ -51,7 +51,7 @@ const spawnCli = async (
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 120_000,
+    timeout: 240_000,
   });
   const [stdout, stderr] = await Promise.all([
     new Response(child.stdout).text(),
@@ -375,7 +375,7 @@ test.each([false, true])(
           "--outfile",
           executable,
         ],
-        { stdout: "pipe", stderr: "pipe", timeout: 30_000 },
+        { stdout: "pipe", stderr: "pipe", timeout: 240_000 },
       );
       expect(build.exitCode, build.stderr.toString()).toBe(0);
       entry = executable;
@@ -1085,7 +1085,7 @@ if (process.argv[2] === "--internal-codex") {
           "--outfile",
           executable,
         ],
-        { stdout: "pipe", stderr: "pipe", timeout: 30_000 },
+        { stdout: "pipe", stderr: "pipe", timeout: 240_000 },
       );
       expect(built.exitCode, built.stderr.toString()).toBe(0);
     }

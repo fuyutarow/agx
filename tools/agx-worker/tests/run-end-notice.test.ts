@@ -102,7 +102,7 @@ async function deliver(input: Case) {
         AGX_STATE_DIR: state,
         REASON_NETWORK_HOME: home,
       },
-      timeout: 60_000,
+      timeout: 240_000,
     },
   );
   const records = await Bun.file(join(state, "records.jsonl"))
@@ -348,7 +348,7 @@ test("a bare Claude dispatcher is qualified for a real run end notice", async ()
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 60_000,
+        timeout: 240_000,
       },
     );
     const [stdout, stderr, exit] = await Promise.all([

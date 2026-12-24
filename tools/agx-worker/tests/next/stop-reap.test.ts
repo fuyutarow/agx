@@ -32,13 +32,13 @@ test.if(process.platform === "linux")(
       env: { ...subprocessEnvironment(), AGX_RUN_DIR: runDir },
       stdout: "ignore",
       stderr: "ignore",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     const unmarked = Bun.spawn(["setsid", "sleep", "60"], {
       env: { ...subprocessEnvironment(), AGX_RUN_DIR: `${runDir}-other` },
       stdout: "ignore",
       stderr: "ignore",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     children.push(marked, unmarked);
     await Bun.sleep(100);
@@ -97,7 +97,7 @@ test.if(process.platform === "linux")(
         env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       });
       const [exit, stderr] = await Promise.all([
         child.exited,

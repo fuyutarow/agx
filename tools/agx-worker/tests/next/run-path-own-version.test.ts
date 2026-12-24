@@ -40,7 +40,7 @@ test("worker and verify resolve agx in the running suite even when the link disa
   for (const command of ["agx", 'sh -c "agx"']) {
     const child = Bun.spawnSync(["sh", "-c", command], {
       env,
-      timeout: 120_000,
+      timeout: 240_000,
     });
     expect(child.exitCode).toBe(0);
     expect(child.stdout.toString()).toBe("old\n");

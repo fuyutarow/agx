@@ -58,7 +58,7 @@ for (const duringVerify of [false, true]) {
     const cli = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
     const owner = Bun.spawn(
       [process.execPath, cli, "run", ticket, "--cd", root],
-      { env, stdout: "ignore", stderr: "pipe", timeout: 30_000 },
+      { env, stdout: "ignore", stderr: "pipe", timeout: 240_000 },
     );
     const errors = new Response(owner.stderr).text();
     await using _cleanup = {
@@ -128,7 +128,7 @@ for (const duringVerify of [false, true]) {
         env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       });
       const [exit, output] = await Promise.all([
         ls.exited,

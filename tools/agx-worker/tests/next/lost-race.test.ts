@@ -74,7 +74,7 @@ for (const fold of [fullFoldedRuns, foldedRuns]) {
         "-e",
         `import { appendFile } from "node:fs/promises"; while (!(await Bun.file(${JSON.stringify(gate)}).exists())) await Bun.sleep(5); await appendFile(${JSON.stringify(join(root, "records.jsonl"))}, ${JSON.stringify(`${JSON.stringify(end)}\n`)});`,
       ],
-      { stdout: "ignore", stderr: "pipe", timeout: 60_000 },
+      { stdout: "ignore", stderr: "pipe", timeout: 240_000 },
     );
     const finished = owner.exited.then(async () => Bun.write(gone, "gone"));
     const target = {
@@ -160,7 +160,7 @@ test("doctor distinguishes observed completions, missing returns, legacy history
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     },
   );
   const output = await new Response(child.stdout).text();

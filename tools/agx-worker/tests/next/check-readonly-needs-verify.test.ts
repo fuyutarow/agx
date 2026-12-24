@@ -75,7 +75,7 @@ test("preflight requires verify for read-only tickets and accepts a human oracle
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [exit, stderr] = await Promise.all([

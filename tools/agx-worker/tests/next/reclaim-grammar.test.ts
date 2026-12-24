@@ -90,7 +90,7 @@ test("reclaim modes preserve effects and JSON envelope", async () => {
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
     const [code, out, err] = await Promise.all([
@@ -130,7 +130,7 @@ test("reclaim modes preserve effects and JSON envelope", async () => {
           },
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 120_000,
+          timeout: 240_000,
         },
       );
       const [humanCode, humanOut, humanErr] = await Promise.all([

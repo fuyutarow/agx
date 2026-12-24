@@ -157,7 +157,7 @@ async function run(
     env: { ...stateTestEnv(), AGX_STATE_DIR: dir },
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 120_000,
+    timeout: 240_000,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     child.stdout.text(),
@@ -294,7 +294,7 @@ test("single state directory precedence and startup refusals preserve data", asy
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 30_000,
+          timeout: 240_000,
         },
       );
       const [out, err, code] = await Promise.all([

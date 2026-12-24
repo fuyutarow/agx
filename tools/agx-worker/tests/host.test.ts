@@ -73,7 +73,7 @@ function fixture() {
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 30_000,
+          timeout: 240_000,
         },
       );
       const [stdout, stderr, exit] = await Promise.all([

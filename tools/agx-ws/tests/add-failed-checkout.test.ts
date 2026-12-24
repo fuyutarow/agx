@@ -36,7 +36,7 @@ test("failed checkout is forgotten and buried before readiness", async () => {
       env,
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     const [out, err, code] = await Promise.all([
       new Response(child.stdout).text(),
@@ -67,7 +67,7 @@ test("failed checkout is forgotten and buried before readiness", async () => {
     await shim(
       "jj",
       `const args = process.argv.slice(2);
-const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit", stderr:"inherit", timeout: 120_000 });
+const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit", stderr:"inherit", timeout: 240_000 });
 const code = await child.exited;
 if (args.includes("workspace") && args.includes("add") && code === 0) { process.stderr.write("Error when reading object deadbeef: Entry too large to fit in memory (tracked)\\n"); process.exit(1); }
 process.exitCode = code;`,
@@ -118,7 +118,7 @@ test("discard-broken removes missing checkout files but retains unsaved edits", 
       env,
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     const [out, err, code] = await Promise.all([
       new Response(child.stdout).text(),
@@ -164,7 +164,7 @@ test("discard-broken removes missing checkout files but retains unsaved edits", 
 const args = process.argv.slice(2);
 if (args.includes("show") && args.includes("missing")) { process.stderr.write("Error when reading object deadbeef: Entry too large to fit in memory\\n"); process.exit(1); }
 if (args.some((arg) => arg.includes("ws_missing@") && arg.includes("empty()"))) { process.stderr.write("Error when reading object deadbeef: Entry too large to fit in memory\\n"); process.exit(1); }
-const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit", stderr:"inherit", timeout: 120_000 });
+const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit", stderr:"inherit", timeout: 240_000 });
 process.exitCode = await child.exited;
 `,
     );

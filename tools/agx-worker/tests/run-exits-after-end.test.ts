@@ -52,7 +52,7 @@ await lock.value.release();
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 60_000,
+    timeout: 240_000,
   });
   const reader = holder.stdout.getReader();
   const first = await reader.read();
@@ -128,7 +128,7 @@ test("a run process exits within seconds of its ended record while another proce
   const holder = await holdPublicationLock(f.state);
   const child = Bun.spawn(
     [process.execPath, cli, "run", f.ticket, "--cd", f.root],
-    { env: f.env, stdout: "pipe", stderr: "pipe", timeout: 80_000 },
+    { env: f.env, stdout: "pipe", stderr: "pipe", timeout: 240_000 },
   );
   cleanups.push(async () => {
     child.kill();

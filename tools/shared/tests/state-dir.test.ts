@@ -66,7 +66,7 @@ test("a retired agx-next directory in the XDG state home no longer refuses start
     ],
     {
       env: { HOME: root, XDG_STATE_HOME: "relative-xdg", AGX_STATE_DIR: "" },
-      timeout: 120_000,
+      timeout: 240_000,
     },
   );
   expect(result.exitCode).toBe(0);

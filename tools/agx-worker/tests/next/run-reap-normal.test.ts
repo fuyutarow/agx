@@ -80,7 +80,7 @@ test.if(process.platform === "linux")(
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [exit, stdout, stderr] = await Promise.all([

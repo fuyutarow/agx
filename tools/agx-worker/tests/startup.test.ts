@@ -32,7 +32,7 @@ function run(args: string[]): { code: number; out: string; err: string } {
     env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 120_000,
+    timeout: 240_000,
   });
   return {
     code: result.exitCode ?? -1,

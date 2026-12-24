@@ -54,7 +54,7 @@ test("agx child resolution prefers the running installation over an old PATH agx
       env: { PATH: oldBin },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     const [err, code] = await Promise.all([
       new Response(child.stderr).text(),

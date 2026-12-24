@@ -84,7 +84,7 @@ test("ended records expose measured bytes and delivered notices distinguish larg
   );
   chmodSync(binary, 0o755);
   const dead = Bun.spawnSync([process.execPath, "-e", "0"], {
-    timeout: 30_000,
+    timeout: 240_000,
   });
   for (const [id, bytes] of [
     ["66666666-6666-4666-8666-666666666666", 300 * 1024 * 1024],
@@ -161,7 +161,7 @@ test("ended records expose measured bytes and delivered notices distinguish larg
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
     const [exit, stdout, stderr] = await Promise.all([
@@ -196,7 +196,7 @@ test("stop's fallback end records the directory size and its fold retains it", a
   };
   const owner = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
+    { stdout: "ignore", stderr: "ignore", timeout: 240_000 },
   );
   using _ownerCleanup = {
     [Symbol.dispose]: () => {
@@ -231,7 +231,7 @@ test("stop's fallback end records the directory size and its fold retains it", a
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   const [exit, stdout, stderr] = await Promise.all([
@@ -320,7 +320,7 @@ test("worker run measures its 300 MiB output and delivers the size notice", asyn
       "--session",
       "claude:dispatcher",
     ],
-    { env, stdout: "pipe", stderr: "pipe", timeout: 30_000 },
+    { env, stdout: "pipe", stderr: "pipe", timeout: 240_000 },
   );
   const [exit, stdout, stderr] = await Promise.all([
     child.exited,

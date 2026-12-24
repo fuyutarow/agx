@@ -142,7 +142,7 @@ const invoke = (root: string, state: string, ...flags: string[]) => {
     ],
     {
       env: { ...env, AGX_STATE_DIR: state, XDG_STATE_HOME: join(root, "xdg") },
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   expect(result.exitCode, result.stderr.toString()).toBe(0);

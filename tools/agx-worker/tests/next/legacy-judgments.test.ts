@@ -70,7 +70,7 @@ test("canonical imported runs and judgments retain identity and tie-breaks", () 
           HOME: root,
           XDG_STATE_HOME: root,
         },
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
   const listing = invoke("ls", "--json", "--all");

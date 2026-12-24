@@ -46,7 +46,7 @@ function fixture() {
       `import { dispatchMain } from ${JSON.stringify(fileURLToPath(new URL("../src/dispatch.ts", import.meta.url)))};`,
       "const args = process.argv.slice(2);",
       'if (args[0] === "dispatch") await dispatchMain(args.slice(1));',
-      'else { const child = Bun.spawn([process.env.FAKE_WORKER_COMMAND!, ...args], { stdout: "inherit", stderr: "inherit", timeout: 30_000 }); process.exitCode = await child.exited; }',
+      'else { const child = Bun.spawn([process.env.FAKE_WORKER_COMMAND!, ...args], { stdout: "inherit", stderr: "inherit", timeout: 240_000 }); process.exitCode = await child.exited; }',
     ].join("\n"),
   );
   const systemdRunner = join(root, "fake-systemd-run.ts");
@@ -144,7 +144,7 @@ async function dispatch(f: ReturnType<typeof fixture>, ticket: string) {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),

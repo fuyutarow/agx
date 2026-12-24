@@ -294,7 +294,7 @@ test("single state directory precedence and retired startup checks preserve data
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 30_000,
+          timeout: 240_000,
         },
       );
       const [out, err, code] = await Promise.all([

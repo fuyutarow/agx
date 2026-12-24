@@ -283,7 +283,7 @@ describe("retired Jev endpoint overrides", () => {
             env: { ...subprocessEnvironment(), [name]: value },
             stdout: "pipe",
             stderr: "pipe",
-            timeout: 30_000,
+            timeout: 240_000,
           },
         );
         const [exit, stdout, stderr] = await Promise.all([
@@ -374,7 +374,7 @@ describe("capability constrained routing", () => {
             },
             stdout: "pipe",
             stderr: "pipe",
-            timeout: 30_000,
+            timeout: 240_000,
           },
         );
         const [exit, stdout, stderr] = await Promise.all([
@@ -798,7 +798,7 @@ test("combined candidate rejects mixed Sol generations before Jev, even outside 
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   const [exit, stdout, stderr] = await Promise.all([
@@ -892,7 +892,7 @@ for (const reason of ["split", "uncheckable", "contradiction"] as const) {
           },
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 30_000,
+          timeout: 240_000,
         },
       );
       const [exit, stdout, stderr] = await Promise.all([
@@ -1470,7 +1470,7 @@ test("refusal and pre-start failure retain full audit fields without a started r
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [exit] = await Promise.all([

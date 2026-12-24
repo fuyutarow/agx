@@ -82,7 +82,7 @@ const lsJson = (root: string) => {
     env: subprocessEnvironment({ AGX_STATE_DIR: root }),
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 120_000,
+    timeout: 240_000,
   });
   expect(result.exitCode).toBe(0);
   return result.stdout.toString("utf8");

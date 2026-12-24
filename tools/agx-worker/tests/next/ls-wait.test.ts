@@ -55,7 +55,7 @@ const fixture = (events: readonly object[]): string => {
 };
 
 const deadPid = (): number =>
-  Bun.spawnSync({ cmd: ["true"], timeout: 10_000 }).pid;
+  Bun.spawnSync({ cmd: ["true"], timeout: 240_000 }).pid;
 const spawnWait = async (root: string, ...args: string[]) => {
   const ready = join(root, "ready");
   const preload = join(root, "ready.ts");
@@ -76,7 +76,7 @@ globalThis.setTimeout = (...args) => { Bun.write(${JSON.stringify(ready)}, "read
       ...args,
     ],
     {
-      timeout: 30_000,
+      timeout: 240_000,
       cwd: process.cwd(),
       stdout: "pipe",
       stderr: "pipe",

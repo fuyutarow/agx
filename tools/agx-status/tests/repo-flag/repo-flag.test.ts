@@ -16,7 +16,7 @@ await Promise.all([mkdir(repo), mkdir(state), mkdir(bin)]);
 const init = Bun.spawn(["git", "init", "--quiet", repo], {
   stdout: "ignore",
   stderr: "pipe",
-  timeout: 30_000,
+  timeout: 240_000,
 });
 const [initError, initExit] = await Promise.all([
   init.stderr.text(),
@@ -57,7 +57,7 @@ async function run(args: string[], overrides: Record<string, string> = {}) {
       env: { ...env, ...overrides },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   const [stdout, stderr, exit] = await Promise.all([

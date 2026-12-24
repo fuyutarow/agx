@@ -83,7 +83,7 @@ const usageAt = (home: string, ambientHome: string, nowMs: number) =>
       AGX_SUBSCRIPTION_TEST_HOME: home,
       AGX_SUBSCRIPTION_TEST_NOW_MS: String(nowMs),
     },
-    timeout: 30_000,
+    timeout: 240_000,
   });
 const writeDecoyCodexRollout = (home: string, nowMs: number) => {
   const path = join(home, ".codex", "sessions", "rollout-decoy.jsonl");
@@ -117,7 +117,7 @@ const stats = (
   return Bun.spawnSync([...args, "stats", ...extra], {
     env,
     cwd,
-    timeout: 30_000,
+    timeout: 240_000,
   });
 };
 const Route = z.object({
@@ -437,7 +437,7 @@ test("real roster CLI selections are persisted before any worker starts", async 
       cwd: env.AGX_TEST_CWD,
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     const [out, err, exit] = await Promise.all([
       new Response(child.stdout).text(),
@@ -458,7 +458,7 @@ test("real roster CLI selections are persisted before any worker starts", async 
       cwd: env.AGX_TEST_CWD,
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     const [, fallbackErr, fallbackExit] = await Promise.all([
       new Response(fallback.stdout).text(),

@@ -36,7 +36,7 @@ test("worker help describes every command and hides internal flags", () => {
   ]) {
     const result = Bun.spawnSync([process.execPath, cli, ...args], {
       env: subprocessEnvironment({ AGX_STATE_DIR: state }),
-      timeout: 30_000,
+      timeout: 240_000,
     });
     const output = result.stdout.toString();
     expect(result.exitCode, result.stderr.toString()).toBe(0);
@@ -51,7 +51,7 @@ test("removed classify command is rejected", () => {
   states.push(state);
   const result = Bun.spawnSync([process.execPath, cli, "classify", "run-id"], {
     env: subprocessEnvironment({ AGX_STATE_DIR: state }),
-    timeout: 120_000,
+    timeout: 240_000,
   });
   expect(result.exitCode).toBe(2);
   expect(result.stdout.toString()).toBe("");

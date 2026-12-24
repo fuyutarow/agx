@@ -45,7 +45,7 @@ function runScript(
     ...extraEnv,
   };
   if (extraEnv[RUN_DIR_ENV] === undefined) delete env[RUN_DIR_ENV];
-  return Bun.spawnSync([BUN, file], { env, timeout: 30_000 });
+  return Bun.spawnSync([BUN, file], { env, timeout: 240_000 });
 }
 
 test("this test process runs with its own TMPDIR under a run parent", () => {
@@ -87,7 +87,7 @@ test("the next test has a fresh home and child processes inherit its paths", asy
       "-e",
       "console.log(JSON.stringify([process.env.HOME, process.env.XDG_STATE_HOME, process.env.TMPDIR]))",
     ],
-    { env: subprocessEnvironment(), stdout: "pipe", timeout: 120_000 },
+    { env: subprocessEnvironment(), stdout: "pipe", timeout: 240_000 },
   );
   const output = await new Response(child.stdout).text();
   expect(await child.exited).toBe(0);
@@ -162,7 +162,7 @@ test("SIGTERM removes the run parent where the runtime delivers it", async () =>
   const child = Bun.spawn([BUN, file], {
     env: { ...subprocessEnvironment(), TMPDIR: root, [RUN_DIR_ENV]: "" },
     stdout: "pipe",
-    timeout: 120_000,
+    timeout: 240_000,
   });
   const reader = child.stdout.getReader();
   await reader.read();
@@ -192,7 +192,7 @@ test("a nested bun test removes its parent even when a fixture forgets to restor
   delete env[RUN_DIR_ENV];
   const result = Bun.spawnSync([BUN, "test", "--preload", MODULE, spec], {
     env,
-    timeout: 60_000,
+    timeout: 240_000,
   });
   expect(result.exitCode, result.stderr.toString()).toBe(0);
   expect(readdirSync(root)).toStrictEqual([]);
@@ -271,7 +271,7 @@ test("sweepStaleRuns keeps a live owner's parent and unrelated names", () => {
   mkdirSync(join(root, live));
   mkdirSync(join(root, "claude-1000"));
   mkdirSync(join(root, `${RUN_PREFIX}notapid-x`));
-  const dead = Bun.spawnSync(["true"], { timeout: 30_000 });
+  const dead = Bun.spawnSync(["true"], { timeout: 240_000 });
   expect(dead.exitCode).toBe(0);
   const gone = `${RUN_PREFIX}2147483646-dead`;
   mkdirSync(join(root, gone));

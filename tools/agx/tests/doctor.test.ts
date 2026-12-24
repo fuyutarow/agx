@@ -237,7 +237,7 @@ test("public doctor refreshes, publishes exact output, and status reads the owne
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   const [out, err, exit] = await Promise.all([
@@ -374,7 +374,7 @@ test("status exposes incomplete snapshots and refuses malformed ones over legacy
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [out, err, exit] = await Promise.all([

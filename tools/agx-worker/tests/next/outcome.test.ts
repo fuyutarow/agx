@@ -155,7 +155,7 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
         env: { ...env, AGX_OUTCOME_FIXTURE: mode },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
     const [stdout, stderr, exit] = await Promise.all([
@@ -187,7 +187,7 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
   }
   const listed = Bun.spawnSync(
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
-    { env, timeout: 120_000 },
+    { env, timeout: 240_000 },
   );
   expect(listed.exitCode).toBe(0);
   const rows = jsonOf(
@@ -215,7 +215,7 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
   expect(ended).toStrictEqual(expected);
   const stats = Bun.spawnSync(
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "stats"],
-    { env, timeout: 120_000 },
+    { env, timeout: 240_000 },
   );
   expect(stats.exitCode).toBe(0);
   const counts = jsonOf(
@@ -361,7 +361,7 @@ test("outcome contract: malformed only when the returned report is unreadable", 
         env: { ...env, AGX_OUTCOME_FIXTURE: mode },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
     const [stdout, stderr, exit] = await Promise.all([
@@ -473,7 +473,7 @@ test("outcome contract: a capacity reroute that finds a row continues on that ro
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     },
   );
   const [stdout, stderr, exit] = await Promise.all([

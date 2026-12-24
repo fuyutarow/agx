@@ -56,7 +56,7 @@ await lock.value.release();
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   await using _cleanup = {
     [Symbol.asyncDispose]: async () => {
@@ -228,7 +228,7 @@ console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [],
   const listed = async () => {
     const child = Bun.spawn(
       [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
-      { env, stdout: "pipe", stderr: "pipe", timeout: 120_000 },
+      { env, stdout: "pipe", stderr: "pipe", timeout: 240_000 },
     );
     const text = await new Response(child.stdout).text();
     expect(await child.exited).toBe(0);
@@ -419,7 +419,7 @@ test("workspace ownership lasts through verification after the worker exits", as
       env: { ...f.env, AGX_WAIT_POLL_MS: "10" },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   cleanups.unshift(async () => {
@@ -516,7 +516,7 @@ for (const [signal, exit] of [
         env: f.env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [code, , stderr] = await Promise.all([

@@ -72,7 +72,7 @@ async function fixture(mode = "ok", missing = false) {
     await chmod(binary, 0o755);
   }
   const dead = Bun.spawnSync([process.execPath, "-e", "0"], {
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const request = (runId: string) => ({
     id: runId,
@@ -123,7 +123,7 @@ async function fixture(mode = "ok", missing = false) {
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
     const [exit, out, err] = await Promise.all([

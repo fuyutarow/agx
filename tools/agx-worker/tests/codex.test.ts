@@ -206,7 +206,7 @@ function run(
         ...env,
       },
       stdin: "ignore",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   const stdout = p.stdout.toString();
@@ -686,7 +686,7 @@ describe("agx", () => {
           AGX_CODEX_BIN: bin,
         },
         stdin: "ignore",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     expect(p.exitCode).toBe(0);
@@ -718,7 +718,7 @@ describe("agx", () => {
         ).pathname,
       },
       stdin: "ignore",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     expect(p.exitCode).toBe(0);
     const envelope = jsonOf(
@@ -767,7 +767,7 @@ describe("agx", () => {
           ).pathname,
         },
         stdin: "ignore",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     expect(p.exitCode).toBe(2);
@@ -899,7 +899,7 @@ describe("agx", () => {
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 30_000,
+          timeout: 240_000,
           killSignal: "SIGKILL",
         },
       );

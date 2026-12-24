@@ -15,8 +15,6 @@ jobs:
     env:
       # Adds mise.ci.toml. mise-action keeps the tools in GitHub's cache: some have no ready-made build for every system.
       MISE_ENV: ci
-      # Counts lines of code for a report; no test runs it, and it would be compiled.
-      MISE_DISABLE_TOOLS: tokei
     strategy:
       fail-fast: false
       matrix:

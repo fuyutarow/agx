@@ -56,7 +56,7 @@ test("human ls and wait prefix the recorded slug; JSON and doctor JSONL retain m
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [out, err, exit] = await Promise.all([

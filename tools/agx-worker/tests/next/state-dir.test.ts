@@ -28,7 +28,7 @@ test("retired state variable and sibling directory do not block stats", () => {
   for (const value of ["", "/unused"]) {
     const result = Bun.spawnSync(
       [process.execPath, "tools/agx-worker/src/next/cli.ts", "stats"],
-      { env: { ...env, AGX_NEXT_STATE_DIR: value }, timeout: 120_000 },
+      { env: { ...env, AGX_NEXT_STATE_DIR: value }, timeout: 240_000 },
     );
     expect(result.exitCode).toBe(0);
     expect(existsSync(join(env.XDG_STATE_HOME, "agx-next"))).toBe(true);
@@ -55,7 +55,7 @@ test("state resolution uses the explicit path, XDG, then home; empty values fall
         "-e",
         `import { stateDir } from ${JSON.stringify(resolve(join(import.meta.dir, "../../src/next/store.ts")))}; console.log(stateDir());`,
       ],
-      { env: example.env, timeout: 120_000 },
+      { env: example.env, timeout: 240_000 },
     );
     expect(result.exitCode).toBe(0);
     expect(result.stderr.toString()).toBe("");

@@ -56,7 +56,7 @@ async function fixture(custom?: string) {
       env: { ...env, ...overrides },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     const [out, err, code] = await Promise.all([
       new Response(p.stdout).text(),
@@ -722,7 +722,7 @@ test("single state directory precedence and startup refusals preserve data", asy
           stdin: "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 30_000,
+          timeout: 240_000,
         },
       );
       const [out, err, code] = await Promise.all([

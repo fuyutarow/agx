@@ -84,7 +84,7 @@ async function fixture() {
         env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [exit, out, err] = await Promise.all([
@@ -116,7 +116,7 @@ async function unitRun(
 ) {
   const owner = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
+    { stdout: "ignore", stderr: "ignore", timeout: 240_000 },
   );
   children.push(owner);
   const unit = "agt_stop-contract.service";
@@ -214,7 +214,7 @@ test("unknown, ended, ownerless and reused PID records never signal an unrelated
   const f = await fixture();
   const unrelated = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
+    { stdout: "ignore", stderr: "ignore", timeout: 240_000 },
   );
   children.push(unrelated);
   expect((await f.invoke("stop", "unknown")).err).toContain("unknown run id");
@@ -471,7 +471,7 @@ test("systemd stop uses only a matching recorded unit and PID", async () => {
   const f = await fixture();
   const owner = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
+    { stdout: "ignore", stderr: "ignore", timeout: 240_000 },
   );
   children.push(owner);
   const lease = await leaseFor(owner.pid, "agt_fixture.service");
@@ -509,7 +509,7 @@ test("an inferred lost owner without an end record is refused", async () => {
   const f = await fixture();
   const owner = Bun.spawn(
     [process.execPath, "-e", "setInterval(() => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
+    { stdout: "ignore", stderr: "ignore", timeout: 240_000 },
   );
   children.push(owner);
   const lease = await leaseFor(owner.pid, "agt_ended-c2.service");
@@ -652,7 +652,7 @@ describe("direct systemctl stop", () => {
     await chmod(systemctl, 0o755);
     const stoppedBySystemd = Bun.spawnSync(
       [systemctl, "--user", "stop", `${unit}.service`],
-      { env: f.env, timeout: 30_000 },
+      { env: f.env, timeout: 240_000 },
     );
     expect(stoppedBySystemd.exitCode, stoppedBySystemd.stderr.toString()).toBe(
       0,

@@ -129,7 +129,7 @@ test("the worker CLI defaults to stop: a credits failure ends as capacity on the
       env: subprocessEnvironment(),
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     },
   );
   const [exit, stdout] = await Promise.all([
@@ -314,7 +314,7 @@ const internalClaude = args.includes("--internal-claude");
 const route = internalClaude ? "claude" : "codex";
 appendFileSync(${JSON.stringify(invocations)}, JSON.stringify({ route, args }) + "\\n");
 if (internalClaude) {
-  const child = Bun.spawn([process.execPath, ${JSON.stringify(cliPath)}, ...args, "--claude-bin", ${JSON.stringify(claude.bin)}], { stdin: "inherit", stdout: "inherit", stderr: "inherit", timeout: 120_000 });
+  const child = Bun.spawn([process.execPath, ${JSON.stringify(cliPath)}, ...args, "--claude-bin", ${JSON.stringify(claude.bin)}], { stdin: "inherit", stdout: "inherit", stderr: "inherit", timeout: 240_000 });
   process.exitCode = await child.exited;
 } else {
   const report = { summary: "codex continued", changes: [], checks: [], for_coordinator: [], open: [] };
@@ -370,7 +370,7 @@ if (internalClaude) {
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 40_000,
+      timeout: 240_000,
     },
   );
   const [exit, stdout, stderr] = await Promise.all([

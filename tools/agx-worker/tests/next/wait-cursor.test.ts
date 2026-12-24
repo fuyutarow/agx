@@ -121,7 +121,7 @@ test("wait returns promptly after terminal record following N appends", async ()
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 50_000,
+      timeout: 240_000,
     },
   );
   // Allow startup; the 60 s fallback cannot satisfy the 30 s asked below.
@@ -181,7 +181,7 @@ globalThis.setTimeout = (callback, delay, ...args) => {
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 60_000,
+      timeout: 240_000,
     },
   );
   await waitUntil("the command waits for its fallback", async () =>

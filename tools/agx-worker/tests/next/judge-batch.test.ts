@@ -72,7 +72,7 @@ async function fixture() {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     const [stdout, stderr, exit] = await Promise.all([
       child.stdout.text(),

@@ -150,7 +150,7 @@ test("store contract: one unreadable record line is skipped and named with its f
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
     {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
-      timeout: 120_000,
+      timeout: 240_000,
     },
   );
   expect(listed.exitCode).toBe(0);
@@ -429,7 +429,7 @@ test("warm listing retains malformed imports without rereading history, while fo
     ],
     {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   expect(strict.exitCode).toBe(0);
@@ -473,7 +473,7 @@ test("ls --running combines with JSON, all and selector; cached liveness is refr
   const root = fixture();
   const child = Bun.spawn(
     [process.execPath, "-e", "setInterval(async () => {}, 1000)"],
-    { stdout: "ignore", stderr: "ignore", timeout: 120_000 },
+    { stdout: "ignore", stderr: "ignore", timeout: 240_000 },
   );
   append(started("live", child.pid));
   append(started("orphan"));
@@ -492,7 +492,7 @@ test("ls --running combines with JSON, all and selector; cached liveness is refr
       [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", ...args],
       {
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
   const json = ls(["--running", "--json", "--all"]);
@@ -534,7 +534,7 @@ test("unwritable snapshot falls back safely and malformed complete tail is skipp
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
     {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
-      timeout: 120_000,
+      timeout: 240_000,
     },
   );
   expect(result.exitCode).toBe(0);

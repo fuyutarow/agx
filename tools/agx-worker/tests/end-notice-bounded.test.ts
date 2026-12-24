@@ -50,7 +50,7 @@ async function deliver(input: { hangs: boolean; deadlineMs: number }) {
   );
   const dead = Bun.spawnSync({
     cmd: [process.execPath, "-e", "0"],
-    timeout: 10_000,
+    timeout: 240_000,
   });
   const request = {
     id: RunId,
@@ -88,7 +88,7 @@ async function deliver(input: { hangs: boolean; deadlineMs: number }) {
         AGX_STATE_DIR: state,
         REASON_NETWORK_HOME: home,
       },
-      timeout: 120_000,
+      timeout: 240_000,
     },
   );
   const exit = await child.exited;

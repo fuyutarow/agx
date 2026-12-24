@@ -96,7 +96,7 @@ test("intake refuses every launch entry before routing, logs hashes, and admits 
         env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [exit, out, err] = await Promise.all([

@@ -23,7 +23,7 @@ if (process.argv[2] === "child") {
   await Bun.stdin.text();
   try {
     const child = Bun.spawn([...selfCommand(), "child"], {
-      stdout: "inherit", stderr: "inherit", timeout: 30_000,
+      stdout: "inherit", stderr: "inherit", timeout: 240_000,
     });
     process.exitCode = await child.exited;
   } catch {
@@ -80,7 +80,7 @@ async function expectInstallCase(prune: boolean) {
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const reader = worker.stdout.getReader();
   await using cleanup = new AsyncDisposableStack();

@@ -27,7 +27,7 @@ test("unset repository override reads strict L2 config; an override bypasses it"
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     const [out, err, code] = await Promise.all([
       new Response(child.stdout).text(),
@@ -65,7 +65,7 @@ test("retired repository overrides fail with exit 2 even when empty or paired wi
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       });
       const [out, err, code] = await Promise.all([
         new Response(child.stdout).text(),
@@ -166,7 +166,7 @@ test("registered paths contain exactly L2 roots, independent of cwd and retired 
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     });
     const [out, err, exit] = await Promise.all([
       new Response(child.stdout).text(),

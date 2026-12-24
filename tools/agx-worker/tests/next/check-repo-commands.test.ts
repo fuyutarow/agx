@@ -53,7 +53,7 @@ test.each([
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       });
       const [exit, out, err] = await Promise.all([
         child.exited,

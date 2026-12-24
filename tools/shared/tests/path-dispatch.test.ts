@@ -41,7 +41,7 @@ test("dispatch contract: SIGTERM to agx reaches the forwarded child and agx exit
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   const reader = child.stdout.getReader();

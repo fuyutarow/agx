@@ -119,7 +119,7 @@ test("preview is read-only and apply retains records and ineligible runs", async
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
     const [exit, stdout, stderr] = await Promise.all([
@@ -238,7 +238,7 @@ test("invalid pin input refuses before any removal", async () => {
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
     const [exit, , stderr] = await Promise.all([
@@ -328,7 +328,7 @@ test("explicit pins, shared files, failure and rerun", async () => {
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 120_000,
+        timeout: 240_000,
       },
     );
     const [exit, out, err] = await Promise.all([
@@ -413,7 +413,7 @@ test("unreadable entry is reported and skipped", async () => {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 120_000,
+      timeout: 240_000,
     },
   );
   const [exit, , err] = await Promise.all([

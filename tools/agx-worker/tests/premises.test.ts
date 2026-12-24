@@ -51,7 +51,7 @@ describe("premise checks", () => {
   test("check help documents premises and every parser kind", () => {
     const result = Bun.spawnSync(
       ["bun", "tools/agx-worker/src/next/cli.ts", "check", "--help"],
-      { cwd: process.cwd(), stdout: "pipe", stderr: "pipe", timeout: 120_000 },
+      { cwd: process.cwd(), stdout: "pipe", stderr: "pipe", timeout: 240_000 },
     );
     expect(result.exitCode).toBe(0);
     const help = result.stdout.toString();

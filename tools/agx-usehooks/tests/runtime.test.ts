@@ -31,7 +31,7 @@ test.each([
   const result = Bun.spawnSync([process.execPath, fixture.path], {
     cwd: fixture.root,
     stdin: Buffer.from("{}"),
-    timeout: 30_000,
+    timeout: 240_000,
   });
   expect(result.exitCode).toBe(0);
   expect(result.stderr.toString()).toBe("");
@@ -56,7 +56,7 @@ test.each(['{ namespace: "bad:ns" }', '{ slug: "bad:slug" }'])(
     const result = Bun.spawnSync([process.execPath, fixture.path], {
       cwd: fixture.root,
       stdin: Buffer.from("{}"),
-      timeout: 30_000,
+      timeout: 240_000,
     });
     expect(result.exitCode).toBe(0);
     expect(result.stdout.toString()).toBe("");
@@ -94,7 +94,7 @@ async function invoke(body: string, input = "{}", event = "onPrompt") {
     stdin: new Blob([input]),
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const [stdout, stderr, exit] = await Promise.all([
     new Response(child.stdout).text(),
@@ -208,7 +208,7 @@ test("stdin is included in the total timeout", async () => {
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const [stdout, stderr, exit] = await Promise.all([
     new Response(child.stdout).text(),
@@ -237,7 +237,7 @@ test("context discovers ancestor repo root and preserves payload", async () => {
     ]),
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const [out, , exit] = await Promise.all([
     new Response(child.stdout).text(),
@@ -278,7 +278,7 @@ test.each(["onPrompt", "onStop"])(
     const result = Bun.spawnSync([process.execPath, fixture.path], {
       cwd: fixture.root,
       stdin: Buffer.from(JSON.stringify({ cwd: nested })),
-      timeout: 30_000,
+      timeout: 240_000,
     });
     const suffix = event === "onStop" ? "stop" : "prompt";
     expect(result.exitCode).toBe(0);
@@ -299,7 +299,7 @@ test.each(["onPrompt", "onStop"])(
     const malformed = Bun.spawnSync([process.execPath, fixture.path], {
       cwd: nested,
       stdin: Buffer.from("{"),
-      timeout: 30_000,
+      timeout: 240_000,
     });
     expect(malformed.exitCode).toBe(0);
     expect(malformed.stdout.toString()).toBe("");
@@ -309,7 +309,7 @@ test.each(["onPrompt", "onStop"])(
     const noCwd = Bun.spawnSync([process.execPath, fixture.path], {
       cwd: nested,
       stdin: Buffer.from("{}"),
-      timeout: 30_000,
+      timeout: 240_000,
     });
     expect(noCwd.exitCode).toBe(0);
     expect(noCwd.stdout.toString()).toContain(

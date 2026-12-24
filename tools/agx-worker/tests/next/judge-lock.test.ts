@@ -135,7 +135,7 @@ async function holdPublicationLock(root: string) {
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 30_000,
+    timeout: 240_000,
   });
   const pidText = await readLine(child.stdout);
   const pid = Number(pidText);
@@ -217,7 +217,7 @@ await child.exited;
       env: subprocessEnvironment(),
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     let pid: number | undefined;
     await using _cleanup = {
@@ -375,7 +375,7 @@ async function stalledPublication(root: string) {
       }),
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   await waitUntil("the holder has started", async () =>

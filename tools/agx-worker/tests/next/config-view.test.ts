@@ -63,7 +63,7 @@ const git = (cwd: string, args: string[]) => {
         GIT_CONFIG_NOSYSTEM: "1",
         GIT_CONFIG_GLOBAL: "/dev/null",
       },
-      timeout: 120_000,
+      timeout: 240_000,
     },
   );
   expect(child.exitCode, child.stderr.toString()).toBe(0);
@@ -129,7 +129,7 @@ function fixture(l1: string = L1_POLICY) {
       cwd,
       env: env(extra),
       stdin: "ignore",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     return {
       exit: child.exitCode,

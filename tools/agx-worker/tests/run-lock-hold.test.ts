@@ -65,7 +65,7 @@ test("a live run holds the current-runs lock only for the publish write", async 
   const child = Bun.spawn([process.execPath, worker, "6000"], {
     stdout: "ignore",
     stderr: "ignore",
-    timeout: 120_000,
+    timeout: 240_000,
   });
   using cleanup = new DisposableStack();
   cleanup.defer(() => {

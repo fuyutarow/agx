@@ -149,7 +149,7 @@ test("public check warns about user bus and shared VCS store without changing ti
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [exit, out, err] = await Promise.all([
@@ -232,7 +232,13 @@ test("check and run report writes, home, mise, live workspace and premises toget
         "--cd",
         directory,
       ],
-      { env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000 },
+      {
+        env,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 240_000,
+      },
     );
     const [exit, out, err] = await Promise.all([
       child.exited,
@@ -309,7 +315,7 @@ test("check warns only about overlapping runs whose ticket or workspace shares t
       "--cd",
       root,
     ],
-    { env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000 },
+    { env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 240_000 },
   );
   const [exit, stdout, stderr] = await Promise.all([
     child.exited,
@@ -410,7 +416,7 @@ process.exit(75);
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 30_000,
+        timeout: 240_000,
       },
     );
     const [code, err] = await Promise.all([

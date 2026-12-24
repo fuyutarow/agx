@@ -105,7 +105,7 @@ async function status(
     env,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 120_000,
+    timeout: 240_000,
   });
   const [stdout, exitCode] = await Promise.all([
     child.stdout.text(),

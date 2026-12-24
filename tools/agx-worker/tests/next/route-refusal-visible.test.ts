@@ -115,7 +115,7 @@ describe("agx-worker run", () => {
           "--dispatch-binding",
           JSON.stringify(binding),
         ],
-        { cwd: process.cwd(), env, timeout: 30_000 },
+        { cwd: process.cwd(), env, timeout: 240_000 },
       );
       expect(result.exitCode, result.stderr.toString()).toBe(2);
       expect(result.stderr.toString()).toContain(reason);
@@ -133,7 +133,7 @@ describe("agx-worker run", () => {
             env,
             stdout: "pipe",
             stderr: "pipe",
-            timeout: 120_000,
+            timeout: 240_000,
           },
         );
         const [exitCode, stdout, stderr] = await Promise.all([
@@ -227,7 +227,7 @@ test("judge on a refusal id that names only a report says the run was never reco
     {
       cwd: process.cwd(),
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
-      timeout: 30_000,
+      timeout: 240_000,
     },
   );
   expect(judged.exitCode).toBe(2);

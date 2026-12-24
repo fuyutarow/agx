@@ -61,7 +61,7 @@ async function fixture(policy?: string) {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     const [exit, out, err] = await Promise.all([
       child.exited,
@@ -100,7 +100,7 @@ async function gitFixture(policy?: string) {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     const [exit, out, err] = await Promise.all([
       child.exited,

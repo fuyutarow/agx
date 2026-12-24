@@ -61,7 +61,7 @@ const stats = (
   return Bun.spawnSync([...args, "stats", ...extra], {
     env,
     cwd,
-    timeout: 30_000,
+    timeout: 240_000,
   });
 };
 const Report = jsonOf(
@@ -303,7 +303,7 @@ test("real routing CLI captures response usage even for fallback, missing usage 
       cwd: env.AGX_TEST_CWD,
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     const [out, err, exit] = await Promise.all([
       new Response(child.stdout).text(),

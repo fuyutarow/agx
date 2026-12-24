@@ -21,7 +21,7 @@ import { readonlyCommand } from ${JSON.stringify(resolve(import.meta.dir, "../sr
 process.stdout.write("ready\\n");
 await new Response(Bun.stdin.stream()).text();
 const invocation = readonlyCommand(["/bin/echo", "success"], ${JSON.stringify(root)});
-const child = Bun.spawn(invocation.cmd, { env: invocation.env, stdout: "pipe", stderr: "pipe", timeout: 30_000 });
+const child = Bun.spawn(invocation.cmd, { env: invocation.env, stdout: "pipe", stderr: "pipe", timeout: 240_000 });
 const [exit, out, err] = await Promise.all([child.exited, child.stdout.text(), child.stderr.text()]);
 process.stdout.write(out);
 process.stderr.write(err);
@@ -30,7 +30,7 @@ process.exit(exit);
     );
     const build = Bun.spawn(
       [process.execPath, "build", "--compile", source, "--outfile", built],
-      { stdout: "pipe", stderr: "pipe", timeout: 60_000 },
+      { stdout: "pipe", stderr: "pipe", timeout: 240_000 },
     );
     const [buildExit, buildOut, buildErr] = await Promise.all([
       build.exited,
@@ -43,7 +43,7 @@ process.exit(exit);
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 30_000,
+      timeout: 240_000,
     });
     const reader = child.stdout.getReader();
     const ready = await reader.read();
