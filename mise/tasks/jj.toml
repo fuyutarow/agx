@@ -3,6 +3,10 @@
 description = "Record exactly the named files locally; moves nothing that others share: mise run commit -- -m <message> <path>..."
 run = "bun .publishing/publish.ts commit"
 
+[gc]
+description = "Remove jj operations and objects that nothing refers to and that are older than two weeks; workspaces: agx ws gc"
+run = "jj util gc"
+
 [pull]
 description = "Fetch origin and rebase the working change onto trunk()"
 run = ["jj git fetch --remote origin", "jj rebase -b @ -d 'trunk()'"]
