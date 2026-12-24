@@ -14,7 +14,7 @@ bun = "1.5.0" # It also lints, formats and type-checks (bunfig.toml).
 jj = "0.48.0"
 rumdl = "0.4.3"
 tokei = "15.0.0" # Line counts for the code size report.
-tombi = "1.12.1"
+tombi = "1.12.2"
 
 [task_config]
 includes = ["mise/tasks"]
