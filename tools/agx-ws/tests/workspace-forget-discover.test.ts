@@ -111,6 +111,39 @@ describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
     expect(existsSync(dir), collected.out).toBe(false);
   });
 
+  test("a rejection does not discard work: a change or a file that trunk does not hold keeps the workspace", async () => {
+    const path = await repo('trunk = "main"\n');
+    const args = ["gc", "--apply", "--grace-minutes", "0"];
+    const rejected = (workspace: string) => ({
+      id: "rejected",
+      state: "ended",
+      started_at: "2026-10-23T01:00:00Z",
+      ended_at: "2020-01-01T00:00:00Z",
+      outcome: "ok",
+      workspace,
+      judgment: { decision: "reject" },
+    });
+    setRecords([]);
+    expect((await ws(["add", "refused"], path)).code).toBe(0);
+    const dir = wsDir(path, "refused");
+    setRecords([rejected(dir)]);
+    await Bun.write(join(dir, "evidence.txt"), "recorded by jj\n");
+    await jj(["status"], dir);
+    expect((await ws(args, path)).out).toContain("unlanded change");
+    expect(existsSync(join(dir, "evidence.txt"))).toBe(true);
+    await jj(
+      ["config", "set", "--repo", "snapshot.auto-track", "none()"],
+      path,
+    );
+    await jj(["file", "untrack", "evidence.txt"], dir);
+    const untracked = await ws(args, path);
+    expect(untracked.out).toContain(
+      "untracked content: 1 files (evidence.txt)",
+    );
+    expect(existsSync(join(dir, "evidence.txt"))).toBe(true);
+    setRecords([]);
+  });
+
   test("latest run wins regardless of inventory order; cwd and continuation links retain work", async () => {
     const path = await repo('trunk = "main"\n');
     setRecords([]);
