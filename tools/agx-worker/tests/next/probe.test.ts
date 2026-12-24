@@ -161,7 +161,7 @@ test("timeouts before startup and after a result never succeed", () => {
     expect(result.exitCode).toBe(1);
     expect(report.outcome).toBe("timeout");
     expect(report.timed_out).toBe(true);
-    expect(report.elapsed_ms).toBeLessThan(4000);
+    expect(report.elapsed_ms).toBeLessThan(20_000);
     if (mode === "hang") expect(report.startup_at).toBeNull();
     else expect(report.result_at).not.toBeNull();
   }

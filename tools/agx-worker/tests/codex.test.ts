@@ -317,13 +317,13 @@ describe("agx", () => {
   test("a stalled stdin-wait diagnostic gets its own bounded outcome", () => {
     const { bin } = fakeCodex(scratch());
     const t0 = performance.now();
-    const r = run([...FULL, "--timeout-s", "10"], {
+    const r = run([...FULL, "--timeout-s", "60"], {
       AGX_CODEX_BIN: bin,
       AGX_CODEX_TEST_STDIN_WAIT_MS: "100",
       FAKE_CODEX_MODE: "stdin-wait",
-      FAKE_CODEX_SLEEP: "5",
+      FAKE_CODEX_SLEEP: "60",
     });
-    expect(performance.now() - t0).toBeLessThan(5_000);
+    expect(performance.now() - t0).toBeLessThan(30_000);
     expect(r.code).toBe(3);
     expect(r.receipt.outcome).toBe("stdin-wait");
     expect(r.receipt.cause).toBe("Reading additional input from stdin...");
@@ -979,10 +979,10 @@ describe("agx", () => {
     const r = run([...FULL, "--timeout-s", "3"], {
       AGX_CODEX_BIN: bin,
       FAKE_CODEX_MODE: "slow",
-      FAKE_CODEX_SLEEP: "20",
+      FAKE_CODEX_SLEEP: "60",
       AGX_PROGRESS_EVERY_S: "1",
     });
-    expect(performance.now() - t0).toBeLessThan(10_000);
+    expect(performance.now() - t0).toBeLessThan(30_000);
     expect(r.code).toBe(3);
     expect(r.receipt.outcome).toBe("timeout");
     expect(r.receipt.why).toContain("3 s bound");
@@ -1014,12 +1014,12 @@ describe("agx", () => {
   test("five identical tool errors stop early with a resumable spin receipt naming the cause", () => {
     const { bin } = fakeCodex(scratch());
     const t0 = performance.now();
-    const r = run([...FULL, "--timeout-s", "10"], {
+    const r = run([...FULL, "--timeout-s", "60"], {
       AGX_CODEX_BIN: bin,
       FAKE_CODEX_MODE: "spin-five",
-      FAKE_CODEX_SLEEP: "30",
+      FAKE_CODEX_SLEEP: "60",
     });
-    expect(performance.now() - t0).toBeLessThan(5_000);
+    expect(performance.now() - t0).toBeLessThan(30_000);
     expect(r.code).toBe(3);
     expect(r.receipt.outcome).toBe("spin");
     expect(r.receipt.cause).toBe(

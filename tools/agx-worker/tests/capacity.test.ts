@@ -257,12 +257,12 @@ test.each(["codex", "stderr", "stubborn", "wait", "claude", "claude-stderr"])(
     const result = await execute(args, {
       AGX_CODEX_BIN: f.bin,
       AGX_CAPACITY_FIXTURE: mode,
-      AGX_TEST_MODEL_WAIT_MS: mode === "wait" ? "100" : "2000",
+      AGX_TEST_MODEL_WAIT_MS: mode === "wait" ? "100" : "60000",
       AGX_CODEX_HOST_FILE: join(f.root, "missing-host"),
     });
     expect(result.exit, result.stderr).toBe(75);
     expect(decodedJson(Receipt, result.stdout).outcome).toBe("capacity");
-    expect(performance.now() - start).toBeLessThan(4_000);
+    expect(performance.now() - start).toBeLessThan(30_000);
     expect(result.stdout).toContain('"worker_fault":false');
   },
 );

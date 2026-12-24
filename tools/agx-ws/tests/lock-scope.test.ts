@@ -12,6 +12,7 @@ import {
 } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
@@ -141,20 +142,16 @@ async function fixture(slugs: string[]) {
 }
 
 async function waitFor(file: string) {
-  const deadline = performance.now() + 30_000;
-  while (!(await Bun.file(file).exists()) && performance.now() < deadline)
-    await Bun.sleep(20);
-  expect(await Bun.file(file).exists(), `gate ${file}`).toBe(true);
+  await waitUntil(`gate ${file}`, async () => Bun.file(file).exists());
 }
 
 async function waitForWaiter(dir: string, pid: number): Promise<string[]> {
-  const deadline = performance.now() + 30_000;
-  while (performance.now() < deadline) {
-    const entries = await readdir(dir).catch(() => []);
-    if (entries.some((entry) => entry.startsWith(`${pid}-`))) return entries;
-    await Bun.sleep(20);
-  }
-  return [];
+  let entries: string[] = [];
+  await waitUntil(`process ${pid} waits for the lock`, async () => {
+    entries = await readdir(dir).catch(() => []);
+    return entries.some((entry) => entry.startsWith(`${pid}-`));
+  });
+  return entries;
 }
 
 test("ws contract: a lock waiter killed by SIGTERM or SIGINT leaves no waiter record", async () => {

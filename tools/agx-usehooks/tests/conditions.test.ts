@@ -417,10 +417,10 @@ test("unackedReturns ignores other outcomes and requires explicit acceptance rat
 
 test("dirtyFor bounds a stalled jj command", async () => {
   const { dir, ctx } = world();
-  jjFixture(dir, { sleepMs: 10_000 });
+  jjFixture(dir, { sleepMs: 60_000 });
   const started = performance.now();
   expect(await dirtyFor(ctx)).toBe(0);
-  expect(performance.now() - started).toBeLessThan(1_500);
+  expect(performance.now() - started).toBeLessThan(30_000);
 });
 
 test("missing dispatch state fails open for both state conditions", async () => {

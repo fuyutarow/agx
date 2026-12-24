@@ -64,7 +64,7 @@ const waitFor = async <T>(
   description: string,
 ): Promise<T> => {
   // Load-tolerant bound on a run's own record; the test's registered budget is 30 s (timing-contract.json).
-  const deadline = performance.now() + 10_000;
+  const deadline = performance.now() + 30_000;
   while (performance.now() < deadline) {
     const value = await read();
     if (value !== undefined) return value;

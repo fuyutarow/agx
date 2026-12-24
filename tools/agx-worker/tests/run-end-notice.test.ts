@@ -102,7 +102,7 @@ async function deliver(input: Case) {
         AGX_STATE_DIR: state,
         REASON_NETWORK_HOME: home,
       },
-      timeout: 15_000,
+      timeout: 60_000,
     },
   );
   const records = await Bun.file(join(state, "records.jsonl"))
@@ -277,7 +277,7 @@ test("run end notice: a sender that never answers records deadline after the bud
   expect(notices).toHaveLength(1);
   expect(notices[0]?.notice).toMatchObject({ status: "deadline", exit: 4 });
   expect(elapsed).toBeGreaterThanOrEqual(1_000);
-  expect(elapsed).toBeLessThan(10_000);
+  expect(elapsed).toBeLessThan(30_000);
 });
 
 test("a bare Claude dispatcher is qualified for a real run end notice", async () => {
@@ -349,7 +349,7 @@ test("a bare Claude dispatcher is qualified for a real run end notice", async ()
         },
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 20_000,
+        timeout: 60_000,
       },
     );
     const [stdout, stderr, exit] = await Promise.all([

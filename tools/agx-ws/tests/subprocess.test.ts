@@ -39,7 +39,7 @@ test.each(["capture", "inherit", "json"])(
     await Bun.write(
       driver,
       `import {runStep} from ${JSON.stringify(join(import.meta.dir, "../src/subprocess.ts"))};
-const result = await runStep(["sh", "-c", "sleep 30 & echo $!; exit 9"], ${JSON.stringify(root)}, {timeoutMs: 2000, output: ${JSON.stringify(output)}});
+const result = await runStep(["sh", "-c", "sleep 30 & echo $!; exit 9"], ${JSON.stringify(root)}, {timeoutMs: 15000, output: ${JSON.stringify(output)}});
 if (result.isErr()) throw result.error;
 process.stdout.write(result.value.out);
 process.exitCode = result.value.code;
@@ -48,7 +48,7 @@ process.exitCode = result.value.code;
     const child = Bun.spawn([process.execPath, driver], {
       stdout: "pipe",
       stderr: "pipe",
-      signal: AbortSignal.timeout(3_000),
+      signal: AbortSignal.timeout(25_000),
     });
     const [out, err, code] = await Promise.all([
       new Response(child.stdout).text(),

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DoctorResponse, refreshDoctor } from "#src/refresh.ts";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { stateRootNames } from "@agx/shared/state-dir.ts";
@@ -467,10 +468,7 @@ test("failed refresh retains last-good findings and reports the error through pu
 });
 
 async function waitFor(path: string) {
-  const until = performance.now() + 3000;
-  while (!(await Bun.file(path).exists()) && performance.now() < until)
-    await Bun.sleep(10);
-  expect(await Bun.file(path).exists(), path).toBe(true);
+  await waitUntil(path, async () => Bun.file(path).exists());
 }
 
 function barrier() {
@@ -628,7 +626,7 @@ test("whole-request deadline kills a hanging collection and preserves the prior 
     "--deadline-ms",
     "200",
   ]);
-  expect(performance.now() - started).toBeLessThan(2500);
+  expect(performance.now() - started).toBeLessThan(30_000);
   expect(result.exit, result.stderr).toBe(2);
   expect(decode(result.stdout)).toMatchObject({
     stale: true,

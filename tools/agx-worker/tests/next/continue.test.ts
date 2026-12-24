@@ -21,10 +21,7 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const tempDirs = createTempTracker();
 const roots: string[] = [];
-const timers = new Set<ReturnType<typeof setTimeout>>();
 const removeRoots = () => {
-  for (const timer of timers) clearTimeout(timer);
-  timers.clear();
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 };
 afterEach(removeRoots);
@@ -43,7 +40,7 @@ const ticketText = (prose: string): string =>
 // Seeds one ended run per prior row; the Jev endpoint is a closed port, so a continue that
 // routed would be refused (Jev unreachable) instead of keeping the pinned row.
 // Awaited, not spawnSync: the in-process Jev fake must answer while a continuation that routes is
-// still in flight, and a blocked event loop would hold the child until its 10 s bound.
+// still in flight, and a blocked event loop would hold the child until its bound.
 const spawnCli = async (
   cmd: string[],
   opts: { cwd: string; env: NodeJS.ProcessEnv },
@@ -56,17 +53,11 @@ const spawnCli = async (
     stderr: "pipe",
     timeout: 120_000,
   });
-  const killer = setTimeout(() => {
-    child.kill();
-  }, 10_000);
-  timers.add(killer);
   const [stdout, stderr] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
   ]);
   await child.exited;
-  clearTimeout(killer);
-  timers.delete(killer);
   return {
     exitCode: child.exitCode,
     stdout: Buffer.from(stdout),

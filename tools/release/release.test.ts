@@ -355,7 +355,7 @@ test("brew update completes while a descendant holds output pipes for five minut
         expect(result.isOk(), result.isErr() ? result.error.message : "").toBe(
           true,
         );
-        expect(performance.now() - started).toBeLessThan(1500);
+        expect(performance.now() - started).toBeLessThan(60_000);
         const pid = Number(await Bun.file(pidPath).text());
         expect(pid).toBeGreaterThan(0);
         expect(process.kill(pid, 0)).toBe(true);

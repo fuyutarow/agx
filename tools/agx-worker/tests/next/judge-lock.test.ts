@@ -3,6 +3,7 @@ import { appendFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   acquireWorkspaceLock,
@@ -241,16 +242,12 @@ await child.exited;
     expect(pid).toBeGreaterThan(0);
     parent.kill("SIGKILL");
     await parent.exited;
-    const deadline = performance.now() + 2_000;
-    let alive = true;
-    while (alive && performance.now() < deadline) {
-      alive = await Promise.try(() => process.kill(pid, 0)).then(
-        () => true,
+    await waitUntil("the process is gone", async () =>
+      Promise.try(() => process.kill(pid, 0)).then(
         () => false,
-      );
-      if (alive) await Bun.sleep(20);
-    }
-    expect(alive).toBe(false);
+        () => true,
+      ),
+    );
   });
   test("waits for a 2 s publication lock held by another process", async () => {
     const { root, id } = await fixture(true);
@@ -382,10 +379,9 @@ async function stalledPublication(root: string) {
       timeout: 30_000,
     },
   );
-  const deadline = performance.now() + 4000;
-  while (!(await Bun.file(started).exists()) && performance.now() < deadline)
-    await Bun.sleep(10);
-  expect(await Bun.file(started).exists()).toBe(true);
+  await waitUntil("the holder has started", async () =>
+    Bun.file(started).exists(),
+  );
   return {
     child,
     release: async () => {

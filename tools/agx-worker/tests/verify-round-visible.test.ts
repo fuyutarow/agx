@@ -133,7 +133,7 @@ process.stdout.write(JSON.stringify({report: {summary: "done", changes: [], chec
     });
   const ended = records.findLast((record) => record.id === receipt.id);
   let message = "";
-  const deadline = performance.now() + 10_000;
+  const deadline = performance.now() + 30_000;
   while (performance.now() < deadline && message === "") {
     const text = await readFile(noticesPath, "utf8").catch(() => "");
     const send = text

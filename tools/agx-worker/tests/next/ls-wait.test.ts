@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
@@ -85,13 +86,10 @@ globalThis.setTimeout = (...args) => { Bun.write(${JSON.stringify(ready)}, "read
       },
     },
   );
-  const deadline = performance.now() + 10000;
-  while (
-    !(await Bun.file(ready).exists()) &&
-    child.exitCode === null &&
-    performance.now() < deadline
-  )
-    await Bun.sleep(20);
+  await waitUntil(
+    "the command waits or has ended",
+    async () => child.exitCode !== null || Bun.file(ready).exists(),
+  );
   return child;
 };
 const Rows = jsonOf(z.array(z.object({ id: z.string(), state: z.string() })));

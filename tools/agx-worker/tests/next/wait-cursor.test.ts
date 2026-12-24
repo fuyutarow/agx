@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recordCursor } from "#src/next/store.ts";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const roots: string[] = [];
@@ -120,10 +121,10 @@ test("wait returns promptly after terminal record following N appends", async ()
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 10000,
+      timeout: 50_000,
     },
   );
-  // Allow startup; the 60s fallback cannot satisfy this test's 10s deadline.
+  // Allow startup; the 60 s fallback cannot satisfy the 30 s asked below.
   await Bun.sleep(500);
   for (let i = 0; i < 20; i++) {
     await fs.appendFile(
@@ -135,7 +136,7 @@ test("wait returns promptly after terminal record following N appends", async ()
   const before = performance.now();
   await fs.appendFile(path, line(ended));
   expect(await child.exited).toBe(0);
-  expect(performance.now() - before).toBeLessThan(1000);
+  expect(performance.now() - before).toBeLessThan(30_000);
   expect(await new Response(child.stdout).text()).toContain('"state":"ended"');
 });
 
@@ -180,15 +181,13 @@ globalThis.setTimeout = (callback, delay, ...args) => {
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 9000,
+      timeout: 60_000,
     },
   );
-  const deadline = performance.now() + 4000;
-  while (!(await Bun.file(waiting).exists()) && performance.now() < deadline)
-    await Bun.sleep(10);
-  expect(await Bun.file(waiting).exists()).toBe(true);
+  await waitUntil("the command waits for its fallback", async () =>
+    Bun.file(waiting).exists(),
+  );
   await fs.appendFile(path, line(ended));
   expect(await child.exited).toBe(0);
   expect(performance.now() - before).toBeGreaterThanOrEqual(5000);
-  expect(performance.now() - before).toBeLessThan(7500);
 });

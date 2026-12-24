@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import { agxTempRoot, runTempDir, createRunTemp } from "#src/temp.ts";
@@ -337,8 +338,7 @@ describe("agx worker run owns its temp space", () => {
       },
     );
     servers.push(child);
-    for (let attempt = 0; attempt < 200 && !existsSync(marker); attempt += 1)
-      await Bun.sleep(25);
+    await waitUntil("the worker has started", () => existsSync(marker));
     expect(readdirSync(f.tempRoot).length).toBeGreaterThan(0);
     child.kill("SIGTERM");
     await child.exited;

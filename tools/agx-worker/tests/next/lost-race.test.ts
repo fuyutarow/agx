@@ -74,7 +74,7 @@ for (const fold of [fullFoldedRuns, foldedRuns]) {
         "-e",
         `import { appendFile } from "node:fs/promises"; while (!(await Bun.file(${JSON.stringify(gate)}).exists())) await Bun.sleep(5); await appendFile(${JSON.stringify(join(root, "records.jsonl"))}, ${JSON.stringify(`${JSON.stringify(end)}\n`)});`,
       ],
-      { stdout: "ignore", stderr: "pipe", timeout: 4000 },
+      { stdout: "ignore", stderr: "pipe", timeout: 60_000 },
     );
     const finished = owner.exited.then(async () => Bun.write(gone, "gone"));
     const target = {

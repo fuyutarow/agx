@@ -1,4 +1,5 @@
 import { Result } from "better-result";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { sendSignal } from "@agx/shared/system.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import {
@@ -112,12 +113,7 @@ test("store contract: a non-contention flock error reports its errno", async () 
 });
 
 async function until(predicate: () => boolean, awaited = "the test predicate") {
-  const deadline = performance.now() + 20_000;
-  while (performance.now() < deadline) {
-    if (predicate()) return;
-    await Bun.sleep(10);
-  }
-  expect.unreachable(`timed out after 20000ms waiting for: ${awaited}`);
+  await waitUntil(awaited, predicate);
 }
 
 const Row = z.looseObject({

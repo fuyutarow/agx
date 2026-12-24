@@ -1,3 +1,4 @@
+import { waitUntil } from "#src/test-wait.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   mkdirSync,
@@ -110,11 +111,9 @@ describe("ownerlessRefLocks", () => {
         killSignal: "SIGTERM",
       },
     );
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      if (await Bun.file(ready).exists()) break;
-      await Bun.sleep(10);
-    }
-    expect(await Bun.file(ready).exists()).toBe(true);
+    await waitUntil("the holder is ready", async () =>
+      Bun.file(ready).exists(),
+    );
     expect(ownerlessRefLocks(root)).toStrictEqual([]);
     holder.kill("SIGTERM");
     await holder.exited;

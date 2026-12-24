@@ -36,7 +36,7 @@ function probe(name: string, cleanup: boolean) {
   const child = Bun.spawnSync([process.execPath, "test", file], {
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 4000,
+    timeout: 60_000,
   });
   return { code: child.exitCode, error: child.stderr.toString(), leaked };
 }

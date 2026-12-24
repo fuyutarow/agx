@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { DispatchBindingSchema } from "@agx/shared/agx-dispatch-binding.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { DISPATCH_COMMAND_TIMEOUT_MS } from "#src/dispatch.ts";
@@ -587,8 +588,7 @@ test("a second continuation is refused with the existing continuation while the 
     "continuations",
     `${createHash("sha256").update("prior-run").digest("hex")}.json`,
   );
-  const deadline = performance.now() + 1000;
-  while (!existsSync(lock) && performance.now() < deadline) await Bun.sleep(10);
+  await waitUntil("the first run holds the lock", () => existsSync(lock));
   const second = await invoke(f, "--continue", "prior-run");
   expect(second.exitCode).toBe(2);
   expect(second.stderr).toContain(

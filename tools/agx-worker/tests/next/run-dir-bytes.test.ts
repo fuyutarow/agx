@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sizeNotice } from "#src/next/end-notice.ts";
 import { measureRunDir } from "#src/next/reclaim-runs.ts";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
@@ -334,13 +335,11 @@ test("worker run measures its 300 MiB output and delivers the size notice", asyn
   expect(
     readFileSync(join(state, "runs", ended?.id ?? "", "brief.md"), "utf8"),
   ).toContain("Put large outputs in $AGX_RUN_DIR/artifacts/");
-  const deadline = performance.now() + 10000;
-  while (
-    (!existsSync(log) ||
-      !readFileSync(log, "utf8").includes('"command":"send"')) &&
-    performance.now() < deadline
-  )
-    await Bun.sleep(20);
+  await waitUntil(
+    "the notice was sent",
+    () =>
+      existsSync(log) && readFileSync(log, "utf8").includes('"command":"send"'),
+  );
   const calls = readFileSync(log, "utf8")
     .trim()
     .split("\n")
