@@ -1,5 +1,9 @@
 # Changelog
 
+## 11.13.1 — 2026-12-25
+
+- `agx ws store` keeps workspaces whose folder is outside `<repo>.ws/`, as `agx ws gc` does. agx makes none there, so somebody put them in their place. 11.13.0 would have stored one when its runs were over for 24 hours or, without a run, when nothing changed in it for 7 days. It also leaves a folder alone that is no longer that workspace, for example another repository in its place; 11.13.0 kept the folder but could record its files in that other repository.
+
 ## 11.13.0 — 2026-12-25
 
 - `agx ws store` takes the workspaces that only `agx ws gc` handled. One that no run used is stored when nothing changed in it for 7 days; an edit that jj had not seen keeps it. When the folder of a workspace is gone, its record goes and its commit stays, unless the directory that held the folder is missing too. The README shows how to leave stored commits out of `jj log`.
