@@ -10,11 +10,6 @@ preload = ["./tools/test-tmp.ts"]
 [fmt]
 endOfLine = "lf"
 
-# `bun lint` reads its rules from .oxlintrc.json. These four are the command's own settings.
+# `bun lint` reads its rules from .oxlintrc.json; .oxlint/tasks.toml holds the command's own settings.
 # oxlint-suppressions.json holds how many findings each file had when its rule was turned on. One more finding fails, and
 # so does one fewer until `mise run fix` lowers the count: the numbers only go down.
-[lint]
-typeAware = true
-typeCheck = true
-denyWarnings = true
-reportUnusedDisableDirectives = "error"

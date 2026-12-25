@@ -4,4 +4,4 @@ include = ["mise.toml"]
 
 [[schemas]]
 path = "https://mise.jdx.dev/schema/mise-task.json"
-include = ["mise/tasks/**/*.toml"]
+include = [".publishing/tasks.toml", ".oxlint/tasks.toml"]

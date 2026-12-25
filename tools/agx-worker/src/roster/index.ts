@@ -7,7 +7,6 @@ export type {
   LoadRosterOptions,
 } from "#src/roster/load.ts";
 export type AutoPolicy = Roster["auto"];
-export type JevEndpoint = AutoPolicy["jev"];
 export type RouteName = Choice["route"];
 export type WindowExhaustion = "continue" | "stop";
 /** The work classes, in ascending order of the TB4 bar they require. */

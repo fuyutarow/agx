@@ -12,8 +12,7 @@
 # churn and only fires on FUTURE defects (incl. AI-generated malformed markdown).
 # Counts in comments = repo hits before disabling.
 #
-# Tasks:  `mise run lint:md` (rumdl check, wired into `lint`/`check`)
-#         `mise run fmt:md`  (rumdl fmt,  wired into `fmt` / alias `f`)
+# Tasks: `mise run lint:md` (rumdl check, one of the parts of `lint`); `mise run fix` also runs rumdl fmt.
 
 [global]
 flavor = "gfm"

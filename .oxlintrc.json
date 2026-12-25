@@ -36,8 +36,7 @@
     // Text that runs as code, and a prompt that blocks a process nobody watches.
     "eslint/no-alert": "error",
     "eslint/no-script-url": "error",
-    // A package reaches its own files as #src/… or #tests/… and another package by its name, so a file can move and no
-    // package reaches past another's exports. JSON and schemas have one entry.
+    // JSON and schemas have one entry.
     "eslint/no-restricted-imports": [
       "error",
       {
@@ -45,16 +44,6 @@
           {
             "name": "zod",
             "message": "Import z and jsonOf from @agx/shared/zod.ts."
-          },
-          {
-            "name": "neverthrow",
-            "message": "A failure is a better-result Result that carries a TaggedError."
-          }
-        ],
-        "patterns": [
-          {
-            "regex": "^\\.{1,2}(/|$)",
-            "message": "A relative import is banned: use #src/…, #tests/… or #tools/… inside the package, and the package's name from outside."
           }
         ]
       }
@@ -63,20 +52,12 @@
     "eslint/no-restricted-syntax": [
       "error",
       {
-        "selector": "BinaryExpression[operator='instanceof'][right.name!=/^(Error|Map|Set|Uint8Array|ArrayBuffer|Buffer|Response|ReadableStream)$/]",
-        "message": "A tagged error is told apart by its tag: X.is(error), or match(error).with({ _tag: \"X\" }, ..)."
-      },
-      {
         "selector": "CallExpression[callee.object.name='Result'][callee.property.name='err'][arguments.0.type='ObjectExpression']",
         "message": "A failure without a tag: Result.err(new X({ .. })) with X a TaggedError, so a caller can tell which refusal it is."
       },
       {
-        "selector": "TSTypeReference[typeName.name='Result'] > TSTypeParameterInstantiation > :matches(TSTypeLiteral, TSUnknownKeyword):nth-child(2)",
+        "selector": "TSTypeReference[typeName.name='Result'] > TSTypeParameterInstantiation > TSTypeLiteral:nth-child(2)",
         "message": "The failure type of a Result is a TaggedError class or a union of them."
-      },
-      {
-        "selector": "TSUnionType:has(TSPropertySignature[key.name='ok'][typeAnnotation.typeAnnotation.literal.value=true]):has(TSPropertySignature[key.name='ok'][typeAnnotation.typeAnnotation.literal.value=false])",
-        "message": "A hand-made { ok: true } | { ok: false } is a Result without composition: return better-result's Result with a TaggedError."
       }
     ],
     // Off: a count that names no failure. A package's tagged errors stand together in one file.

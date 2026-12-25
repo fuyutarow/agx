@@ -814,8 +814,8 @@ function callFindings(
     );
   return findings;
 }
-export const coverage =
-  "mise-contract: literal command names only; aliases, function arguments and imported/dynamic command expressions are outside coverage. JS/TS, including template interpolations, is inspected lexically; binding resolution is not covered.";
+// Literal command names only: aliases, function arguments and command expressions that are imported or dynamic are not covered.
+// JS/TS, with the interpolations of templates, is read as tokens; what a binding resolves to is not covered.
 function tokenFindings(tokens: SourceToken[], allowed: Set<string>): string[] {
   return tokens.flatMap((token, index) => [
     ...(token.kind === "template" && shellTemplate(tokens, index)
@@ -854,7 +854,6 @@ const toolConfigSchema = z.object({
   min_version: z.string().optional(),
 });
 export type ToolPolicy = {
-  taskDirectory?: string;
   requirePinned?: boolean;
   requireAggressive?: boolean;
   requireMinVersion?: boolean;
@@ -900,7 +899,8 @@ async function taskSources(
   return [...files].toSorted();
 }
 
-const SHARED_TASKS = ".publishing/tasks.toml";
+/** The copies that dotfiles owns. */
+const SHARED_TASKS = new Set([".publishing/tasks.toml", ".oxlint/tasks.toml"]);
 
 const packageSchema = z.object({
   bin: z.record(z.string(), z.string()).default({}),
@@ -994,18 +994,6 @@ export async function checkTools(
   )
     return ["invalid mise tool configuration"];
   const problems: string[] = [];
-  if (policy.taskDirectory !== undefined) {
-    if (Object.keys(config.tasks).length > 0)
-      problems.push(`task bodies must live in ${policy.taskDirectory}`);
-    // The tasks that dotfiles owns come first, so that the repository's own may replace one of them.
-    const own = config.task_config.includes.filter(
-      (include, index) => index > 0 || include !== SHARED_TASKS,
-    );
-    if (JSON.stringify(own) !== JSON.stringify([policy.taskDirectory]))
-      problems.push(
-        `task includes must be exactly ${policy.taskDirectory}, after ${SHARED_TASKS} where that is used`,
-      );
-  }
   const allowed = new Set(["mise"]);
   for (const [name, reason] of Object.entries(config.vars)) {
     if (!name.startsWith("host_command:")) continue;
@@ -1061,8 +1049,8 @@ export async function checkTools(
       ...commandFindings(body, allowed).map((p) => `mise.toml:${name}: ${p}`),
     );
   for (const file of await taskSources(root, config.task_config.includes)) {
-    // What the shared copy runs is for dotfiles to declare: it needs Bun, jj and mise, and the system's shasum.
-    if (relative(root, file) === SHARED_TASKS) continue;
+    // What the shared copies run is for dotfiles to declare: they need Bun, jj and mise, and the system's shasum.
+    if (SHARED_TASKS.has(relative(root, file))) continue;
     const source = await Bun.file(file).text();
     for (const { name, body } of taskBodies(source, true))
       problems.push(
@@ -1287,11 +1275,6 @@ async function main(): Promise<void> {
           description:
             "Audit literal command authority in tasks, package scripts and JS/TS",
         },
-        taskDirectory: {
-          type: String,
-          description:
-            "Require split tasks and includes only in this directory (enables tool audit)",
-        },
         requirePinned: { type: Boolean },
         requireAggressive: { type: Boolean },
         requireMinVersion: { type: Boolean },
@@ -1309,18 +1292,13 @@ async function main(): Promise<void> {
   let failures = 0;
   let environmentFailure = false;
   for (const root of parsed._.length === 0 ? ["."] : parsed._) {
-    const enabled =
-      parsed.flags.taskDirectory !== undefined ||
-      [
-        parsed.flags.tools,
-        parsed.flags.requirePinned,
-        parsed.flags.requireAggressive,
-        parsed.flags.requireMinVersion,
-      ].some((flag) => flag === true);
+    const enabled = [
+      parsed.flags.tools,
+      parsed.flags.requirePinned,
+      parsed.flags.requireAggressive,
+      parsed.flags.requireMinVersion,
+    ].some((flag) => flag === true);
     const policy: ToolPolicy = {
-      ...(parsed.flags.taskDirectory === undefined
-        ? {}
-        : { taskDirectory: parsed.flags.taskDirectory }),
       requirePinned: parsed.flags.requirePinned ?? false,
       requireAggressive: parsed.flags.requireAggressive ?? false,
       requireMinVersion: parsed.flags.requireMinVersion ?? false,

@@ -9,12 +9,9 @@
       "entry": [
         "tools/*.test.ts",
         "tools/{tests,changeset,release}/**/*.test.ts",
-        // The commands of mise/tasks/*.toml.
-        "tools/*.ts",
-        "tools/changeset/{changeset,apply,lint}.ts",
-        "tools/release/{build,ci,publish,machine}.ts",
-        // .oxlintrc.json loads it by path.
+        // .oxlintrc.json loads them by path.
         ".oxlint/house-plugin.js",
+        "tools/lint-plugin.ts",
         // release.ts stages this by path and passes it to `bun build --compile`.
         "tools/release/launcher.ts",
         // Spawned by tests rather than imported by them.
@@ -25,8 +22,10 @@
         "tools/*.ts",
         "tools/{tests,changeset,release}/**/*.ts",
       ],
-      // skills: mise/tasks/setup.toml runs it to restore the agent skills. oxlint-plugin-eslint: the shared level loads it.
-      "ignoreDependencies": ["skills", "oxlint-plugin-eslint"],
+      // The shared level loads it.
+      "ignoreDependencies": ["oxlint-plugin-eslint"],
+      // `bun lint`, which knip takes for a program named lint.
+      "ignoreBinaries": ["lint"],
     },
     "tools/*": {
       "entry": ["tests/**/*.test.ts"],

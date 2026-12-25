@@ -1,7 +1,7 @@
 # Local runtime state and installed dependencies are never source.
 /.agent-state/
 /.agents/
-# Installed from skills-lock.json by mise run setup.
+# Installed from skills-lock.json by mise run setup:skills.
 /.claude/skills/
 /.aws/
 /.codex/

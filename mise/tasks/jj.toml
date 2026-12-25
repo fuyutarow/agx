@@ -1,3 +1,0 @@
-[gc]
-description = "Remove jj operations and objects that nothing refers to and that are older than two weeks; workspaces: agx ws gc"
-run = "jj util gc"

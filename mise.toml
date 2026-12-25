@@ -1,5 +1,5 @@
-# Pinned tools and settings. Each task is in mise/tasks/<domain>.toml or, shared with other repositories, .publishing/tasks.toml; tools/mise-contract.ts checks their contract.
-# `mise tasks` lists what a person types; a task that only another task calls carries hide = true.
+# Pinned tools, settings and agx's own tasks; .publishing/tasks.toml and .oxlint/tasks.toml hold those that it shares with other
+# repositories. `mise tasks` lists what a person types; a task that only another task calls carries hide = true.
 min_version = "2026.10.7"
 
 [settings]
@@ -17,8 +17,9 @@ tokei = "15.0.0" # Line counts for the code size report.
 tombi = "1.12.2"
 
 [task_config]
-# First the tasks that dotfiles owns (commit, pull, push, check, lint:publishing); a later file may replace one of them.
-includes = [".publishing/tasks.toml", "mise/tasks"]
+# First the two copies that dotfiles owns: commit, pull, push, check, lint and gc, then the tasks of TypeScript. What agx adds or
+# replaces is below, where knip finds the programs that a task starts; a replaced one says why in "# replaces <task> -- <reason>".
+includes = [".publishing/tasks.toml", ".oxlint/tasks.toml"]
 
 # Host integrations are command authority, not versions provisioned by mise.
 [vars]
@@ -38,3 +39,77 @@ includes = [".publishing/tasks.toml", "mise/tasks"]
 "host_command:reason-network" = "Dispatcher lookup and completion notice messaging transport"
 "host_command:/usr/sbin/sysctl" = "macOS kernel boot-time metadata for host refresh scheduling"
 "host_command:diff" = "Ticket change summaries in continuation briefs"
+
+# replaces fix -- it also lowers the counts of oxlint-suppressions.json, and formats what lint:md checks
+[tasks.fix]
+description = "Apply the safe fixes, lower the counts of oxlint-suppressions.json, format; a finding without a safe fix fails"
+run = [
+  "bun lint --fix --prune-suppressions --ignore-pattern .publishing --ignore-pattern .oxlint --ignore-pattern .agents",
+  { task = "fmt" },
+  "rumdl fmt",
+]
+
+# The shared lint runs every task named lint:<name>: these are agx's own, beside those of the two copies.
+
+[tasks."lint:md"]
+hide = true
+description = "Check the structure of the Markdown"
+run = "rumdl check"
+
+[tasks."lint:changesets"]
+hide = true
+description = "Check the pending changesets and their package owners"
+run = "bun tools/changeset/lint.ts"
+
+[tasks."lint:toml"]
+hide = true
+description = "Check the mise files against mise's published schemas"
+run = "tombi lint mise.toml .publishing/tasks.toml .oxlint/tasks.toml"
+
+[tasks."lint:tasks"]
+hide = true
+description = "Check the contract of the mise tasks"
+run = "bun tools/mise-contract.ts --require-pinned --require-min-version"
+
+[tasks."setup:skills"]
+description = "Restore the agent skills as skills-lock.json holds them; the shared setup installs the packages"
+run = "bun x --bun --no-install skills install --frozen-lockfile --agent claude-code --agent codex --no-telemetry"
+
+# replaces test -- each file runs in a process of its own, costliest first, and keeps the output of a failure (docs/test-gate.md)
+[tasks.test]
+alias = "t"
+description = "Run every test file, each in a process of its own"
+# Half the cores at a time, costliest file first. It fails only on a failing file and keeps that file's
+# output under .agent-state/test-run/failed/. The test timeout in bunfig.toml only detects a hang; the gate does not
+# check speed (docs/test-gate.md).
+run = "bun tools/test-run.ts"
+# Under `check`, start after the linters: the type-aware lint takes every core while it runs.
+wait_for = ["lint:ts", "lint:types"]
+
+[tasks."test:jj:oldest"]
+description = "Run the workspace tests under the oldest jj that agx accepts; the Test workflow runs it for every release"
+run = "bun tools/test-jj-oldest.ts"
+
+[tasks.loc]
+description = "Show grouped code-line composition and language totals"
+run = "bun --no-env-file tools/code-size.ts"
+
+[tasks.changeset]
+description = "Record one suite change without changing its version"
+run = "bun tools/changeset/changeset.ts"
+
+[tasks."release:build"]
+description = "Build the suite distribution or a development member archive"
+run = "bun tools/release/build.ts"
+
+[tasks."release:version"]
+description = "Apply all pending changesets and advance the suite once"
+run = "bun tools/changeset/apply.ts"
+
+[tasks."release:publish"]
+description = "Preview the release; --yes publishes, triggers the tap formula update and verifies mise consumers"
+run = ["bun tools/release/tested.ts alpha", "bun tools/release/publish.ts"]
+
+[tasks."release:machine"]
+description = "Wait for the suite assets, trigger the tap formula update and verify mise consumers"
+run = "bun tools/release/machine.ts"
