@@ -37,5 +37,4 @@ includes = [".publishing/tasks.toml", "mise/tasks"]
 "host_command:codex" = "Host session inventory and message transport"
 "host_command:reason-network" = "Dispatcher lookup and completion notice messaging transport"
 "host_command:/usr/sbin/sysctl" = "macOS kernel boot-time metadata for host refresh scheduling"
-"host_command:shasum" = "Checksums of the files that dotfiles owns (lint:publishing)"
 "host_command:diff" = "Ticket change summaries in continuation briefs"

@@ -1061,6 +1061,8 @@ export async function checkTools(
       ...commandFindings(body, allowed).map((p) => `mise.toml:${name}: ${p}`),
     );
   for (const file of await taskSources(root, config.task_config.includes)) {
+    // What the shared copy runs is for dotfiles to declare: it needs Bun, jj and mise, and the system's shasum.
+    if (relative(root, file) === SHARED_TASKS) continue;
     const source = await Bun.file(file).text();
     for (const { name, body } of taskBodies(source, true))
       problems.push(
