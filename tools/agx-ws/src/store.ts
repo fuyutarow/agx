@@ -304,6 +304,18 @@ function runsOf(
   return (ws) => lineages.get(realOr(ws.dir)) ?? [];
 }
 
+/** The ignored files that no commit holds. One that .gitignore names may be tracked all the same; it goes into the commit. */
+async function ignoredOnly(
+  cfg: Config,
+  dir: string,
+): Promise<Result<string[], WorkspaceError>> {
+  const tracked = await filesOfCommit(dir, "@");
+  if (tracked.isErr()) return tracked;
+  return ignoredContent(dir, cfg.regenerable, INVENTORY_MS, (path) =>
+    tracked.value.has(path),
+  );
+}
+
 /** Whether taking the folder into the commit changed its files. */
 async function editedSince(
   repo: Repo,
@@ -359,9 +371,7 @@ async function storeBatch(
   }
   // What a folder that is gone held is in its commit already, as far as jj saw it.
   const ignored = await inParallel(open, PARALLEL, async ({ ws }) =>
-    existsSync(ws.dir)
-      ? ignoredContent(ws.dir, cfg.value.regenerable, INVENTORY_MS)
-      : Result.ok([]),
+    existsSync(ws.dir) ? ignoredOnly(cfg.value, ws.dir) : Result.ok([]),
   );
   const written: typeof open = [];
   for (const [index, item] of open.entries()) {

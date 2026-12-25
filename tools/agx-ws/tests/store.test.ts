@@ -627,3 +627,23 @@ test("a folder that belongs to another repository is not touched", async () => {
   expect(await operation()).toBe(before);
   setRecords([]);
 });
+
+test("a file that .gitignore names but the commit tracks does not keep the folder", async () => {
+  const { path, dir } = await finished("tracked-ignored");
+  await Bun.write(join(dir, "kept.key"), "first\n");
+  expect(
+    (await jj(["file", "track", "--include-ignored", "root:kept.key"], dir))
+      .code,
+  ).toBe(0);
+  // jj file track only marks it; this puts it into the commit.
+  expect((await jj(["status"], dir)).code).toBe(0);
+  await Bun.write(join(dir, "kept.key"), "edited later\n");
+  setRecords([ended(dir)]);
+  const stored = await ws(["store", "--apply"], path);
+  const [, verdict, commit = ""] = rowOf(stored.out, dir);
+  expect(verdict, stored.out + stored.err).toBe("stored");
+  expect((await jj(["file", "show", "-r", commit, "kept.key"], path)).out).toBe(
+    "edited later\n",
+  );
+  setRecords([]);
+});

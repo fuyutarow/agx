@@ -3811,7 +3811,7 @@ export async function ignoredContent(
   regenerable: string[],
   timeoutMs: number,
   /** Whether the same bytes are kept elsewhere, so that nothing is lost with this copy. */
-  keptElsewhere?: (path: string) => Promise<boolean>,
+  keptElsewhere?: (path: string) => boolean | Promise<boolean>,
 ): Promise<Result<string[], WorkspaceError>> {
   const listed = await listedByGit(
     dir,
