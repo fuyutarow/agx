@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadRoster } from "#src/roster/index.ts";
 import { errorOf } from "@agx/shared/test-result.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const example = await readFile(
-  new URL("../../src/roster/policy.example.toml", import.meta.url),
+  join(REPO_ROOT, "tools/agx-worker/src/roster/policy.example.toml"),
   "utf8",
 );
 const cases = [

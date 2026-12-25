@@ -11,10 +11,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "agx-gc-timeout-"));
 const jj = Bun.which("jj") ?? "jj";
-const cli = join(import.meta.dir, "../src/ws.ts");
+const cli = join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
 const repo = join(scratch, "project");
 const bin = join(scratch, "bin");
 const home = join(scratch, "home");

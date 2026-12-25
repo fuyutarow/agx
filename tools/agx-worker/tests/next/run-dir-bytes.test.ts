@@ -16,6 +16,7 @@ import { measureRunDir } from "#src/next/reclaim-runs.ts";
 import { waitUntil } from "@agx/shared/test-wait.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const RecordSchema = z.looseObject({
   kind: z.string().optional(),
@@ -56,7 +57,7 @@ test("measures a 300 MiB run and counts hard links once", () => {
 
 test("brief directs large output to reclaimable artifacts", () => {
   const source = readFileSync(
-    join(import.meta.dir, "../../src/next/run.ts"),
+    join(REPO_ROOT, "tools/agx-worker/src/next/run.ts"),
     "utf8",
   );
   expect(source).toContain("Put large outputs in $AGX_RUN_DIR/artifacts/");

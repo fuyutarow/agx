@@ -9,9 +9,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { startFakeJev } from "#tests/fake-jev.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const jev = startFakeJev();
 afterAll(async () => jev.stop());
@@ -43,7 +43,7 @@ function fixture() {
   writeFileSync(
     entry,
     [
-      `import { dispatchMain } from ${JSON.stringify(fileURLToPath(new URL("../src/dispatch.ts", import.meta.url)))};`,
+      `import { dispatchMain } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/dispatch.ts"))};`,
       "const args = process.argv.slice(2);",
       'if (args[0] === "dispatch") await dispatchMain(args.slice(1));',
       'else { const child = Bun.spawn([process.env.FAKE_WORKER_COMMAND!, ...args], { stdout: "inherit", stderr: "inherit", timeout: 240_000 }); process.exitCode = await child.exited; }',

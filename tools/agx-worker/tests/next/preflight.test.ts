@@ -11,12 +11,13 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { parseNextTicket } from "#src/next/ticket.ts";
 import { checkPremises } from "#src/premises.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 const routeServers: ReturnType<typeof Bun.serve>[] = [];
@@ -111,7 +112,7 @@ test("public check warns about user bus and shared VCS store without changing ti
   const bin = join(root, "bin");
   await mkdir(bin);
   await symlink(
-    resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+    join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
     join(bin, "agx-worker"),
   );
 
@@ -123,7 +124,7 @@ test("public check warns about user bus and shared VCS store without changing ti
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../../agx/src/agx.ts")),
+        join(REPO_ROOT, "tools/agx/src/agx.ts"),
         "worker",
         "check",
         ticket,
@@ -139,10 +140,10 @@ test("public check warns about user bus and shared VCS store without changing ti
           AGX_STATE_DIR: join(root, "state"),
           XDG_STATE_HOME: join(root, "xdg-state"),
           XDG_CONFIG_HOME: join(root, "config"),
-          AGX_CONFIG: new URL(
-            "../../src/roster/policy.example.toml",
-            import.meta.url,
-          ).pathname,
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
+          ),
           JEV_URL: jevUrl,
           TYPESAFE_API_KEY: "fixture-only",
         },
@@ -211,8 +212,10 @@ test("check and run report writes, home, mise, live workspace and premises toget
     ...inheritedEnv(),
     PATH: `${bin}:${process.env["PATH"]}`,
     AGX_STATE_DIR: state,
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   };
   // The run holds the workspace whatever name the caller gives it.
   const linked = `${root}-linked`;
@@ -226,7 +229,7 @@ test("check and run report writes, home, mise, live workspace and premises toget
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         command,
         ticket,
         "--cd",
@@ -301,15 +304,17 @@ test("check warns only about overlapping runs whose ticket or workspace shares t
   const env = {
     ...inheritedEnv(),
     AGX_STATE_DIR: state,
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
     JEV_URL: jevUrl,
     TYPESAFE_API_KEY: "fixture-only",
   };
   const child = Bun.spawn(
     [
       process.execPath,
-      resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "check",
       ticket,
       "--cd",
@@ -398,7 +403,7 @@ process.exit(75);
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         command,
         ticket,
         "--cd",
@@ -409,10 +414,10 @@ process.exit(75);
           ...inheritedEnv(),
           PATH: `${bin}:${process.env["PATH"]}`,
           AGX_STATE_DIR: state,
-          AGX_CONFIG: new URL(
-            "../../src/roster/policy.example.toml",
-            import.meta.url,
-          ).pathname,
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
+          ),
         },
         stdout: "pipe",
         stderr: "pipe",

@@ -1,10 +1,12 @@
 // The test files that have passed on this content, so that a second run after a failure takes only the rest. The key is the
 // content, not the commit: a new message keeps the record, an edit loses it. A release does not read it; it asks for the
 // Test workflow (tools/release/tested.ts).
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const directory = join(resolve(import.meta.dir, ".."), ".agent-state/passed");
+// Made at run time.
+const directory = `${REPO_ROOT}/.agent-state/passed`;
 const Passed = jsonOf(z.object({ files: z.array(z.string()) }));
 
 /** Hash of every path, type and content id of a revision; `@` takes in the working copy first. */

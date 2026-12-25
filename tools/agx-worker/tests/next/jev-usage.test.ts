@@ -8,12 +8,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
-const repoRoot = resolve(import.meta.dirname, "../../../..");
+const repoRoot = REPO_ROOT;
 const cliPath = join(repoRoot, "tools/agx/src/agx.ts");
 const workerCliPath = join(repoRoot, "tools/agx-worker/src/next/cli.ts");
 const policyPath = join(

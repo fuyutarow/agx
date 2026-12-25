@@ -1,10 +1,11 @@
 import suite from "@agx/agx/package.json" with { type: "json" };
 import { expect, test } from "bun:test";
-import { join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { jsonOf, z } from "#src/zod.ts";
 import { subprocessEnvironment } from "#src/subprocess-env.ts";
+import { REPO_ROOT } from "#src/repo-root.ts";
 const PackageSchema = jsonOf(
   z.object({
     version: z.string(),
@@ -18,7 +19,7 @@ const environments = [
   { tty: true, color: true },
 ];
 
-const ROOT = resolve(import.meta.dir, "../../..");
+const ROOT = REPO_ROOT;
 
 test("cli contract: an unknown command prints usage on stderr with exit 2", async () => {
   const root = await mkdtemp(join(tmpdir(), "cli-unknown-"));
@@ -166,7 +167,7 @@ for await (const packagePath of new Bun.Glob("tools/*/package.json").scan({
       };
       {
         const entry = join(root, name);
-        await symlink(resolve(ROOT, packagePath, "..", source), entry);
+        await symlink(join(ROOT, dirname(packagePath), source), entry);
         for (const flag of ["-V", "--version"]) {
           const result = await run(entry, [flag]);
           expect(result).toStrictEqual({

@@ -14,9 +14,10 @@ import { join } from "node:path";
 import { route } from "#src/next/route.ts";
 import { loadRoster } from "#src/roster/index.ts";
 import { runClaude } from "#src/workers/run-claude.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const example = readFileSync(
-  new URL("../../src/roster/policy.example.toml", import.meta.url),
+  join(REPO_ROOT, "tools/agx-worker/src/roster/policy.example.toml"),
   "utf8",
 );
 const names = [

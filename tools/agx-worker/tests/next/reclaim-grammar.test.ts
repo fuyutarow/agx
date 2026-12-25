@@ -15,8 +15,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 test("reclaim modes preserve effects and JSON envelope", async () => {
   for (const [flags, removes] of [
@@ -76,7 +77,7 @@ test("reclaim modes preserve effects and JSON envelope", async () => {
     const proc = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "reclaim-runs",
         "--older-than",
         "14",
@@ -117,7 +118,7 @@ test("reclaim modes preserve effects and JSON envelope", async () => {
       const human = Bun.spawn(
         [
           process.execPath,
-          resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+          join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
           "reclaim-runs",
           "--older-than",
           "14",

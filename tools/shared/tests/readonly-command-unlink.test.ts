@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { REPO_ROOT } from "#src/repo-root.ts";
 import { copyFile, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 test.skipIf(process.platform !== "linux")(
   "readonly spawn survives deletion of the running executable",
@@ -17,7 +18,7 @@ test.skipIf(process.platform !== "linux")(
     await writeFile(
       source,
       `
-import { readonlyCommand } from ${JSON.stringify(resolve(import.meta.dir, "../src/readonly-command.ts"))};
+import { readonlyCommand } from ${JSON.stringify(join(REPO_ROOT, "tools/shared/src/readonly-command.ts"))};
 process.stdout.write("ready\\n");
 await new Response(Bun.stdin.stream()).text();
 const invocation = readonlyCommand(["/bin/echo", "success"], ${JSON.stringify(root)});

@@ -7,6 +7,7 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { decodedJson } from "#tests/decode.ts";
 import { REPORT_INSTRUCTION } from "#src/report.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -121,10 +122,10 @@ AbortSignal.timeout = (ms) => {
         HOME: root,
         AGX_STATE_DIR: join(root, "state"),
         XDG_STATE_HOME: join(root, "tmp"),
-        AGX_CONFIG: new URL(
-          "../src/roster/policy.example.toml",
-          import.meta.url,
-        ).pathname,
+        AGX_CONFIG: join(
+          REPO_ROOT,
+          "tools/agx-worker/src/roster/policy.example.toml",
+        ),
         JEV_URL: `http://127.0.0.1:${server.port}/`,
         TYPESAFE_API_KEY: "test-key",
         AGX_WORKER_BIN: worker,

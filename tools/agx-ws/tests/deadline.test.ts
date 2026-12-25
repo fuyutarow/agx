@@ -4,9 +4,10 @@ import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const deadline = join(import.meta.dir, "../src/deadline.ts");
-const ws = join(import.meta.dir, "../src/ws.ts");
+const deadline = join(REPO_ROOT, "tools/agx-ws/src/deadline.ts");
+const ws = join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
 
 async function run(cmd: string[], cwd: string, env = process.env) {
   const signal = AbortSignal.timeout(60_000);

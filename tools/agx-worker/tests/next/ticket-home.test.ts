@@ -11,7 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { parseNextTicket } from "#src/next/ticket.ts";
 import { ticketContext, treeRead } from "#src/next/ticket-home.ts";
@@ -21,6 +21,7 @@ import {
 } from "#tests/ticket-repo.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { startFakeJev } from "#tests/fake-jev.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 // `check` routes through Jev before it passes (run.ts check), so every acceptance path needs a
 // loopback endpoint; refusal paths return before routing and do not depend on it.
@@ -47,7 +48,7 @@ afterEach(async () => {
       .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
-const CLI = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
+const CLI = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 const text = (extra = "") =>
   `+++\nschema = 2\nwrites = []\nname = "home"\noutcome = "recover ticket"\nverify = ["true"]\n${extra}\n[proposition]\nid = "HOME"\nclaim = "ticket is recoverable"\nrefuted_by = "bytes differ"\n+++\n原本\r\n`;
 
@@ -138,8 +139,10 @@ test.each([
     XDG_STATE_HOME: join(parent, "tmp"),
     JEV_URL: jev.url,
     TYPESAFE_API_KEY: "test-key",
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   };
   const command = async (args: string[], cwd = root) => {
     const child = Bun.spawn(args, {
@@ -235,7 +238,7 @@ test.each([
   const before = await readdir(join(root, ".jj/repo/op_heads"));
   const result = await command([
     process.execPath,
-    resolve(join(import.meta.dir, "../../../agx/src/agx.ts")),
+    join(REPO_ROOT, "tools/agx/src/agx.ts"),
     "worker",
     "check",
     ticket,
@@ -346,8 +349,10 @@ async function fixture(home = "tickets", retired = false) {
     XDG_STATE_HOME: join(root, "xdg-state"),
     JEV_URL: jev.url,
     TYPESAFE_API_KEY: "test-key",
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   };
   const invoke = async (
     args: string[],
@@ -513,8 +518,10 @@ test("check accepts an absolute home declared on the repository trunk", async ()
     AGX_STATE_DIR: join(parent, "state"),
     JEV_URL: jev.url,
     TYPESAFE_API_KEY: "test-key",
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   };
   const jj = async (args: string[]) => {
     const child = Bun.spawn(["jj", ...args], {

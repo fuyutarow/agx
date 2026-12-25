@@ -21,6 +21,7 @@ import { append, events, now, flushRunPublications } from "#src/next/store.ts";
 import { parseNextTicket } from "#src/next/ticket.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 // Each route() reads the roster and usage state from disk; on a loaded host a
 const RoutingRequest = z.looseObject({
@@ -62,12 +63,12 @@ async function isolateState() {
   await writeFile(
     join(root, "catalog.toml"),
     await readFile(
-      new URL("../../src/roster/catalog.toml", import.meta.url),
+      join(REPO_ROOT, "tools/agx-worker/src/roster/catalog.toml"),
       "utf8",
     ),
   );
   const roster = await readFile(
-    new URL("../../src/roster/policy.example.toml", import.meta.url),
+    join(REPO_ROOT, "tools/agx-worker/src/roster/policy.example.toml"),
     "utf8",
   );
   process.env["AGX_CONFIG"] = join(root, "roster.toml");
@@ -277,7 +278,7 @@ describe("retired Jev endpoint overrides", () => {
           [
             process.execPath,
             "--eval",
-            `import { route } from ${JSON.stringify(new URL("../../src/next/route.ts", import.meta.url).pathname)}; await route("retired override");`,
+            `import { route } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/route.ts"))}; await route("retired override");`,
           ],
           {
             env: { ...subprocessEnvironment(), [name]: value },
@@ -789,7 +790,7 @@ test("combined candidate rejects mixed Sol generations before Jev, even outside 
     [
       process.execPath,
       "--eval",
-      `import {route} from ${JSON.stringify(new URL("../../src/next/route.ts", import.meta.url).pathname)}; await route("mixed candidate", [], 600, [], { catalogPath: ${JSON.stringify(join(root, "catalog.toml"))} });`,
+      `import {route} from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/route.ts"))}; await route("mixed candidate", [], 600, [], { catalogPath: ${JSON.stringify(join(root, "catalog.toml"))} });`,
     ],
     {
       env: {
@@ -879,7 +880,7 @@ for (const reason of ["split", "uncheckable", "contradiction"] as const) {
           "--eval",
           "import {route} from " +
             JSON.stringify(
-              new URL("../../src/next/route.ts", import.meta.url).pathname,
+              join(REPO_ROOT, "tools/agx-worker/src/next/route.ts"),
             ) +
             "; await route('return fixture'); await Bun.write(" +
             JSON.stringify(join(root, "worker-started")) +
@@ -1451,14 +1452,13 @@ for (const choice of ["localized", "not-a-class"]) {
 test("refusal and pre-start failure retain full audit fields without a started receipt", async () => {
   await isolateState();
   startServer("localized");
-  const modulePath = new URL("../../src/next/route.ts", import.meta.url)
-    .pathname;
+  const modulePath = join(REPO_ROOT, "tools/agx-worker/src/next/route.ts");
   for (const masked of [[], ["all"]]) {
     const child = Bun.spawn(
       [
         process.execPath,
         "--eval",
-        `import {route} from ${JSON.stringify(modulePath)}; import {loadRoster} from ${JSON.stringify(new URL("../../src/roster/index.ts", import.meta.url).pathname)}; const loaded = await loadRoster(); const masked = ${JSON.stringify(masked)}.length && loaded.isOk() ? loaded.value.roster.choice.map(row => row.id) : []; await route("fixture", [], 600, masked, {}, {path:"/fixture/ticket.md", sha256:"fixture-hash", launch:true}); process.exit(1);`,
+        `import {route} from ${JSON.stringify(modulePath)}; import {loadRoster} from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/roster/index.ts"))}; const loaded = await loadRoster(); const masked = ${JSON.stringify(masked)}.length && loaded.isOk() ? loaded.value.roster.choice.map(row => row.id) : []; await route("fixture", [], 600, masked, {}, {path:"/fixture/ticket.md", sha256:"fixture-hash", launch:true}); process.exit(1);`,
       ],
       {
         env: {

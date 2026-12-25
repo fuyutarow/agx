@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { commandFixture } from "#tests/command-fixture.ts";
 import { serializeActiveMarker } from "@agx/shared/dispatch-state.ts";
 import {
@@ -292,7 +292,7 @@ test("unattributed markers require project cwd; exact sessions override cwd", as
   });
   stateMarker(dir, "escape", {
     dispatcher_session: undefined,
-    cwd: join(dir, "..", "foreign"),
+    cwd: join(dirname(dir), "foreign"),
   });
   stateMarker(dir, "missing-cwd", {
     dispatcher_session: undefined,

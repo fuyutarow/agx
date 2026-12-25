@@ -1,12 +1,16 @@
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { loadRoster } from "#src/roster/load.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 test("haiku, sonnet and opus rows can be compared: every effort, one reading date, no missing measurement", async () => {
   const roster = await loadRoster({
-    policyPath: join(import.meta.dir, "../../src/roster/policy.example.toml"),
+    policyPath: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   });
   expect(roster.isOk()).toBe(true);
   if (roster.isErr()) return;
@@ -32,7 +36,10 @@ test("haiku, sonnet and opus rows can be compared: every effort, one reading dat
 
 test("the sonnet and opus rows start Sonnet 5.6 and Opus 5.6", async () => {
   const roster = await loadRoster({
-    policyPath: join(import.meta.dir, "../../src/roster/policy.example.toml"),
+    policyPath: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   });
   expect(roster.isOk()).toBe(true);
   if (roster.isErr()) return;

@@ -8,6 +8,7 @@ import { asRecord, runClaude, toRelay } from "#src/workers/run-claude.ts";
 import { decodedJson } from "#tests/decode.ts";
 import { AGX_WORKER_ENV } from "@agx/shared/worker-env.ts";
 import { createTempTracker } from "#tests/temp.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;
@@ -19,7 +20,10 @@ function parseErrorEnvelope(stdout: string): z.output<typeof ErrorEnvelope> {
 }
 
 const fixture = resolve(import.meta.dir, "fake-claude.ts");
-const runnerScript = resolve(import.meta.dir, "../src/workers/run-claude.ts");
+const runnerScript = join(
+  REPO_ROOT,
+  "tools/agx-worker/src/workers/run-claude.ts",
+);
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0))

@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import {
   CLAUDE_READ_ALLOW,
   claudeWorkspaceWriteSettings,
   workerWritableRoots,
 } from "#src/workers/environment.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 // Paths are only strings here; nothing is created or read on disk.
 const input = {
@@ -48,7 +49,7 @@ describe("claude workspace-write read scope", () => {
 
   test("run.ts builds these settings only for workspace-write; read-only and none stay unchanged", () => {
     const run = readFileSync(
-      new URL("../src/next/run.ts", import.meta.url),
+      join(REPO_ROOT, "tools/agx-worker/src/next/run.ts"),
       "utf8",
     );
     expect(run).toMatch(

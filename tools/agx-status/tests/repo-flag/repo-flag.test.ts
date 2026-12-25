@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const StatusSchema = z.object({ workspaces: z.object({ here: z.number() }) });
 
@@ -24,7 +25,7 @@ const [initError, initExit] = await Promise.all([
 ]);
 expect(initExit, initError).toBe(0);
 await symlink(
-  join(import.meta.dir, "../../src/status.ts"),
+  join(REPO_ROOT, "tools/agx-status/src/status.ts"),
   join(bin, "agx-status"),
 );
 const counts = { total: 2, unlanded: 1, collectable: 0, legacy: 0 };
@@ -48,7 +49,7 @@ async function run(args: string[], overrides: Record<string, string> = {}) {
   const child = Bun.spawn(
     [
       process.execPath,
-      join(import.meta.dir, "../../../agx/src/agx.ts"),
+      join(REPO_ROOT, "tools/agx/src/agx.ts"),
       "status",
       ...args,
     ],

@@ -23,6 +23,7 @@ import {
   wsDir,
   recFor,
 } from "#tests/workspace-fixture.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 describe("gc integration branches", () => {
   test("GC preserves ended run results before removing a workspace", async () => {
@@ -91,7 +92,7 @@ describe("gc integration branches", () => {
   test("removed harvest command is unknown", async () => {
     shim("agx-ws", `exec bun "${WS}" "$@"`);
     const result = await run(
-      ["bun", join(import.meta.dir, "../../agx/src/agx.ts"), "ws", "harvest"],
+      ["bun", join(REPO_ROOT, "tools/agx/src/agx.ts"), "ws", "harvest"],
       scratch,
     );
     expect(result.code).not.toBe(0);
@@ -474,13 +475,13 @@ describe("gc integration branches", () => {
     await mkdir(state);
     await mkdir(realBin);
     await symlink(
-      join(import.meta.dir, "../../agx-worker/src/next/cli.ts"),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       join(realBin, "agx-worker"),
     );
     const wrapper = join(realBin, "agx");
     await Bun.write(
       wrapper,
-      `#!/usr/bin/env bun\nconst p=Bun.spawn([process.execPath,${JSON.stringify(join(import.meta.dir, "../../agx/src/agx.ts"))},...process.argv.slice(2)],{stdin:"ignore",stdout:"inherit",stderr:"inherit"});process.exitCode=await p.exited;\n`,
+      `#!/usr/bin/env bun\nconst p=Bun.spawn([process.execPath,${JSON.stringify(join(REPO_ROOT, "tools/agx/src/agx.ts"))},...process.argv.slice(2)],{stdin:"ignore",stdout:"inherit",stderr:"inherit"});process.exitCode=await p.exited;\n`,
     );
     await chmod(wrapper, 0o755);
     const env = baseEnv({
@@ -559,13 +560,13 @@ describe("gc integration branches", () => {
     await mkdir(state);
     await mkdir(realBin);
     await symlink(
-      join(import.meta.dir, "../../agx-worker/src/next/cli.ts"),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       join(realBin, "agx-worker"),
     );
     const wrapper = join(realBin, "agx");
     await Bun.write(
       wrapper,
-      `#!/usr/bin/env bun\nconst p=Bun.spawn([process.execPath,${JSON.stringify(join(import.meta.dir, "../../agx/src/agx.ts"))},...process.argv.slice(2)],{stdin:"ignore",stdout:"inherit",stderr:"inherit"});process.exitCode=await p.exited;\n`,
+      `#!/usr/bin/env bun\nconst p=Bun.spawn([process.execPath,${JSON.stringify(join(REPO_ROOT, "tools/agx/src/agx.ts"))},...process.argv.slice(2)],{stdin:"ignore",stdout:"inherit",stderr:"inherit"});process.exitCode=await p.exited;\n`,
     );
     await chmod(wrapper, 0o755);
     const env = baseEnv({
@@ -951,7 +952,7 @@ describe("gc integration branches", () => {
       localPolicyFiles.push(configPath);
     }
     setRecords([]);
-    const module = join(import.meta.dir, "../src/workspace.ts");
+    const module = join(REPO_ROOT, "tools/agx-ws/src/workspace.ts");
     const result = await run(
       [
         "bun",

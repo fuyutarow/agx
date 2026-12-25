@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { workerEnvironment } from "#src/workers/environment.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 afterAll(async () => {
@@ -70,7 +71,7 @@ for (const backend of ["claude", "codex"] as const) {
       const child = Bun.spawn(
         [
           process.execPath,
-          resolve(import.meta.dir, "../../src/workers", wrapper),
+          join(REPO_ROOT, "tools/agx-worker/src/workers", wrapper),
           ...args,
           "--prompt-file",
           prompt,
@@ -80,9 +81,9 @@ for (const backend of ["claude", "codex"] as const) {
           cwd: root,
           env: {
             ...subprocessEnvironment(),
-            AGX_CONFIG: resolve(
-              import.meta.dir,
-              "../../src/roster/policy.example.toml",
+            AGX_CONFIG: join(
+              REPO_ROOT,
+              "tools/agx-worker/src/roster/policy.example.toml",
             ),
             AGX_CODEX_BIN: fixture,
             AGX_CODEX_HOST_FILE: join(root, "missing-host.toml"),

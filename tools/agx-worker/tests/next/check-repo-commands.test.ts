@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -46,8 +47,9 @@ test.each([
           AGX_STATE_DIR: join(root, "state"),
           AGX_NEXT_STATE_DIR: undefined,
           PATH: `${join(root, "bin")}:${process.env["PATH"] ?? ""}`,
-          AGX_CONFIG: resolve(
-            join(import.meta.dir, "../../src/roster/policy.example.toml"),
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
           ),
         },
         stdin: "ignore",
@@ -92,7 +94,7 @@ printf '{"workspace":"%s"}\n' ${JSON.stringify(join(root, "ws_ticket"))}
     await writeFile(
       join(root, "bin", "agx-worker"),
       `#!/bin/sh
-exec ${JSON.stringify(process.execPath)} ${JSON.stringify(resolve(join(import.meta.dir, "../../src/next/cli.ts")))} "$@"
+exec ${JSON.stringify(process.execPath)} ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"))} "$@"
 `,
       { mode: 0o755 },
     );
@@ -109,7 +111,7 @@ exec ${JSON.stringify(process.execPath)} ${JSON.stringify(resolve(join(import.me
     );
     const args = [
       process.execPath,
-      resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
     ];
     const check = await invoke([
       ...args,

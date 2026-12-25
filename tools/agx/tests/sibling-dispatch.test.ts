@@ -3,8 +3,9 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const entry = join(import.meta.dir, "../src/agx.ts");
+const entry = join(REPO_ROOT, "tools/agx/src/agx.ts");
 const tools = ["worker", "ticket", "ws", "status"];
 let root = "";
 let binary = "";

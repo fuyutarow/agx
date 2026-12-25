@@ -20,8 +20,9 @@ import { dirname, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { contentOf, passedOf, writePassed } from "#tools/passed.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const root = join(import.meta.dir, "..");
+const root = REPO_ROOT;
 const recordDir = join(root, ".agent-state/test-run");
 const cpuPath = join(recordDir, "cpu.json");
 const wallPath = join(recordDir, "wall.json");

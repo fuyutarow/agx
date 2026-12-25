@@ -2,10 +2,11 @@ import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const Check = jsonOf(
   z.object({ ok: z.boolean(), violations: z.array(z.string()) }),
@@ -77,8 +78,9 @@ test("intake refuses every launch entry before routing, logs hashes, and admits 
     AGX_STATE_DIR: state,
     XDG_STATE_HOME: join(root, "xdg-state"),
     XDG_CONFIG_HOME: join(root, "config"),
-    AGX_CONFIG: resolve(
-      join(import.meta.dir, "../../src/roster/policy.example.toml"),
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
     ),
     AGX_WORKER_BIN: "/must-never-start",
     JEV_URL: `http://127.0.0.1:${server.port}/choice`,
@@ -88,7 +90,7 @@ test("intake refuses every launch entry before routing, logs hashes, and admits 
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         ...args,
       ],
       {

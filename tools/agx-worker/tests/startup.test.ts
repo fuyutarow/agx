@@ -10,11 +10,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTempTracker } from "#tests/temp.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;
 
-const CLI = join(import.meta.dir, "..", "src", "next", "cli.ts");
+const CLI = join(REPO_ROOT, "tools/agx-worker", "src", "next", "cli.ts");
 const scratch = registerTempDir(
   mkdtempSync(join(tmpdir(), `agx-test-${process.pid}-startup-`)),
 );

@@ -13,12 +13,13 @@ import { join } from "node:path";
 import { decodedJson } from "@agx/shared/decode.ts";
 import { z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const scratch = await mkdtemp(join(tmpdir(), "tkt-lifecycle-"));
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true });
 });
-const cli = join(import.meta.dir, "../src/tkt.ts");
+const cli = join(REPO_ROOT, "tools/agx-ticket/src/tkt.ts");
 const bun = process.execPath;
 let sequence = 0;
 async function fixture(custom?: string) {
@@ -716,7 +717,11 @@ test("single state directory precedence and startup refusals preserve data", asy
       { AGX_NEXT_STATE_DIR: "retired" },
     ]) {
       const child = Bun.spawn(
-        [process.execPath, join(import.meta.dir, "../src/tkt.ts"), "--help"],
+        [
+          process.execPath,
+          join(REPO_ROOT, "tools/agx-ticket/src/tkt.ts"),
+          "--help",
+        ],
         {
           env: { ...stateTestEnv(), ...migrationEnv, ...override },
           stdin: "ignore",

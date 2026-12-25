@@ -12,11 +12,12 @@ import { tmpdir as stateTmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const fixtureRoot = await mkdtemp(join(stateTmpdir(), "agx-status-"));
 afterAll(async () => rm(fixtureRoot, { recursive: true, force: true }));
 const repo = join(fixtureRoot, "repo");
-const cliPath = join(import.meta.dir, "../src/status.ts");
+const cliPath = join(REPO_ROOT, "tools/agx-status/src/status.ts");
 const counts = { total: 3, unlanded: 1, collectable: 0, legacy: 0 };
 const summary = {
   running: 1,
@@ -288,7 +289,11 @@ test("single state directory precedence and startup refusals preserve data", asy
       { AGX_NEXT_STATE_DIR: "retired" },
     ]) {
       const child = Bun.spawn(
-        [process.execPath, join(import.meta.dir, "../src/status.ts"), "--help"],
+        [
+          process.execPath,
+          join(REPO_ROOT, "tools/agx-status/src/status.ts"),
+          "--help",
+        ],
         {
           env: { ...stateTestEnv(), ...migrationEnv, ...override },
           stdin: "ignore",

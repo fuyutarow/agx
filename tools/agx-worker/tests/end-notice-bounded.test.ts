@@ -6,6 +6,7 @@ import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { scheduleEndNotice } from "#src/next/end-notice.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
@@ -74,7 +75,7 @@ async function deliver(input: { hangs: boolean; deadlineMs: number }) {
   const child = Bun.spawn(
     [
       process.execPath,
-      resolve(join(import.meta.dir, "../src/next/cli.ts")),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "--internal-end-notice",
       JSON.stringify(request),
     ],

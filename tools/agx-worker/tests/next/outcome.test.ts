@@ -20,6 +20,7 @@ import {
 } from "#src/next/outcome.ts";
 import { parseReport, WorkerReport } from "#src/report.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 const servers: ReturnType<typeof Bun.serve>[] = [];
@@ -133,8 +134,10 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
     JEV_URL: `http://127.0.0.1:${server.port}/choice`,
     AGX_WORKER_BIN: join(import.meta.dir, "fixtures/outcome-worker.ts"),
     TYPESAFE_API_KEY: "test-key",
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   };
   for (const [mode, outcome] of cases) {
     const ticket = join(workspace, `${mode}.md`);
@@ -334,8 +337,10 @@ test("outcome contract: malformed only when the returned report is unreadable", 
     JEV_URL: `http://127.0.0.1:${server.port}/choice`,
     AGX_WORKER_BIN: join(import.meta.dir, "fixtures/outcome-worker.ts"),
     TYPESAFE_API_KEY: "test-key",
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   };
 
   const cases: [string, string, (reportText: string) => void][] = [
@@ -465,10 +470,10 @@ test("outcome contract: a capacity reroute that finds a row continues on that ro
         JEV_URL: `http://127.0.0.1:${server.port}/choice`,
         AGX_WORKER_BIN: join(import.meta.dir, "fixtures/outcome-worker.ts"),
         TYPESAFE_API_KEY: "test-key",
-        AGX_CONFIG: new URL(
-          "../../src/roster/policy.example.toml",
-          import.meta.url,
-        ).pathname,
+        AGX_CONFIG: join(
+          REPO_ROOT,
+          "tools/agx-worker/src/roster/policy.example.toml",
+        ),
         AGX_OUTCOME_FIXTURE: "capacity-once",
       },
       stdout: "pipe",

@@ -3,11 +3,12 @@ import { onPathAsync } from "@agx/shared/system.ts";
 import { access as accessPath } from "node:fs/promises";
 
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { cli } from "cleye";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
-export const repository = resolve(import.meta.dir, "../..");
+/** The checkout that this script is in. The tests run it from a copy, which REPO_ROOT would leave for the real one. */
+export const repository = dirname(dirname(import.meta.dir));
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 

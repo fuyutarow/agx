@@ -21,6 +21,7 @@ import {
 } from "#src/check-consumers.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { errorOf } from "@agx/shared/test-result.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const temporary: string[] = [];
 afterEach(() => {
@@ -196,7 +197,7 @@ for (const failing of ["base", "workspace", "both"]) {
     const adapter = join(f.root, "missing-node-adapter.ts");
     writeFileSync(
       adapter,
-      `import { subprocessEnvironment } from ${JSON.stringify(new URL("../../shared/src/subprocess-env.ts", import.meta.url).pathname)};\n` +
+      `import { subprocessEnvironment } from ${JSON.stringify(join(REPO_ROOT, "tools/shared/src/subprocess-env.ts"))};\n` +
         `const args = Bun.argv.slice(2);\n` +
         `if (args.includes("--showConfig")) {\n` +
         `  process.stdout.write('{"compilerOptions":{}}');\n` +
@@ -293,7 +294,7 @@ test("CLI --all checks every L2 consumer with no library diff; default still ski
     const child = Bun.spawn(
       [
         process.execPath,
-        join(import.meta.dir, "../src/check-consumers.ts"),
+        join(REPO_ROOT, "tools/agx-usehooks/src/check-consumers.ts"),
         ...args,
       ],
       {

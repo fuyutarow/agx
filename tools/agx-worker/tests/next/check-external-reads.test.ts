@@ -8,9 +8,10 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 const servers: ReturnType<typeof Bun.serve>[] = [];
@@ -32,7 +33,7 @@ test("check validates absolute external reads, not descriptions or ticket body",
   await mkdir(workspace);
   await mkdir(bin);
   await symlink(
-    resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+    join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
     join(bin, "agx-worker"),
   );
   await writeFile(
@@ -66,15 +67,16 @@ test("check validates absolute external reads, not descriptions or ticket body",
       AGX_STATE_DIR: join(root, "state"),
       XDG_CONFIG_HOME: join(root, "config"),
       MISE_GLOBAL_CONFIG_FILE: join(root, "mise.toml"),
-      AGX_CONFIG: resolve(
-        join(import.meta.dir, "../../src/roster/policy.example.toml"),
+      AGX_CONFIG: join(
+        REPO_ROOT,
+        "tools/agx-worker/src/roster/policy.example.toml",
       ),
     };
     Reflect.deleteProperty(env, "AGX_NEXT_STATE_DIR");
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../../agx/src/agx.ts")),
+        join(REPO_ROOT, "tools/agx/src/agx.ts"),
         "worker",
         "check",
         ticket,

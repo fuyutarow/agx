@@ -9,15 +9,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { acquireWorkspaceLock } from "#src/next/store.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { startFakeJev } from "#tests/fake-jev.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 // Real entry point: `agx-worker dispatch` runs through next/cli.ts, which flushes run
 // publications after dispatchMain returns. The worker is a fake that runs until the test
 // releases it, so "the run is still going" is a state the test holds, not a race with a clock.
-const ENTRY = fileURLToPath(new URL("../src/next/cli.ts", import.meta.url));
+const ENTRY = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 // Dispatch routes the ticket through Jev; the loopback fake keeps it hermetic.
 const jev = startFakeJev();
 afterAll(async () => jev.stop());

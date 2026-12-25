@@ -9,12 +9,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import { startFakeJevProcess } from "#tests/fake-jev.ts";
 import { append, foldedRuns, now } from "#src/next/store.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 // AGX-READONLY-LAUNCH-LOST-1103: a read-only claude-route dispatch either starts with a run dir or
 // is refused with a reason; a failure before launch is a launch failure with its cause, never lost.
@@ -51,7 +52,7 @@ async function fixture(tmpRoot?: (root: string) => string) {
   writeFileSync(
     policy,
     readFileSync(
-      new URL("../src/roster/policy.example.toml", import.meta.url).pathname,
+      join(REPO_ROOT, "tools/agx-worker/src/roster/policy.example.toml"),
       "utf8",
     ).replace(
       'allow = ["codex", "claude-session"]',
@@ -131,7 +132,7 @@ test("a read-only claude dispatch starts with a run dir and plan permission, or 
   expect(existsSync(join(state, "runs", binding.id))).toBe(true);
   expect(run?.route).toBe("claude-session");
   expect(run?.sandbox).toBe("read-only");
-  const argv = readFileSync(join(state, "..", "argv.log"), "utf8");
+  const argv = readFileSync(join(dirname(state), "argv.log"), "utf8");
   expect(argv).toContain('"--internal-claude"');
   expect(argv).toContain('"--permission-mode","plan"');
   expect(run?.outcome).not.toBe("lost");

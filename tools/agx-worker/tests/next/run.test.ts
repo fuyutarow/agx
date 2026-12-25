@@ -21,6 +21,7 @@ import { append, foldedRuns, now } from "#src/next/store.ts";
 import { VerifyResult } from "#src/next/verify.ts";
 import { loadRoster } from "#src/roster/index.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;
@@ -97,10 +98,10 @@ describe("agx-worker run", () => {
       XDG_STATE_HOME: join(root, "agx-tmp"),
       JEV_URL: `http://127.0.0.1:${jevPort}/choice`,
       TYPESAFE_API_KEY: "test-key",
-      AGX_CONFIG: new URL(
-        "../../src/roster/policy.example.toml",
-        import.meta.url,
-      ).pathname,
+      AGX_CONFIG: join(
+        REPO_ROOT,
+        "tools/agx-worker/src/roster/policy.example.toml",
+      ),
       XDG_CONFIG_HOME: join(root, "config"),
     };
     const result = Bun.spawnSync(
@@ -221,10 +222,10 @@ describe("agx-worker run", () => {
         TYPESAFE_API_KEY: "test-key",
         AGX_WORKER_BIN: worker,
         VERIFY_FIXTURE: "shared",
-        AGX_CONFIG: new URL(
-          "../../src/roster/policy.example.toml",
-          import.meta.url,
-        ).pathname,
+        AGX_CONFIG: join(
+          REPO_ROOT,
+          "tools/agx-worker/src/roster/policy.example.toml",
+        ),
       };
       const invoke = (command: string) =>
         Bun.spawnSync(
@@ -512,13 +513,11 @@ describe("agx-worker run", () => {
     chmodSync(mise, 0o755);
     // Keep the fixed first target and every identity assertion. Slower rows
     // remain available for subsequent invocations that mask early-quit rows.
-    const policyExample = new URL(
-      "../../src/roster/policy.example.toml",
-      import.meta.url,
+    const policyExample = join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
     );
-    const roster = (
-      await loadRoster({ policyPath: policyExample.pathname })
-    ).unwrap();
+    const roster = (await loadRoster({ policyPath: policyExample })).unwrap();
     const target = roster.roster.choice.find((row) => row.id === "luna-high");
     expect(
       target?.aa_time_per_task_s,
@@ -1074,10 +1073,10 @@ describe("agx-worker run", () => {
       JEV_URL: `http://127.0.0.1:${jev.port}/choice`,
       AGX_WORKER_BIN: worker,
       TYPESAFE_API_KEY: "test-key",
-      AGX_CONFIG: new URL(
-        "../../src/roster/policy.example.toml",
-        import.meta.url,
-      ).pathname,
+      AGX_CONFIG: join(
+        REPO_ROOT,
+        "tools/agx-worker/src/roster/policy.example.toml",
+      ),
     };
     const child = Bun.spawn(
       [

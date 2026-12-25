@@ -18,6 +18,7 @@ import {
 } from "#src/gc-order.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const root = mkdtempSync(join(tmpdir(), "agx-gc-progress-"));
 const repo = join(root, "project");
@@ -89,7 +90,7 @@ test("budget-limited runs advance and never remove deferred workspaces", async (
     ]);
     expect(result.code, result.err).toBe(0);
   }
-  const cli = join(import.meta.dir, "../src/ws.ts");
+  const cli = join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
   // Slow removal consumes the budget after the first classified candidate.
   writeFileSync(join(bin, "rip"), "#!/bin/sh\nsleep 3.2\nexit 0\n");
   chmodSync(join(bin, "rip"), 0o755);

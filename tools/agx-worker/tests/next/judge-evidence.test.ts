@@ -1,12 +1,13 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 import { z } from "@agx/shared/zod.ts";
 import { decodedJson } from "#tests/decode.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 const Receipt = z.object({
   id: z.string(),
   verdict: z.string(),
@@ -24,7 +25,7 @@ const Judgment = z.object({
 });
 const root = await mkdtemp(join(tmpdir(), "judge-evidence-"));
 const records = join(root, "records.jsonl");
-const cli = resolve(import.meta.dir, "../../src/next/cli.ts");
+const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 const id = "evidence-fixture";
 const base = `${JSON.stringify({ kind: "started", id, at: "2026-10-17T00:00:00Z", ticket: "fixture", writes: [], cwd: root, workspace: root, row: "fixture", dispatcher_session: null, vendor_session: null, pid: 0 })}\n${JSON.stringify({ kind: "ended", id, at: "2026-10-17T00:01:00Z", exit: 1, report_path: null, vendor_session: null, verify: [] })}\n`;
 afterAll(async () => {

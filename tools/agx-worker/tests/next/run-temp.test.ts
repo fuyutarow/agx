@@ -26,6 +26,7 @@ import {
   claudeWorkspaceWriteSettings,
 } from "#src/workers/environment.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const tempDirs = createTempTracker();
 afterAll(tempDirs.assertRemoved);
@@ -87,8 +88,10 @@ async function fixture(workerBody: string, verify: string | string[]) {
     AGX_WORKER_BIN: worker,
     XDG_STATE_HOME: join(root, "xdg-state"),
     TYPESAFE_API_KEY: "test-key",
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   };
   return { root, tempRoot, ticket, env };
 }

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { StepFailed } from "#src/errors.ts";
 import { runStep } from "#src/subprocess.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 test("WS-ADD-HANG: finished child returns its status while a descendant retains both pipes", async () => {
   const result = await runStep(
@@ -38,7 +39,7 @@ test.each(["capture", "inherit", "json"])(
     const driver = join(root, "driver.ts");
     await Bun.write(
       driver,
-      `import {runStep} from ${JSON.stringify(join(import.meta.dir, "../src/subprocess.ts"))};
+      `import {runStep} from ${JSON.stringify(join(REPO_ROOT, "tools/agx-ws/src/subprocess.ts"))};
 const result = await runStep(["sh", "-c", "sleep 30 & echo $!; exit 9"], ${JSON.stringify(root)}, {timeoutMs: 15000, output: ${JSON.stringify(output)}});
 if (result.isErr()) throw result.error;
 process.stdout.write(result.value.out);

@@ -7,7 +7,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { runningJobs, unattributedJobs } from "#src/index.ts";
 import { commandFixture } from "#tests/command-fixture.ts";
 
@@ -78,7 +78,7 @@ test("jobs prefer unit session, then project cwd, and keep foreign jobs separate
       WorkingDirectory: root,
     },
     { Id: "foreign.service", WorkingDirectory: `${root}-sibling` },
-    { Id: "escaped.service", WorkingDirectory: join(root, "..", "foreign") },
+    { Id: "escaped.service", WorkingDirectory: join(dirname(root), "foreign") },
     { Id: "missing.service", WorkingDirectory: "" },
     {
       Id: "inactive.service",

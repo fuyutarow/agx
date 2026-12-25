@@ -4,8 +4,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const worker = join(import.meta.dir, "..");
+const worker = join(REPO_ROOT, "tools/agx-worker");
 // Every AGX_* name, and the agx-owned names that predate the prefix.
 const NAME =
   /\b(?:AGX_[A-Z0-9_]*[A-Z0-9]|DISPATCH_COMMAND_TIMEOUT_MS|WS_ADD_TIMEOUT_MS|JEV_URL)\b/gu;
@@ -17,7 +18,7 @@ const namesIn = (text: string): Set<string> =>
 
 const sourceNames = (): Set<string> =>
   new Set(
-    [join(worker, "src"), join(worker, "../shared/src")].flatMap((root) =>
+    [join(worker, "src"), join(REPO_ROOT, "tools/shared/src")].flatMap((root) =>
       Array.from(new Bun.Glob("**/*.ts").scanSync({ cwd: root })).flatMap(
         (file) => Array.from(namesIn(readFileSync(join(root, file), "utf8"))),
       ),

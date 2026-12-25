@@ -14,12 +14,13 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { mkdir, chmod, unlink, lstat } from "node:fs/promises";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-export const WS = join(import.meta.dir, "../src/ws.ts");
+export const WS = join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
 export const scratch = mkdtempSync(join(tmpdir(), "ws-test-"));
 export const localPolicyFiles: string[] = [];
 mkdirSync(join(scratch, "config", "jj", "repos"), { recursive: true });
@@ -170,7 +171,7 @@ export async function repo(config?: string, colocate = true): Promise<string> {
   return path;
 }
 export const wsDir = (path: string, slug: string): string =>
-  join(path, "..", "proj.ws", `ws_${slug}`);
+  join(dirname(path), "proj.ws", `ws_${slug}`);
 
 export async function brokenFixture(slug: string, unlanded = false) {
   const path = await repo('trunk = "main"\n');

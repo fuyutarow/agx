@@ -6,6 +6,7 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 import { loadRoster } from "#src/roster/index.ts";
 import { errorOf } from "@agx/shared/test-result.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const PricingProjection = z.looseObject({
   schema: z.literal(1),
@@ -50,7 +51,7 @@ test("roster --json publishes pricing with missing prices omitted on a fixture",
   const child = Bun.spawn(
     [process.execPath, "tools/agx-worker/src/next/cli.ts", "roster", "--json"],
     {
-      cwd: new URL("../../../../", import.meta.url).pathname,
+      cwd: REPO_ROOT,
       env: {
         ...subprocessEnvironment(),
         AGX_CONFIG: new URL("./fixtures/roster-pricing.toml", import.meta.url)
@@ -111,7 +112,7 @@ test("roster rejects nonpositive published per-task measurements", async () => {
   roots.push(root);
   const catalogPath = join(root, "catalog.toml");
   const catalog = await Bun.file(
-    new URL("../../src/roster/catalog.toml", import.meta.url),
+    join(REPO_ROOT, "tools/agx-worker/src/roster/catalog.toml"),
   ).text();
   const invalidPricing: Array<[string, number]> = [
     ["aa_cost_per_task_usd", 0],

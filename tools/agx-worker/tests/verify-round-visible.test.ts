@@ -15,6 +15,7 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { startFakeJev } from "#tests/fake-jev.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -90,8 +91,10 @@ process.stdout.write(JSON.stringify({report: {summary: "done", changes: [], chec
     HOME: root,
     AGX_STATE_DIR: state,
     XDG_STATE_HOME: join(root, "tmp"),
-    AGX_CONFIG: new URL("../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
     JEV_URL: jev.url,
     TYPESAFE_API_KEY: "test-key",
     AGX_WORKER_BIN: join(root, "worker.ts"),

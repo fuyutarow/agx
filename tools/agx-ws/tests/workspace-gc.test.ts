@@ -1,7 +1,7 @@
 // `agx ws gc`: listing, jj workspace list and the local trunk. Split from workspace.test.ts so that the gate runs the parts side by side.
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { mkdir, chmod } from "node:fs/promises";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
@@ -102,7 +102,7 @@ describe("agx ws gc", () => {
       wsDir(path, "missing-b"),
     ] as const;
     const healthy = wsDir(path, "healthy");
-    mkdirSync(join(path, "..", "proj.ws"), { recursive: true });
+    mkdirSync(join(dirname(path), "proj.ws"), { recursive: true });
     for (const [slug, dir] of [
       ["missing-a", missing[0]],
       ["missing-b", missing[1]],
@@ -178,7 +178,7 @@ describe("agx ws gc", () => {
     const path = await repo('trunk = "main"\n');
     setRecords([]);
     const missing = wsDir(path, "missing-unpushed");
-    mkdirSync(join(path, "..", "proj.ws"), { recursive: true });
+    mkdirSync(join(dirname(path), "proj.ws"), { recursive: true });
     expect(
       (
         await jj(
@@ -320,7 +320,7 @@ describe("agx ws gc", () => {
     for (const s of ["live", "cont", "dirty"])
       expect(existsSync(wsDir(path, s))).toBe(true);
     expect(existsSync(join(wsDir(path, "dirty"), "w.txt"))).toBe(true);
-    expect(listing(join(path, "..", "proj.ws"))).toStrictEqual([
+    expect(listing(join(dirname(path), "proj.ws"))).toStrictEqual([
       "ws_cont",
       "ws_dirty",
       "ws_live",
@@ -402,7 +402,7 @@ describe("agx ws gc", () => {
 
   test("old layout is kept outside the workspace root even on apply", async () => {
     const path = await repo('trunk = "main"\n');
-    const old = join(path, "..", "proj-ws-old");
+    const old = join(dirname(path), "proj-ws-old");
     expect(
       (await jj(["workspace", "add", "--name", "old", old], path)).code,
     ).toBe(0);

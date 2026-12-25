@@ -2,9 +2,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { appendFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { decodedJson } from "#tests/decode.ts";
 import {
   acquireWorkspaceLock,
@@ -14,8 +15,8 @@ import { judgeRun } from "#src/next/run.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 
 const roots: string[] = [];
-const cli = resolve(import.meta.dir, "../../src/next/cli.ts");
-const store = resolve(import.meta.dir, "../../src/next/store.ts");
+const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
+const store = join(REPO_ROOT, "tools/agx-worker/src/next/store.ts");
 const logRecordSchema = jsonOf(
   z.object({ kind: z.enum(["started", "judged", "ended"]) }),
 );

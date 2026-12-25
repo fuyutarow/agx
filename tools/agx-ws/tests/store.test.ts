@@ -8,7 +8,7 @@ import {
   symlink,
   utimes,
 } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
   baseEnv,
@@ -40,7 +40,7 @@ const Stored = jsonOf(
 );
 /** Made and forgotten like a stored commit, then abandoned. */
 async function droppedCommit(path: string): Promise<string> {
-  const dir = join(path, "..", "dropped");
+  const dir = join(dirname(path), "dropped");
   await jj(["workspace", "add", "--name", "dropped", "-r", "main", dir], path);
   await jj(["describe", "-m", "dropped"], dir);
   const commit = (
@@ -553,7 +553,7 @@ test("the record of a workspace whose folder is gone goes, and its commit stays"
   setRecords([ended(dir)]);
   expect((await jj(["file", "track", "root:."], dir)).code).toBe(0);
   expect((await jj(["describe", "-m", "work"], dir)).code).toBe(0);
-  await rename(dir, join(path, "..", "elsewhere"));
+  await rename(dir, join(dirname(path), "elsewhere"));
   const stored = await ws(["store", "--apply"], path);
   const [, verdict, commit = ""] = rowOf(stored.out, dir);
   expect(verdict, stored.out + stored.err).toBe("stored");
@@ -569,7 +569,7 @@ test("the record of a workspace whose folder is gone goes, and its commit stays"
 test("a record stays while the place of its folder is missing too", async () => {
   const { path, dir } = await finished("unmounted");
   setRecords([ended(dir)]);
-  await rename(join(dir, ".."), join(path, "..", "elsewhere.ws"));
+  await rename(dirname(dir), join(dirname(path), "elsewhere.ws"));
   const kept = await ws(["store", "--apply"], path);
   expect(rowOf(kept.out, dir)[1], kept.out + kept.err).toBe("kept");
   expect(rowOf(kept.out, dir)[3]).toContain("a disk may not be mounted");
@@ -581,7 +581,7 @@ test("a record stays while the place of its folder is missing too", async () => 
 
 test("a workspace that somebody put outside the workspace root stays, also when its run is long over", async () => {
   const { path } = await finished("inside");
-  const dir = join(path, "..", "by-hand");
+  const dir = join(dirname(path), "by-hand");
   expect(
     (
       await jj(
@@ -601,7 +601,7 @@ test("a workspace that somebody put outside the workspace root stays, also when 
 test("a folder that belongs to another repository is not touched", async () => {
   const { path, dir } = await finished("replaced");
   setRecords([ended(dir)]);
-  await rename(dir, join(path, "..", "aside"));
+  await rename(dir, join(dirname(path), "aside"));
   expect((await jj(["git", "init", dir], path)).code).toBe(0);
   await Bun.write(join(dir, "a.txt"), "theirs\n");
   const operation = async () =>

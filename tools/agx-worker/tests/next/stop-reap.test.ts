@@ -1,9 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 const children: ReturnType<typeof Bun.spawn>[] = [];
@@ -91,7 +92,7 @@ test.if(process.platform === "linux")(
       AGX_DISPATCHER_SESSION: "stop-reap-fixture",
       MISE_TRUSTED_CONFIG_PATHS: process.cwd(),
     };
-    const cli = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
+    const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
     const runStop = async () => {
       const child = Bun.spawn([process.execPath, cli, "stop", "fixture-run"], {
         env,

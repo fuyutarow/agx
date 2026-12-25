@@ -1,12 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { routingBrief } from "#src/next/route.ts";
 import { parseNextTicket } from "#src/next/ticket.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -96,7 +97,7 @@ test("agx worker check sends the ticket verify line to Jev in the task text", as
   const child = Bun.spawn(
     [
       process.execPath,
-      resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "check",
       path,
       "--cd",
@@ -114,8 +115,9 @@ test("agx worker check sends the ticket verify line to Jev in the task text", as
         XDG_CONFIG_HOME: join(root, "config"),
         JEV_URL: `http://127.0.0.1:${server.port}/choice`,
         TYPESAFE_API_KEY: "fixture",
-        AGX_CONFIG: resolve(
-          join(import.meta.dir, "../../src/roster/policy.example.toml"),
+        AGX_CONFIG: join(
+          REPO_ROOT,
+          "tools/agx-worker/src/roster/policy.example.toml",
         ),
       },
       stdout: "pipe",

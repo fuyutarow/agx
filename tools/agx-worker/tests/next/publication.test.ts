@@ -7,6 +7,7 @@ import { leaseFor } from "#src/next/lease.ts";
 import { z } from "@agx/shared/zod.ts";
 import { decodedJson } from "#tests/decode.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 const previous = process.env["AGX_STATE_DIR"];
 const roots: string[] = [];
 function inheritedEnv() {
@@ -186,7 +187,7 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
       [
         process.execPath,
         "-e",
-        `import { publishCurrentRuns } from ${JSON.stringify(join(import.meta.dir, "../../src/next/store.ts"))}; await publishCurrentRuns(${JSON.stringify(root)});`,
+        `import { publishCurrentRuns } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/store.ts"))}; await publishCurrentRuns(${JSON.stringify(root)});`,
       ],
       { env: inheritedEnv(), stdout: "pipe", stderr: "pipe", timeout: 240_000 },
     ),

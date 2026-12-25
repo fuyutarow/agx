@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stableCommand, stableSelfCommand } from "#src/self-command.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 test("a Cellar agx-worker path maps to the opt link", () => {
   expect(
@@ -21,11 +22,11 @@ test("non-Cellar commands are unchanged", () => {
 
 test("dispatch and run spawn both use stableCommand", () => {
   const dispatch = readFileSync(
-    new URL("../src/dispatch.ts", import.meta.url),
+    join(REPO_ROOT, "tools/agx-worker/src/dispatch.ts"),
     "utf8",
   );
   const run = readFileSync(
-    new URL("../src/next/run.ts", import.meta.url),
+    join(REPO_ROOT, "tools/agx-worker/src/next/run.ts"),
     "utf8",
   );
   expect(dispatch).toContain("stableCommand(workerCommand)");
@@ -63,7 +64,7 @@ test("the end-notice default and dispatch/run spawns take the stable helper", ()
 });
 
 test("no source file besides self-command.ts calls selfCommand()", () => {
-  const root = new URL("../src", import.meta.url).pathname;
+  const root = join(REPO_ROOT, "tools/agx-worker/src");
   const offenders = walk(root).filter((f) =>
     f.endsWith("/self-command.ts")
       ? false

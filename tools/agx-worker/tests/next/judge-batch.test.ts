@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { judgeBatch } from "#src/next/run.ts";
@@ -10,6 +10,7 @@ import {
   acquireWorkspaceLockUntilAvailable,
   publishCurrentRuns,
 } from "#src/next/store.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const resultSchema = jsonOf(z.object({ status: z.string() }));
 const statuses = (output: string) =>
@@ -22,7 +23,7 @@ const statuses = (output: string) =>
     });
 
 const roots: string[] = [];
-const cli = resolve(import.meta.dir, "../../src/next/cli.ts");
+const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 afterAll(async () => {
   await Promise.all(
     roots.map(async (root) => rm(root, { recursive: true, force: true })),

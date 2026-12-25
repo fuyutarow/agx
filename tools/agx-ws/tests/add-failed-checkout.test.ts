@@ -4,9 +4,10 @@ import { existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const realJj = Bun.which("jj");
-const ws = join(import.meta.dir, "../src/ws.ts");
+const ws = join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
 
 test("failed checkout is forgotten and buried before readiness", async () => {
   expect(realJj).not.toBeNull();

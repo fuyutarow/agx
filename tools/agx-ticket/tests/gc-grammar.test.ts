@@ -17,12 +17,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const scratch = await mkdtemp(join(tmpdir(), "tkt-lifecycle-"));
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true });
 });
-const cli = join(import.meta.dir, "../src/tkt.ts");
+const cli = join(REPO_ROOT, "tools/agx-ticket/src/tkt.ts");
 const bun = process.execPath;
 let sequence = 0;
 async function fixture(custom?: string) {

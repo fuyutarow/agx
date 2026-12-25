@@ -7,8 +7,9 @@ import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { stateRootNames } from "@agx/shared/state-dir.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const entry = join(import.meta.dir, "../src/agx.ts");
+const entry = join(REPO_ROOT, "tools/agx/src/agx.ts");
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "agx-doctor-"));
   const state = join(root, "state");
@@ -30,7 +31,7 @@ async function fixture() {
     await member(tool, "process.exitCode = 0;");
   await member(
     "status",
-    `await import(${JSON.stringify(join(import.meta.dir, "../../agx-status/src/status.ts"))});`,
+    `await import(${JSON.stringify(join(REPO_ROOT, "tools/agx-status/src/status.ts"))});`,
   );
   const run = async (args = ["doctor", "--json"], timeout = 10000) => {
     const child = Bun.spawn([process.execPath, entry, ...args], {
@@ -225,7 +226,7 @@ test("public doctor refreshes, publishes exact output, and status reads the owne
   const child = Bun.spawn(
     [
       process.execPath,
-      join(import.meta.dir, "../../agx-status/src/status.ts"),
+      join(REPO_ROOT, "tools/agx-status/src/status.ts"),
       "--json",
     ],
     {
@@ -362,7 +363,7 @@ test("status exposes incomplete snapshots and refuses malformed ones over legacy
     const child = Bun.spawn(
       [
         process.execPath,
-        join(import.meta.dir, "../../agx-status/src/status.ts"),
+        join(REPO_ROOT, "tools/agx-status/src/status.ts"),
         "--json",
       ],
       {

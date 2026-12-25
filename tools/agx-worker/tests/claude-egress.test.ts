@@ -7,6 +7,7 @@ import {
   claudeWorkspaceWriteSettings,
   WORKSPACE_WRITE_NETWORK_ACCESS,
 } from "#src/workers/environment.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const settings = claudeWorkspaceWriteSettings({
   runDir: join(tmpdir(), "agx-egress-run"),
@@ -14,7 +15,7 @@ const settings = claudeWorkspaceWriteSettings({
   source: { HOME: join(tmpdir(), "agx-egress-home") },
 });
 const codexSource = readFileSync(
-  new URL("../src/workers/codex.ts", import.meta.url),
+  join(REPO_ROOT, "tools/agx-worker/src/workers/codex.ts"),
   "utf8",
 );
 
@@ -36,7 +37,7 @@ describe("workspace-write egress parity", () => {
 
   test("run.ts takes the allowed tools from the shared helper, only for workspace-write", () => {
     const run = readFileSync(
-      new URL("../src/next/run.ts", import.meta.url),
+      join(REPO_ROOT, "tools/agx-worker/src/next/run.ts"),
       "utf8",
     );
     expect(run).toContain("claudeWorkspaceWriteAllowedTools()");
@@ -45,7 +46,7 @@ describe("workspace-write egress parity", () => {
 
   test("read-only and none do not use the workspace-write settings or tools", () => {
     const run = readFileSync(
-      new URL("../src/next/run.ts", import.meta.url),
+      join(REPO_ROOT, "tools/agx-worker/src/next/run.ts"),
       "utf8",
     );
     expect(run).toMatch(

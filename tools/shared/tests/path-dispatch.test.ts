@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveSuiteTool } from "#src/path-dispatch.ts";
 import { subprocessEnvironment } from "#src/subprocess-env.ts";
+import { REPO_ROOT } from "#src/repo-root.ts";
 
 test("Bun source mode ignores executable siblings beside the runtime", async () => {
   const dir = await mkdtemp(join(tmpdir(), "agx-source-path-"));
@@ -33,7 +34,7 @@ test("dispatch contract: SIGTERM to agx reaches the forwarded child and agx exit
     { mode: 0o755 },
   );
   const child = Bun.spawn(
-    [process.execPath, join(import.meta.dir, "../../agx/src/agx.ts"), "ws"],
+    [process.execPath, join(REPO_ROOT, "tools/agx/src/agx.ts"), "ws"],
     {
       env: subprocessEnvironment({
         PATH: `${dir}:${process.env["PATH"] ?? ""}`,

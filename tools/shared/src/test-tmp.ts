@@ -33,6 +33,7 @@ import { join } from "node:path";
 import { pidAlive } from "#src/dir-lock.ts";
 import { Result } from "better-result";
 import { onPath } from "#src/system.ts";
+import { REPO_ROOT } from "#src/repo-root.ts";
 
 // Signal 0 can only establish liveness inside this PID namespace. Codex sandboxes share /tmp
 // but can each have PID 3: a sweeper must never treat another namespace's live owner as dead.
@@ -178,7 +179,7 @@ const processTmp = installTestTmp();
  */
 async function commandsOfThisTree(dir: string): Promise<string> {
   const bin = join(dir, "bin");
-  const tools = join(import.meta.dir, "../..");
+  const tools = join(REPO_ROOT, "tools");
   await mkdir(bin);
   await symlink(process.execPath, join(bin, "bun"));
   await Promise.all(

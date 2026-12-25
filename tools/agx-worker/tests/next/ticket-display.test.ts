@@ -4,10 +4,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const home = await mkdtemp(join(tmpdir(), "agx-ticket-display-"));
 afterAll(async () => rm(home, { recursive: true, force: true }));
-const entry = join(import.meta.dir, "../../src/next/cli.ts");
+const entry = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 test("human ls and wait prefix the recorded slug; JSON and doctor JSONL retain machine fields", async () => {
   const started = {
     kind: "started",

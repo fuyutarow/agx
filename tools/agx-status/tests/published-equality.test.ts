@@ -15,10 +15,11 @@ import {
   publishCurrentRuns,
 } from "@agx/agx-worker/next/store.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 // agx-status reads only what agx-worker publishes; the independent full-replay status
 // (tests/oracle/status-full-replay.ts) must answer the same JSON for the same state.
-const cliPath = join(import.meta.dir, "../src/status.ts");
+const cliPath = join(REPO_ROOT, "tools/agx-status/src/status.ts");
 const oraclePath = join(import.meta.dir, "oracle/status-full-replay.ts");
 const minute = 60_000;
 const hour = 60 * minute;

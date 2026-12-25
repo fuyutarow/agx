@@ -14,6 +14,7 @@ import { jsonOf, z } from "@agx/shared/zod.ts";
 import { decodedJson } from "#tests/decode.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;
@@ -25,7 +26,7 @@ afterAll(tempDirs.assertRemoved);
  * the real, billed codex on PATH is never reachable from this suite.
  */
 
-const script = resolve(import.meta.dir, "../src/workers/codex.ts");
+const script = join(REPO_ROOT, "tools/agx-worker/src/workers/codex.ts");
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -198,10 +199,10 @@ function run(
     {
       env: {
         ...subprocessEnvironment(),
-        AGX_CONFIG: new URL(
-          "../src/roster/policy.example.toml",
-          import.meta.url,
-        ).pathname,
+        AGX_CONFIG: join(
+          REPO_ROOT,
+          "tools/agx-worker/src/roster/policy.example.toml",
+        ),
         AGX_CODEX_HOST_FILE: join(dir, "no-host.toml"),
         ...env,
       },
@@ -679,10 +680,10 @@ describe("agx", () => {
       {
         env: {
           ...subprocessEnvironment(),
-          AGX_CONFIG: new URL(
-            "../src/roster/policy.example.toml",
-            import.meta.url,
-          ).pathname,
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
+          ),
           AGX_CODEX_BIN: bin,
         },
         stdin: "ignore",
@@ -712,10 +713,10 @@ describe("agx", () => {
     const p = Bun.spawnSync(["bun", script, ...FULL, "--emit-envelope", path], {
       env: {
         ...subprocessEnvironment(),
-        AGX_CONFIG: new URL(
-          "../src/roster/policy.example.toml",
-          import.meta.url,
-        ).pathname,
+        AGX_CONFIG: join(
+          REPO_ROOT,
+          "tools/agx-worker/src/roster/policy.example.toml",
+        ),
       },
       stdin: "ignore",
       timeout: 240_000,
@@ -761,10 +762,10 @@ describe("agx", () => {
       {
         env: {
           ...subprocessEnvironment(),
-          AGX_CONFIG: new URL(
-            "../src/roster/policy.example.toml",
-            import.meta.url,
-          ).pathname,
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
+          ),
         },
         stdin: "ignore",
         timeout: 240_000,
@@ -889,10 +890,10 @@ describe("agx", () => {
         {
           env: {
             ...subprocessEnvironment(),
-            AGX_CONFIG: new URL(
-              "../src/roster/policy.example.toml",
-              import.meta.url,
-            ).pathname,
+            AGX_CONFIG: join(
+              REPO_ROOT,
+              "tools/agx-worker/src/roster/policy.example.toml",
+            ),
             AGX_CODEX_BIN: bin,
             AGX_CODEX_HOST_FILE: join(fixtureDir, "no-host.toml"),
           },

@@ -20,7 +20,8 @@ import {
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
-export const repository = resolve(import.meta.dir, "../..");
+/** The checkout that this script is in. The tests run it from a copy, which REPO_ROOT would leave for the real one. */
+export const repository = dirname(dirname(import.meta.dir));
 export const packages = new Set([
   "agx",
   "agx-worker",

@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { verificationEnvironment } from "@agx/agx-worker/next/verify.ts";
 import { InspectionUnavailable } from "@agx/shared/agx-config.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 test("verification reads a neutral prefix file or an explicitly configured location", async () => {
   const root = await mkdtemp(join(tmpdir(), "consumer-prefix-"));
@@ -114,7 +115,7 @@ test("doctor inspects a registered repository and ignores an unregistered git di
   );
   const cli = [
     process.execPath,
-    resolve(join(import.meta.dir, "../agx-ticket/src/tkt.ts")),
+    join(REPO_ROOT, "tools/agx-ticket/src/tkt.ts"),
     "doctor",
   ];
   const result = await run(cli);

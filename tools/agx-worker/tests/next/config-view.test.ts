@@ -15,8 +15,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const cli = join(import.meta.dir, "../../src/next/cli.ts");
+const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 const FNOX_KEY = "fnox-secret-value-0123456789";
 const roots: string[] = [];
 
@@ -98,7 +99,7 @@ function fixture(l1: string = L1_POLICY) {
   writeFileSync(
     policy,
     readFileSync(
-      new URL("../../src/roster/policy.example.toml", import.meta.url),
+      join(REPO_ROOT, "tools/agx-worker/src/roster/policy.example.toml"),
       "utf8",
     )
       .replace("timeout_ms = 20000", "timeout_ms = 30000")

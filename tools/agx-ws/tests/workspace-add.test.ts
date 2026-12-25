@@ -9,7 +9,7 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { unlink } from "node:fs/promises";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import {
@@ -438,7 +438,7 @@ describe("agx ws add", () => {
     const r = await ws(["add", "alpha"], path);
     expect(r.code).toBe(0);
     const dir = wsDir(path, "alpha");
-    expect(r.out.trim()).toBe(join(path, "..", "proj.ws", "ws_alpha"));
+    expect(r.out.trim()).toBe(join(dirname(path), "proj.ws", "ws_alpha"));
     expect(existsSync(join(dir, ".jj"))).toBe(true);
     expect(await Bun.file(join(dir, "ready.out")).text()).toContain("done");
     expect((await jj(["workspace", "list"], path)).out).toContain("ws_alpha");
@@ -449,12 +449,12 @@ describe("agx ws add", () => {
     const state = join(scratch, "explicit-verdict-state");
     const env = baseEnv({ AGX_STATE_DIR: state });
     const verdictPath = join(state, "workspace-verdicts.json");
-    const before = listing(join(path, ".."));
+    const before = listing(dirname(path));
     const added = await ws(["add", "s1"], path, env);
     expect(added.code, added.err).toBe(0);
-    expect(listing(join(path, "..", "proj.ws"))).toStrictEqual(["ws_s1"]);
+    expect(listing(join(dirname(path), "proj.ws"))).toStrictEqual(["ws_s1"]);
     expect(
-      listing(join(path, "..")).filter((n) => !before.includes(n)),
+      listing(dirname(path)).filter((n) => !before.includes(n)),
     ).toStrictEqual(["proj.ws"]);
     expect(await Bun.file(verdictPath).exists()).toBe(false);
     const observed = await ws(["gc", "--dry-run"], path, env);
@@ -506,7 +506,7 @@ describe("agx ws add", () => {
     expect(
       (await ws(["add", "x"], path, baseEnv({ FAKE_FS: "tmpfs" }))).err,
     ).toContain("RAM-backed");
-    expect(existsSync(join(path, "..", "proj.ws"))).toBe(false);
+    expect(existsSync(join(dirname(path), "proj.ws"))).toBe(false);
     writeFileSync(join(path, "agx.toml"), "schema = 1\n[ws]\nready = 3\n");
     expect(
       (await jj(["commit", "-m", "invalid workspace policy"], path)).code,
@@ -515,7 +515,7 @@ describe("agx ws add", () => {
       0,
     );
     expect((await ws(["add", "x"], path)).code).toBe(1);
-    expect(existsSync(join(path, "..", "proj.ws"))).toBe(false);
+    expect(existsSync(join(dirname(path), "proj.ws"))).toBe(false);
     expect((await ws(["add", "x"], tmpdir())).code).toBe(1);
   });
 

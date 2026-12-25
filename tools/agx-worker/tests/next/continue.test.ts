@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const tempDirs = createTempTracker();
 const roots: string[] = [];
@@ -173,10 +174,10 @@ const fixture = async (ticketName = "pin") => {
           JEV_URL: "http://127.0.0.1:1/choice",
           AGX_WORKER_BIN: worker,
           TYPESAFE_API_KEY: "test-key",
-          AGX_CONFIG: new URL(
-            "../../src/roster/policy.example.toml",
-            import.meta.url,
-          ).pathname,
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
+          ),
           AGX_DISPATCHER_SESSION: "dispatcher",
           ...overrides,
         },
@@ -362,7 +363,7 @@ test.each([false, true])(
   "sandbox precedence and receipts agree without adjacent source (compiled=%s)",
   async (compiled) => {
     const f = await fixture();
-    let entry = new URL("../../src/next/cli.ts", import.meta.url).pathname;
+    let entry = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
     if (compiled) {
       const executable = join(f.root, "installed", "agx-worker");
       mkdirSync(join(f.root, "installed"));
@@ -764,14 +765,12 @@ describe("agx worker run --continue pins the prior row", () => {
       policy,
       `schema = 1\n[route]\nallow = ["codex"]\non_window_exhausted = { codex = "continue" }\nexclude = []\nmax_task_chars = 6000\ntimeout_ms = 20000\npick_temperature = 0.5\n[route.jev]\napi = "typesafe"\nurl = "http://127.0.0.1:1/choice"\nmodel = "test"\n[claude_run]\nmax_budget_usd = 2\nmax_turns = 60\nreason = "A fixed test policy for a bounded worker run."\n`,
     );
-    const rosterModule = new URL("../../src/roster/index.ts", import.meta.url)
-      .pathname;
-    const jevModule = new URL(
-      "../../../shared/src/jev-client.ts",
-      import.meta.url,
-    ).pathname;
-    const usageModule = new URL("../../src/next/usage.ts", import.meta.url)
-      .pathname;
+    const rosterModule = join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/index.ts",
+    );
+    const jevModule = join(REPO_ROOT, "tools/shared/src/jev-client.ts");
+    const usageModule = join(REPO_ROOT, "tools/agx-worker/src/next/usage.ts");
     const entry = join(f.root, "fixture-cli.ts");
     writeFileSync(
       entry,
@@ -855,7 +854,7 @@ describe("agx worker run --continue pins the prior row", () => {
     writeFileSync(
       policy,
       readFileSync(
-        new URL("../../src/roster/policy.example.toml", import.meta.url),
+        join(REPO_ROOT, "tools/agx-worker/src/roster/policy.example.toml"),
         "utf8",
       )
         .replace("exclude = []", 'exclude = ["terra-high"]')
@@ -1059,8 +1058,8 @@ test.each([false, true])(
 if (process.argv[2] === "--internal-codex") {
   process.stdout.write(JSON.stringify({ exit: 0, report: { summary: "self worker", changes: [], checks: [], for_coordinator: [], open: [] } }) + "\\n");
 } else {
-  const { run } = await import(${JSON.stringify(new URL("../../src/next/run.ts", import.meta.url).pathname)});
-  const { flushRunPublications } = await import(${JSON.stringify(new URL("../../src/next/store.ts", import.meta.url).pathname)});
+  const { run } = await import(${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/run.ts"))});
+  const { flushRunPublications } = await import(${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/store.ts"))});
   process.exitCode = await run({ ticket: process.argv[3], cd: ${JSON.stringify(f.root)}, sandbox: "read-only", continue: "codex-run" });
   await flushRunPublications();
 }

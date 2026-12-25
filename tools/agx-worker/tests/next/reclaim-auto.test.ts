@@ -9,8 +9,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 async function fixture(
   ages: [string, number, boolean, boolean][],
@@ -97,7 +98,7 @@ async function fixture(
   const proc = Bun.spawn(
     [
       process.execPath,
-      resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       ...args,
     ],
     {

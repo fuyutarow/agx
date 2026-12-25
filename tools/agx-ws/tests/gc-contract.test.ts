@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import {
   gc as collectWorkspaces,
   gcCounts,
@@ -19,7 +20,8 @@ import {
 } from "#src/workspace.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 const scratch = mkdtempSync(join(tmpdir(), "agx-ws-gc-contract-"));
-const wsCli = process.env["GC_WS_CLI"] ?? join(import.meta.dir, "../src/ws.ts");
+const wsCli =
+  process.env["GC_WS_CLI"] ?? join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
 const jj = Bun.which("jj") ?? "jj";
 let repoCount = 0;
 
@@ -116,8 +118,8 @@ async function fixture(
   const workspaces: string[] = [];
   for (let index = 1; index <= workspaceCount; index++) {
     const name = `ws_${index}`;
-    const dir = join(repo, "..", "project.ws", name);
-    mkdirSync(join(repo, "..", "project.ws"), { recursive: true });
+    const dir = join(dirname(repo), "project.ws", name);
+    mkdirSync(join(dirname(repo), "project.ws"), { recursive: true });
     const added = await run(
       [
         jj,
@@ -343,7 +345,7 @@ test("ws contract: progress lines reach a piped stderr before gc ends", async ()
 });
 
 async function addWorkspaces(f: Fixture, from: number, through: number) {
-  const workspaceRoot = join(f.repo, "..", "project.ws");
+  const workspaceRoot = join(dirname(f.repo), "project.ws");
   mkdirSync(workspaceRoot, { recursive: true });
   for (let index = from; index <= through; index++) {
     const name = `ws_${index}`;
@@ -705,7 +707,7 @@ test("ws contract: untracked inventory makes one VCS listing call per workspace"
   writeFileSync(
     wrapper,
     `
-import { untrackedContent } from ${JSON.stringify(join(import.meta.dir, "../src/workspace.ts"))};
+import { untrackedContent } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-ws/src/workspace.ts"))};
 const original = Bun.spawn;
 const commands = [];
 Bun.spawn = (...args) => { commands.push(args[0]); return original(...args); };

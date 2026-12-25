@@ -2,12 +2,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { fileURLToPath } from "node:url";
 import { loadRoster, ROUTING_OBJECTIVE } from "#src/roster/index.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const ENTRY = fileURLToPath(new URL("../src/next/cli.ts", import.meta.url));
+const ENTRY = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 const FullRosterView = jsonOf(z.looseObject({ objective: z.string() }));
 const SelectedRow = jsonOf(
   z.looseObject({
@@ -20,8 +20,10 @@ async function invoke(...args: string[]) {
   const child = Bun.spawn([process.execPath, ENTRY, ...args], {
     env: {
       ...subprocessEnvironment(),
-      AGX_CONFIG: new URL("../src/roster/policy.example.toml", import.meta.url)
-        .pathname,
+      AGX_CONFIG: join(
+        REPO_ROOT,
+        "tools/agx-worker/src/roster/policy.example.toml",
+      ),
     },
     stdin: "ignore",
     stdout: "pipe",
@@ -38,8 +40,10 @@ async function invoke(...args: string[]) {
 
 test("agx worker roster --json prints the validated roster value", async () => {
   const loaded = await loadRoster({
-    policyPath: new URL("../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    policyPath: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   });
   expect(loaded.isOk()).toBe(true);
   if (loaded.isErr()) return;
@@ -60,8 +64,10 @@ test("agx worker roster --json prints the validated roster value", async () => {
 
 test("roster TICKET emits one selected row without starting a worker or changing records", async () => {
   const loaded = await loadRoster({
-    policyPath: new URL("../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    policyPath: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   });
   expect(loaded.isOk()).toBe(true);
   if (loaded.isErr()) return;
@@ -92,8 +98,10 @@ test("roster TICKET emits one selected row without starting a worker or changing
       ...subprocessEnvironment(),
       HOME: root,
       AGX_STATE_DIR: join(root, "state"),
-      AGX_CONFIG: new URL("../src/roster/policy.example.toml", import.meta.url)
-        .pathname,
+      AGX_CONFIG: join(
+        REPO_ROOT,
+        "tools/agx-worker/src/roster/policy.example.toml",
+      ),
       JEV_URL: server.url.href,
       TYPESAFE_API_KEY: "fixture",
     },
@@ -136,8 +144,10 @@ test("renamed worker CLI reads pre-rename records byte for byte", async () => {
   const child = Bun.spawn([process.execPath, ENTRY, "ls", "--all", "--json"], {
     env: {
       ...subprocessEnvironment(),
-      AGX_CONFIG: new URL("../src/roster/policy.example.toml", import.meta.url)
-        .pathname,
+      AGX_CONFIG: join(
+        REPO_ROOT,
+        "tools/agx-worker/src/roster/policy.example.toml",
+      ),
       AGX_STATE_DIR: root,
     },
     stdin: "ignore",

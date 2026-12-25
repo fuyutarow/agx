@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pkg from "#package.json" with { type: "json" };
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const entry = join(import.meta.dir, "../src/agx.ts");
+const entry = join(REPO_ROOT, "tools/agx/src/agx.ts");
 async function fixture() {
   const bin = await mkdtemp(join(tmpdir(), "agx-path-"));
   for (const tool of ["worker", "ws", "ticket", "status"]) {
@@ -127,7 +128,7 @@ test("suite owns its version and takes descriptions from PATH tools", async () =
 });
 test("driving-agx stays version-independent and points to installed help", async () => {
   const skill = await Bun.file(
-    join(import.meta.dir, "../../../skills/driving-agx/SKILL.md"),
+    join(REPO_ROOT, "skills/driving-agx/SKILL.md"),
   ).text();
   expect(skill).not.toMatch(/\b\d+\.\d+(?:\.\d+)?\b/u);
   expect(skill).not.toMatch(/--(?!help\b)[a-z][a-z0-9-]*/u);

@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { expect, test } from "bun:test";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -6,6 +7,7 @@ import { stateDir, xdgStateHome } from "#src/state-dir.ts";
 import { dispatchStateDir } from "#src/dispatch-state.ts";
 import { agxTempRoot } from "@agx/agx-worker/temp.ts";
 import { gpuStatePath } from "#src/gpu-samples.ts";
+import { REPO_ROOT } from "#src/repo-root.ts";
 
 const home = "/tmp/agx-state-dir-test-home";
 const xdg = "/tmp/agx-state-dir-test-xdg";
@@ -57,7 +59,9 @@ test("a retired agx-next directory in the XDG state home no longer refuses start
   };
   const base = join(root, ".local", "state");
   mkdirSync(join(base, "agx-next"), { recursive: true });
-  const worker = new URL("../../agx-worker/src/state.ts", import.meta.url).href;
+  const worker = pathToFileURL(
+    join(REPO_ROOT, "tools/agx-worker/src/state.ts"),
+  ).href;
   const result = Bun.spawnSync(
     [
       process.execPath,

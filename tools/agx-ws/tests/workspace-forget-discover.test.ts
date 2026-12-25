@@ -251,6 +251,7 @@ describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
 import * as stateFs from "node:fs/promises";
 import { tmpdir as stateTmpdir } from "node:os";
 import { stateDir as resolvedStateDir, stateRefusal } from "#src/state-dir.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 test("single state directory precedence and retired startup checks preserve data", async () => {
   const root = await stateFs.mkdtemp(
@@ -288,7 +289,7 @@ test("single state directory precedence and retired startup checks preserve data
       { AGX_NEXT_STATE_DIR: "retired" },
     ]) {
       const child = Bun.spawn(
-        [process.execPath, join(import.meta.dir, "../src/ws.ts"), "--help"],
+        [process.execPath, join(REPO_ROOT, "tools/agx-ws/src/ws.ts"), "--help"],
         {
           env: { ...stateTestEnv(), ...migrationEnv, ...override },
           stdin: "ignore",

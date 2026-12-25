@@ -259,7 +259,7 @@ export async function checkConsumer(
         ...result,
         diagnostics: diagnostics(result.output, [
           // The repo layout around agx-usehooks (tools/shared included) differs per side.
-          [resolve(usehooks, "../.."), "<repo>"],
+          [dirname(dirname(usehooks)), "<repo>"],
           [directory, "<config>"],
           [`${root}/`, ""],
         ]),

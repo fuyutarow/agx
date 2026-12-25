@@ -5,9 +5,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { errorOf } from "@agx/shared/test-result.ts";
 import { loadRoster } from "#src/roster/load.ts";
 import { routeFilterLabel } from "#src/roster/index.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const catalogPath = join(import.meta.dir, "../src/roster/catalog.toml");
-const examplePath = join(import.meta.dir, "../src/roster/policy.example.toml");
+const catalogPath = join(REPO_ROOT, "tools/agx-worker/src/roster/catalog.toml");
+const examplePath = join(
+  REPO_ROOT,
+  "tools/agx-worker/src/roster/policy.example.toml",
+);
 const tempDirs: string[] = [];
 
 afterEach(async () => {

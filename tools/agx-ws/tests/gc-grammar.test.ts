@@ -20,9 +20,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const tabRows = (out: string) =>
   out
@@ -30,7 +31,8 @@ const tabRows = (out: string) =>
     .split("\n")
     .map((line) => line.split("\t"));
 const scratch = mkdtempSync(join(tmpdir(), "agx-ws-gc-contract-"));
-const wsCli = process.env["GC_WS_CLI"] ?? join(import.meta.dir, "../src/ws.ts");
+const wsCli =
+  process.env["GC_WS_CLI"] ?? join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
 const jj = Bun.which("jj") ?? "jj";
 let repoCount = 0;
 
@@ -121,8 +123,8 @@ async function fixture(
   const workspaces: string[] = [];
   for (let index = 1; index <= workspaceCount; index++) {
     const name = `ws_${index}`;
-    const dir = join(repo, "..", "project.ws", name);
-    mkdirSync(join(repo, "..", "project.ws"), { recursive: true });
+    const dir = join(dirname(repo), "project.ws", name);
+    mkdirSync(join(dirname(repo), "project.ws"), { recursive: true });
     const added = await run(
       [
         jj,

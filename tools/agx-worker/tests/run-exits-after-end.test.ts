@@ -8,8 +8,9 @@ import {
 } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { decodedJson } from "#tests/decode.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { judgeRun } from "#src/next/run.ts";
@@ -23,8 +24,8 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 
-const store = resolve(import.meta.dir, "../src/next/store.ts");
-const cli = resolve(import.meta.dir, "../src/next/cli.ts");
+const store = join(REPO_ROOT, "tools/agx-worker/src/next/store.ts");
+const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 const Row = z.looseObject({ id: z.string(), kind: z.string() });
 
 /** Another process that holds the publication lock (`current-runs.json`) until stdin closes. */
@@ -103,8 +104,10 @@ async function fixture() {
     JEV_URL: `http://127.0.0.1:${jev.port}/choice`,
     AGX_WORKER_BIN: worker,
     TYPESAFE_API_KEY: "test-key",
-    AGX_CONFIG: new URL("../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
     AGX_DISPATCHER_SESSION: undefined,
     CLAUDE_CODE_SESSION_ID: undefined,
     CODEX_SESSION_ID: undefined,

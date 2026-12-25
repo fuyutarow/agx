@@ -15,9 +15,10 @@ import { join } from "node:path";
 import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const scratch = await mkdtemp(join(tmpdir(), "ws-gc-lock-scope-"));
-const ws = join(import.meta.dir, "../src/ws.ts");
+const ws = join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
 const realJj = Bun.which("jj");
 afterAll(async () => rm(scratch, { recursive: true, force: true }));
 let count = 0;

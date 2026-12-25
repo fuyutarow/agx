@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { sendSignal } from "@agx/shared/system.ts";
 import { mkdtemp, rm, mkdir, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { leaseFor } from "#src/next/lease.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 async function cleanupRoot(root: string) {
   const records = await Bun.file(join(root, "state", "records.jsonl"))
@@ -51,7 +52,7 @@ afterEach(async () => {
       .map(async (root) => rm(root, { recursive: true, force: true })),
   );
 });
-const cli = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
+const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "agx-stop-"));
   roots.push(root);
@@ -60,7 +61,7 @@ async function fixture() {
   const wrapper = join(root, "agx-worker");
   await Bun.write(
     wrapper,
-    `#!${process.execPath}\nconst child = Bun.spawn([process.execPath, ${JSON.stringify(resolve(join(import.meta.dir, "../../src/next/cli.ts")))}, ...process.argv.slice(2)], {stdin:"inherit", stdout:"inherit", stderr:"inherit"}); process.exit(await child.exited);`,
+    `#!${process.execPath}\nconst child = Bun.spawn([process.execPath, ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"))}, ...process.argv.slice(2)], {stdin:"inherit", stdout:"inherit", stderr:"inherit"}); process.exit(await child.exited);`,
   );
   await chmod(wrapper, 0o755);
   const env: NodeJS.ProcessEnv = {
@@ -77,7 +78,7 @@ async function fixture() {
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         ...args,
       ],
       {
@@ -308,8 +309,9 @@ describe("real run stop", () => {
             JEV_URL: `http://127.0.0.1:${server.port}`,
             AGX_TEST_READY_URL: `http://127.0.0.1:${server.port}/ready`,
             TYPESAFE_API_KEY: "test",
-            AGX_CONFIG: resolve(
-              join(import.meta.dir, "../../src/roster/policy.example.toml"),
+            AGX_CONFIG: join(
+              REPO_ROOT,
+              "tools/agx-worker/src/roster/policy.example.toml",
             ),
             AGX_WORKER_PATH_SOURCE: "dispatcher",
             ...(session === null ? {} : { AGX_TEST_VENDOR_SESSION: session }),
@@ -356,7 +358,7 @@ describe("real run stop", () => {
             f.env["INVOCATION_ID"] = "fixture-invocation";
             await Bun.write(
               join(f.root, "systemd-run"),
-              `#!${process.execPath}\nimport { subprocessEnvironment } from ${JSON.stringify(new URL("../../../shared/src/subprocess-env.ts", import.meta.url).pathname)};\nconst args = process.argv.slice(2); const child = Bun.spawn([process.execPath, ${JSON.stringify(cli)}, ...args.slice(args.indexOf("--") + 2)], {env:subprocessEnvironment({ INVOCATION_ID: "fixture-invocation" }), stdout:"inherit", stderr:"inherit"}); await Bun.write(${JSON.stringify(join(f.root, "main-pid"))}, String(process.pid)); process.exit(await child.exited);`,
+              `#!${process.execPath}\nimport { subprocessEnvironment } from ${JSON.stringify(join(REPO_ROOT, "tools/shared/src/subprocess-env.ts"))};\nconst args = process.argv.slice(2); const child = Bun.spawn([process.execPath, ${JSON.stringify(cli)}, ...args.slice(args.indexOf("--") + 2)], {env:subprocessEnvironment({ INVOCATION_ID: "fixture-invocation" }), stdout:"inherit", stderr:"inherit"}); await Bun.write(${JSON.stringify(join(f.root, "main-pid"))}, String(process.pid)); process.exit(await child.exited);`,
             );
             await chmod(join(f.root, "systemd-run"), 0o755);
             await Bun.write(
@@ -585,8 +587,9 @@ describe("direct systemctl stop", () => {
       JEV_URL: `http://127.0.0.1:${server.port}`,
       AGX_TEST_READY_URL: `http://127.0.0.1:${server.port}/ready`,
       TYPESAFE_API_KEY: "test",
-      AGX_CONFIG: resolve(
-        join(import.meta.dir, "../../src/roster/policy.example.toml"),
+      AGX_CONFIG: join(
+        REPO_ROOT,
+        "tools/agx-worker/src/roster/policy.example.toml",
       ),
       AGX_WORKER_PATH_SOURCE: "dispatcher",
       INVOCATION_ID: "fixture-invocation",

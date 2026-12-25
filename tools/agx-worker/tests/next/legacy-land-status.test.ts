@@ -11,9 +11,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -29,7 +30,7 @@ const fixture = () => {
   mkdirSync(join(root, "state"));
   mkdirSync(join(root, "bin"));
   symlinkSync(
-    resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+    join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
     join(root, "bin/agx-worker"),
   );
   const env = {

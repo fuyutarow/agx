@@ -1,12 +1,13 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { ticketContext } from "#src/next/ticket-home.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { startFakeJev } from "#tests/fake-jev.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 // Acceptance routes through Jev; a loopback fake keeps the test off the real service.
 const jev = startFakeJev();
@@ -71,7 +72,7 @@ test.each([
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -92,10 +93,10 @@ test.each([
           AGX_OUTCOME_FIXTURE: "ok",
           JEV_URL: jev.url,
           TYPESAFE_API_KEY: "test-key",
-          AGX_CONFIG: new URL(
-            "../../src/roster/policy.example.toml",
-            import.meta.url,
-          ).pathname,
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
+          ),
         },
         stdin: "ignore",
         stdout: "pipe",

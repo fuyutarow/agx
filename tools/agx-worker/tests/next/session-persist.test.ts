@@ -18,6 +18,7 @@ import { foldedRuns } from "#src/next/store.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const tempDirs = createTempTracker();
 
@@ -129,8 +130,10 @@ process.stdout.write(JSON.stringify({ exit: 0, report: { summary: "done", change
     PATH: `${bin}:${process.env["PATH"]}`,
     AGX_STATE_DIR: state,
     AGX_WORKER_BIN: vendor,
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
     AGX_DISPATCHER_SESSION: "session-persist-test",
     AGX_TEST_HOLD: "1",
     AGX_TEST_SESSION: reportedSession ? "reported-vendor-session" : "",

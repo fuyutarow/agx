@@ -15,8 +15,9 @@ import {
   recordPath,
   setPendingPickAudit,
 } from "#src/next/store.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const cli = join(import.meta.dir, "../src/next/cli.ts");
+const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 const makeAudit = (id: string) => ({
   decision_id: id,
   input: { text: 'quote " brace } bracket ] \\ ' + "y".repeat(3000) },

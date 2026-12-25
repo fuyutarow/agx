@@ -3,8 +3,9 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const WS = join(import.meta.dir, "../src/ws.ts");
+const WS = join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
 
 const scratch = mkdtempSync(join(tmpdir(), "ws-trunk-state-"));
 const bin = join(scratch, "bin");

@@ -1,11 +1,15 @@
+import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { fitsPublishedTimeBox, orderCandidates } from "#src/next/route.ts";
 import { loadRoster, type RequirementClass } from "#src/roster/index.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 test("real roster picks are deterministic, credit-aware and cheapest within a credit class", async () => {
   const loaded = await loadRoster({
-    policyPath: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    policyPath: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   });
   expect(loaded.isOk()).toBe(true);
   if (loaded.isErr()) return;
@@ -38,8 +42,10 @@ test("real roster picks are deterministic, credit-aware and cheapest within a cr
 
 test("expensive credit rows cannot overtake cheaper qualifying rows, including equal-key ties", async () => {
   const loaded = await loadRoster({
-    policyPath: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    policyPath: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
   });
   expect(loaded.isOk()).toBe(true);
   if (loaded.isErr()) return;

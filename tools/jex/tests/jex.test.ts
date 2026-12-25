@@ -1,13 +1,14 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { decodedJson } from "@agx/shared/decode.ts";
 import { z } from "@agx/shared/zod.ts";
 import { INPUT_CAP } from "#src/classify.ts";
 import packageJson from "#package.json" with { type: "json" };
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const Verdict = z.object({
   model: z.union([
@@ -41,7 +42,7 @@ const verdict = (text: string) => decode(Verdict, text);
 const root = await mkdtemp(join(tmpdir(), "jex-test-"));
 const q = join(root, "questions.toml");
 const file = join(root, "input.txt");
-const cli = resolve(import.meta.dir, "../src/jex.ts");
+const cli = join(REPO_ROOT, "tools/jex/src/jex.ts");
 await writeFile(
   q,
   'schema = 1\n[[question]]\nid = "a"\ntext = "Is this readable?"\n[[question]]\nid = "b"\ntext = "Is this text?"\n',

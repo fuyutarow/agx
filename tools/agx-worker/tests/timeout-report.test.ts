@@ -10,6 +10,7 @@ import { loadRoster } from "#src/roster/index.ts";
 import { decodedJson } from "#tests/decode.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { startFakeJev } from "#tests/fake-jev.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 // Routed runs call Jev; the loopback fake keeps them hermetic.
 const jev = startFakeJev();
@@ -52,10 +53,10 @@ const dispatch = async (mode: "hang" | "kill" | "report") => {
     ticket,
     '+++\nschema = 2\nname = "timeout-report"\ntimeout_s = 60\nwrites = ["out.txt"]\noutcome = "test manager report"\nverify = ["true"]\n[proposition]\nid = "TIMEOUT-REPORT"\nclaim = "a timed-out run has a report"\nrefuted_by = "empty report"\n+++\nWork.\n',
   );
-  const policyExample = new URL(
-    "../src/roster/policy.example.toml",
-    import.meta.url,
-  ).pathname;
+  const policyExample = join(
+    REPO_ROOT,
+    "tools/agx-worker/src/roster/policy.example.toml",
+  );
   const loaded = (await loadRoster({ policyPath: policyExample })).unwrap();
   // A 60 s box refuses rows whose published duration exceeds 60% of it (sol-medium: 231 s), so the
   // fixture keeps the one codex row that fits (luna-low: 28 s) and the fake Jev answers with a class.

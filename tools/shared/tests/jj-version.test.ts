@@ -3,6 +3,7 @@ import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "#src/subprocess-env.ts";
+import { REPO_ROOT } from "#src/repo-root.ts";
 
 test.each([
   ["jj 0.45.1", 2, "agx: jj 0.46.0 or newer required; found jj 0.45.1\n"],
@@ -14,7 +15,7 @@ test.each([
     const fake = join(dir, "jj");
     await Bun.write(fake, `#!/bin/sh\necho ${JSON.stringify(version)}\n`);
     await chmod(fake, 0o755);
-    const modulePath = join(import.meta.dir, "../src/jj-version.ts");
+    const modulePath = join(REPO_ROOT, "tools/shared/src/jj-version.ts");
     const child = Bun.spawn(
       [
         process.execPath,
@@ -47,7 +48,7 @@ test("template version is checked once for multiple calls in one process", async
     `#!/bin/sh\necho "$*" >> ${JSON.stringify(trace)}\necho 'jj 0.46.0'\n`,
   );
   await chmod(fake, 0o755);
-  const modulePath = join(import.meta.dir, "../src/jj-version.ts");
+  const modulePath = join(REPO_ROOT, "tools/shared/src/jj-version.ts");
   const child = Bun.spawn(
     [
       process.execPath,

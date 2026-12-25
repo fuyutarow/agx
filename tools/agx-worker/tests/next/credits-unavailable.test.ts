@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { loadRoster } from "#src/roster/index.ts";
 import { runClaude, toRelay } from "#src/workers/run-claude.ts";
 import { route } from "#src/next/route.ts";
@@ -19,11 +20,11 @@ import { routingEvents } from "#src/next/routing-events.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { decoded, decodedJson } from "#tests/decode.ts";
 
-const cliPath = new URL("../../src/next/cli.ts", import.meta.url).pathname;
-const examplePolicy = new URL(
-  "../../src/roster/policy.example.toml",
-  import.meta.url,
-).pathname;
+const cliPath = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
+const examplePolicy = join(
+  REPO_ROOT,
+  "tools/agx-worker/src/roster/policy.example.toml",
+);
 
 const roots: string[] = [];
 const servers: ReturnType<typeof Bun.serve>[] = [];

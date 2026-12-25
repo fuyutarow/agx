@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 const servers: ReturnType<typeof Bun.serve>[] = [];
@@ -65,7 +66,7 @@ test("check requires the literal prefix parent in the --cd tree", async () => {
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "check",
         ticket,
         "--cd",
@@ -78,8 +79,9 @@ test("check requires the literal prefix parent in the --cd tree", async () => {
           AGX_STATE_DIR: join(root, "state"),
           XDG_CONFIG_HOME: join(root, "config"),
           MISE_GLOBAL_CONFIG_FILE: join(root, "mise.toml"),
-          AGX_CONFIG: resolve(
-            join(import.meta.dir, "../../src/roster/policy.example.toml"),
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
           ),
           JEV_URL: `http://127.0.0.1:${server.port}/choice`,
           TYPESAFE_API_KEY: "fixture-only",
@@ -156,7 +158,7 @@ test("check without --cd warns when a writes parent is absent from the trunk a d
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "check",
         ticket,
         "--skip-routing",
@@ -170,8 +172,9 @@ test("check without --cd warns when a writes parent is absent from the trunk a d
           AGX_STATE_DIR: join(root, "state"),
           XDG_CONFIG_HOME: join(root, "config"),
           MISE_GLOBAL_CONFIG_FILE: join(root, "mise.toml"),
-          AGX_CONFIG: resolve(
-            join(import.meta.dir, "../../src/roster/policy.example.toml"),
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
           ),
         },
         stdin: "ignore",

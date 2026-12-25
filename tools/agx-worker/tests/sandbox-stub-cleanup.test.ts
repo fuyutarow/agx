@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { workspaceSnapshot } from "#src/next/outcome.ts";
 import {
   CLAUDE_SANDBOX_PROTECTED_PATHS,
@@ -30,7 +30,7 @@ function workspace(): string {
 }
 
 const stub = (dir: string, path: string) => {
-  mkdirSync(join(dir, path, ".."), { recursive: true });
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
   writeFileSync(join(dir, path), "");
   chmodSync(join(dir, path), 0o444);
 };

@@ -3,8 +3,9 @@
 // contract.md, in both directions (contract-env.test.ts). A name with _TEST_ is a seam for tests, not an input.
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const tools = join(import.meta.dir, "..");
+const tools = join(REPO_ROOT, "tools");
 const NAME = /\b(?:AGX|WS|JEX|JEV|USEHOOKS|DISPATCH)_[A-Z0-9_]*[A-Z0-9]\b/gu;
 const namesIn = (text: string): string[] =>
   (text.match(NAME) ?? []).filter((name) => !name.includes("_TEST_"));

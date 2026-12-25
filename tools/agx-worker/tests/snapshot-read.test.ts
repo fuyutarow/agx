@@ -19,8 +19,9 @@ import {
   publishCurrentRuns,
   recordPath,
 } from "#src/next/store.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const cli = join(import.meta.dir, "../src/next/cli.ts");
+const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 const roots: string[] = [];
 afterEach(async () => {
   await flushRunPublications();

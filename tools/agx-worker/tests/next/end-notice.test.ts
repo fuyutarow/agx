@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { terminalEnvironment } from "#src/next/end-notice.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const RecordSchema = z.looseObject({
   kind: z.string().optional(),
@@ -67,7 +68,7 @@ async function fixture(mode = "ok", missing = false) {
     const binary = join(root, "reason-network");
     await Bun.write(
       binary,
-      `#!${process.execPath}\nimport ${JSON.stringify(resolve(join(import.meta.dir, "../fixtures/reason-notice.ts")))};\n`,
+      `#!${process.execPath}\nimport ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
     );
     await chmod(binary, 0o755);
   }
@@ -105,7 +106,7 @@ async function fixture(mode = "ok", missing = false) {
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "--internal-end-notice",
         JSON.stringify(request(runId)),
       ],

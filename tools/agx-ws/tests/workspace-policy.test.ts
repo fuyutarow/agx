@@ -25,6 +25,7 @@ import {
   wsDir,
   brokenFixture,
 } from "#tests/workspace-fixture.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const writeL2 = async (path: string, name: string, policy: string) => {
   const directory = join(scratch, "config", "agx", "repos");
@@ -519,11 +520,11 @@ describe("ws contract: shared agx.toml [ws] policy", () => {
 
       const safeGit = join(safe, ".git");
       await Bun.write(safeGit, `gitdir: ${join(path, ".git")}\n`);
-      const inventory = `import { doctorInventory } from ${JSON.stringify(join(import.meta.dir, "../src/doctor.ts"))}; console.log(JSON.stringify((await doctorInventory()).unwrapOr(null)));`;
+      const inventory = `import { doctorInventory } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-ws/src/doctor.ts"))}; console.log(JSON.stringify((await doctorInventory()).unwrapOr(null)));`;
       const doctor = await run(
         ["bun", "-e", inventory],
         safe,
-        baseEnv({ AGX_REPOS_ROOT: join(path, "..", "proj.ws") }),
+        baseEnv({ AGX_REPOS_ROOT: join(dirname(path), "proj.ws") }),
       );
       expect(doctor.code, doctor.err).toBe(0);
       expect(doctor.out).toContain('"name":"ws_safe"');
@@ -580,7 +581,7 @@ describe("ws contract: shared agx.toml [ws] policy", () => {
     const doctor = await ws(
       ["doctor"],
       path,
-      baseEnv({ AGX_REPOS_ROOT: join(path, "..", "proj.ws") }),
+      baseEnv({ AGX_REPOS_ROOT: join(dirname(path), "proj.ws") }),
     );
     expect(doctor.code, doctor.err).toBe(1);
     expect(doctor.err).toContain(policyPath);
@@ -670,7 +671,7 @@ test("config contract: printed .ws.toml migration is accepted", async () => {
   const doctor = await ws(
     ["doctor"],
     path,
-    baseEnv({ AGX_REPOS_ROOT: join(path, "..", "proj.ws") }),
+    baseEnv({ AGX_REPOS_ROOT: join(dirname(path), "proj.ws") }),
   );
   expect(doctor.code, doctor.err).toBe(2);
   expect(doctor.out).toBe("");

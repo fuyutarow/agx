@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { ReapResult } from "#src/next/reap.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 test.if(process.platform === "linux")(
   "normal end records empty reap lists and no notice clause",
@@ -29,7 +30,7 @@ test.if(process.platform === "linux")(
     const binary = join(root, "reason-network");
     await Bun.write(
       binary,
-      `#!${process.execPath}\nimport ${JSON.stringify(resolve(join(import.meta.dir, "../fixtures/reason-notice.ts")))};\n`,
+      `#!${process.execPath}\nimport ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
     );
     await chmod(binary, 0o755);
     const worker = join(root, "worker.ts");
@@ -55,7 +56,7 @@ test.if(process.platform === "linux")(
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -72,8 +73,9 @@ test.if(process.platform === "linux")(
           JEV_URL: `http://127.0.0.1:${server.port}/choice`,
           AGX_WORKER_BIN: worker,
           TYPESAFE_API_KEY: "test-key",
-          AGX_CONFIG: resolve(
-            join(import.meta.dir, "../../src/roster/policy.example.toml"),
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
           ),
           PATH: `${root}:${process.env["PATH"] ?? ""}`,
           REASON_NETWORK_HOME: home,

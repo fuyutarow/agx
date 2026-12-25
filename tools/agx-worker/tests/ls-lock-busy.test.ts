@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const temps = createTempTracker();
 afterAll(temps.assertRemoved);
@@ -13,8 +14,8 @@ afterEach(async () => {
   for (const cleanup of holderCleanups.splice(0)) await cleanup();
 });
 
-const store = new URL("../src/next/store.ts", import.meta.url).pathname;
-const cli = new URL("../src/next/cli.ts", import.meta.url).pathname;
+const store = join(REPO_ROOT, "tools/agx-worker/src/next/store.ts");
+const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 
 const fixture = () => {
   const root = temps.register(mkdtempSync(join(tmpdir(), "agx-ls-lock-busy-")));

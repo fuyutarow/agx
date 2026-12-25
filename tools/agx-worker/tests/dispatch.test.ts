@@ -13,19 +13,19 @@ import {
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { waitUntil } from "@agx/shared/test-wait.ts";
 import { DispatchBindingSchema } from "@agx/shared/agx-dispatch-binding.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { DISPATCH_COMMAND_TIMEOUT_MS } from "#src/dispatch.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { startFakeJev } from "#tests/fake-jev.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 // Routed checks and continuations call Jev; the loopback fake keeps them hermetic.
 const jev = startFakeJev();
 afterAll(async () => jev.stop());
 
-const ENTRY = fileURLToPath(new URL("../src/next/cli.ts", import.meta.url));
+const ENTRY = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
 const RunRecord = z.looseObject({
   id: z.string(),
   ticket: z.string(),
@@ -79,7 +79,7 @@ function fixture() {
   writeFileSync(
     entry,
     [
-      `import { dispatchMain } from ${JSON.stringify(fileURLToPath(new URL("../src/dispatch.ts", import.meta.url)))};`,
+      `import { dispatchMain } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/dispatch.ts"))};`,
       "const args = process.argv.slice(2);",
       'if (args[0] === "dispatch") await dispatchMain(args.slice(1));',
       'else { const child = Bun.spawn([process.env.FAKE_WORKER_COMMAND!, ...args], { stdout: "inherit", stderr: "inherit", timeout: 240_000 }); process.exitCode = await child.exited; }',
@@ -1136,8 +1136,9 @@ test.each([
   "real jj continued workspace %s agrees with check (missing premise=%s)",
   async (workspaceName, missingPremise) => {
     const f = fixture();
-    f.env["AGX_CONFIG"] = fileURLToPath(
-      new URL("../src/roster/policy.example.toml", import.meta.url),
+    f.env["AGX_CONFIG"] = join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
     );
     f.env["FAKE_INVOKE_TIMEOUT_MS"] = "45000";
     const jj = Bun.which("jj");
@@ -1371,7 +1372,7 @@ test("dispatch check deadline is an operational timeout with exit 75", async () 
   // spawns another Bun leaves its descendant holding the stderr pipe open.
   writeFileSync(
     f.entry,
-    `import { dispatchMain } from ${JSON.stringify(fileURLToPath(new URL("../src/dispatch.ts", import.meta.url)))};
+    `import { dispatchMain } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/dispatch.ts"))};
 if (Bun.argv[2] === "dispatch") await dispatchMain(Bun.argv.slice(3));
 else if (Bun.argv[2] === "check") {
   await Bun.sleep(8_000);
@@ -1594,7 +1595,7 @@ test.each([undefined, ""])(
     const probe = join(f.root, "missing-path.ts");
     writeFileSync(
       probe,
-      `import { dispatch } from ${JSON.stringify(fileURLToPath(new URL("../src/dispatch.ts", import.meta.url)))}; process.exitCode = await dispatch({ ticketPath: ${JSON.stringify(f.ticket)}, env: ${JSON.stringify(path === undefined ? {} : { PATH: path })} });`,
+      `import { dispatch } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/dispatch.ts"))}; process.exitCode = await dispatch({ ticketPath: ${JSON.stringify(f.ticket)}, env: ${JSON.stringify(path === undefined ? {} : { PATH: path })} });`,
     );
     const result = Bun.spawnSync([process.execPath, probe], {
       stdout: "pipe",

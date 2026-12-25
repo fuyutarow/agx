@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 let root = "";
 let binary = "";
@@ -15,7 +16,7 @@ beforeAll(async () => {
   const entry = join(root, "probe.ts");
   await writeFile(
     entry,
-    `import { selfCommand } from ${JSON.stringify(resolve(import.meta.dir, "../../agx-worker/src/self-command.ts"))};
+    `import { selfCommand } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/self-command.ts"))};
 if (process.argv[2] === "child") {
   process.stdout.write("old install child\\n");
 } else {

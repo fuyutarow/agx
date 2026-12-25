@@ -15,6 +15,7 @@ import { createTempTracker } from "#tests/temp.ts";
 import { startFakeJevProcess } from "#tests/fake-jev.ts";
 import { append, foldedRuns, now } from "#src/next/store.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const tempDirs = createTempTracker();
 const registerTempDir = tempDirs.register;
@@ -98,10 +99,10 @@ describe("agx-worker run", () => {
         XDG_STATE_HOME: join(root, "agx-tmp"),
         JEV_URL: `http://127.0.0.1:${jevPort}/choice`,
         TYPESAFE_API_KEY: "test-key",
-        AGX_CONFIG: new URL(
-          "../../src/roster/policy.example.toml",
-          import.meta.url,
-        ).pathname,
+        AGX_CONFIG: join(
+          REPO_ROOT,
+          "tools/agx-worker/src/roster/policy.example.toml",
+        ),
         XDG_CONFIG_HOME: join(root, "config"),
       };
       const result = Bun.spawnSync(

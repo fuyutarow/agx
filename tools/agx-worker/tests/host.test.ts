@@ -14,6 +14,7 @@ import { expect, test } from "bun:test";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { readCodexHostDeclaration } from "#src/workers/codex-host.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const CheckResult = jsonOf(
   z.object({
@@ -38,7 +39,7 @@ function fixture() {
   const path = join(root, "config/agx/host.toml");
   mkdirSync(join(root, "bin"));
   symlinkSync(
-    join(import.meta.dir, "../src/next/cli.ts"),
+    join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
     join(root, "bin/agx-worker"),
   );
   const env: NodeJS.ProcessEnv = {
@@ -60,7 +61,7 @@ function fixture() {
       const child = Bun.spawn(
         [
           process.execPath,
-          join(import.meta.dir, "../../agx/src/agx.ts"),
+          join(REPO_ROOT, "tools/agx/src/agx.ts"),
           "worker",
           "host",
           ...args,

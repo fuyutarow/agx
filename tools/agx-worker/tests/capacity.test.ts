@@ -16,6 +16,7 @@ import { loadRoster } from "#src/roster/index.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
 import { runHealth } from "#src/next/health.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -42,7 +43,7 @@ const fixture = async () => {
   const workerCommand = join(root, "worker-command");
   await writeFile(
     workerCommand,
-    `#!${process.execPath}\nconst child = Bun.spawn([process.execPath, ${JSON.stringify(new URL("../src/next/cli.ts", import.meta.url).pathname)}, ...process.argv.slice(2)], {stdin: "inherit", stdout: "inherit", stderr: "inherit"});\nprocess.exitCode = await child.exited;\n`,
+    `#!${process.execPath}\nconst child = Bun.spawn([process.execPath, ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"))}, ...process.argv.slice(2)], {stdin: "inherit", stdout: "inherit", stderr: "inherit"});\nprocess.exitCode = await child.exited;\n`,
   );
   await chmod(workerCommand, 0o755);
   const prompt = join(root, "brief.md");
@@ -53,8 +54,10 @@ const execute = async (args: string[], env: NodeJS.ProcessEnv) => {
   const child = Bun.spawn([process.execPath, ...args], {
     env: {
       ...subprocessEnvironment(),
-      AGX_CONFIG: new URL("../src/roster/policy.example.toml", import.meta.url)
-        .pathname,
+      AGX_CONFIG: join(
+        REPO_ROOT,
+        "tools/agx-worker/src/roster/policy.example.toml",
+      ),
       ...env,
     },
     stdout: "pipe",
@@ -94,10 +97,10 @@ process.exitCode = capacity ? 75 : 0;
     ticket,
     '+++\nschema = 2\nname = "capacity"\ntimeout_s = 600\nwrites = []\ncapabilities = ["long-tool-loop"]\noutcome = "test capacity reroute"\nverify = ["true"]\n[proposition]\nid = "CAPACITY"\nclaim = "reroute capacity"\nrefuted_by = "same row retried"\n+++\nWork.\n',
   );
-  const policyExample = new URL(
-    "../src/roster/policy.example.toml",
-    import.meta.url,
-  ).pathname;
+  const policyExample = join(
+    REPO_ROOT,
+    "tools/agx-worker/src/roster/policy.example.toml",
+  );
   const loaded = await loadRoster({ policyPath: policyExample });
   const keep = new Set(["sol-medium", "astra-medium"]);
   const excluded = loaded

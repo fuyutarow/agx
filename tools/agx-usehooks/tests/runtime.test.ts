@@ -7,11 +7,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { decodedJson } from "@agx/shared/decode.ts";
 import { z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const entry = resolve(import.meta.dir, "../src/index.ts");
+const entry = join(REPO_ROOT, "tools/agx-usehooks/src/index.ts");
 test.each([
   [
     '{ namespace: "example-science", slug: "review" }',

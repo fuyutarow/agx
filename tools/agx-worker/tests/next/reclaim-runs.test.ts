@@ -11,8 +11,9 @@ import {
   linkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 const removeRoot = (root: string) => {
   rmSync(root, { recursive: true, force: true });
 };
@@ -100,7 +101,7 @@ test("preview is read-only and apply retains records and ineligible runs", async
     const proc = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "reclaim-runs",
         "--older-than",
         "14",
@@ -222,7 +223,7 @@ test("invalid pin input refuses before any removal", async () => {
     const proc = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "reclaim-runs",
         "--older-than",
         "14",
@@ -314,7 +315,7 @@ test("explicit pins, shared files, failure and rerun", async () => {
     const proc = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "reclaim-runs",
         "--older-than",
         "1",
@@ -404,7 +405,7 @@ test("unreadable entry is reported and skipped", async () => {
   const proc = Bun.spawn(
     [
       process.execPath,
-      resolve(join(import.meta.dir, "../../src/next/cli.ts")),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "reclaim-runs",
       "--older-than",
       "1",

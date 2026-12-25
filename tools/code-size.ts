@@ -2,8 +2,8 @@
 // Exit 0 reconciled / 2 invalid input, missing runtime or unreconciled accounting.
 import { type InferOk, Result, TaggedError } from "better-result";
 import { cli } from "cleye";
-import { resolve } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const counts = z.object({
   blanks: z.number().int().nonnegative(),
@@ -282,7 +282,7 @@ export function breakdown(raw: Raw) {
   if (error !== undefined)
     return Result.err(new TokeiOutputInvalid({ message: error }));
   return Result.ok({
-    root: resolve(import.meta.dir, ".."),
+    root: REPO_ROOT,
     scope:
       "Current working tree; tokei . --output json; default ignore rules; hidden files excluded. Lines/code include recursive embedded blocks; Files counts physical reports once.",
     totals,
@@ -395,7 +395,7 @@ async function main() {
     return;
   }
   const child = Bun.spawn(["tokei", ".", "--output", "json"], {
-    cwd: resolve(import.meta.dir, ".."),
+    cwd: REPO_ROOT,
     stdout: "pipe",
     stderr: "pipe",
     timeout: 60000,

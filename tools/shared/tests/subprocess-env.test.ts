@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { expect, test } from "bun:test";
 import { subprocessEnvironment } from "#src/subprocess-env.ts";
+import { REPO_ROOT } from "#src/repo-root.ts";
 
 function restoreEnvironment(name: string, value: string | undefined): void {
   if (value === undefined) delete process.env[name];
@@ -55,7 +56,7 @@ function filesIn(directory: string): string[] {
 }
 
 test("contract: subprocesses get the hermetic environment", () => {
-  const toolsDirectory = join(import.meta.dir, "../..");
+  const toolsDirectory = join(REPO_ROOT, "tools");
   const testDirectories = readdirSync(toolsDirectory, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => join(toolsDirectory, entry.name, "tests"))

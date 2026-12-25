@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -53,7 +54,7 @@ test("state resolution uses the explicit path, XDG, then home; empty values fall
       [
         process.execPath,
         "-e",
-        `import { stateDir } from ${JSON.stringify(resolve(join(import.meta.dir, "../../src/next/store.ts")))}; console.log(stateDir());`,
+        `import { stateDir } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/store.ts"))}; console.log(stateDir());`,
       ],
       { env: example.env, timeout: 240_000 },
     );

@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { createTempTracker } from "#tests/temp.ts";
 import {
   acquireWorkspaceLock,
@@ -33,7 +34,7 @@ afterEach(async () => {
 test("store contract: run publication waits for a held lock like judge and names the holder", async () => {
   const root = temps.register(mkdtempSync(join(tmpdir(), "agx-publish-lock-")));
   const script = join(root, "publication-holder.ts");
-  const store = new URL("../../src/next/store.ts", import.meta.url).pathname;
+  const store = join(REPO_ROOT, "tools/agx-worker/src/next/store.ts");
   writeFileSync(
     script,
     `import { join } from "node:path";
@@ -175,8 +176,10 @@ console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [],
     JEV_URL: `http://127.0.0.1:${jev.port}/choice`,
     AGX_WORKER_BIN: worker,
     TYPESAFE_API_KEY: "test-key",
-    AGX_CONFIG: new URL("../../src/roster/policy.example.toml", import.meta.url)
-      .pathname,
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
     AGX_DISPATCHER_SESSION: undefined,
     CLAUDE_CODE_SESSION_ID: undefined,
     CODEX_SESSION_ID: undefined,

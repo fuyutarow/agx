@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { EndNoticeRequest } from "#src/next/end-notice.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -91,7 +92,7 @@ async function deliver(input: Case) {
   const result = Bun.spawnSync(
     [
       process.execPath,
-      resolve(join(import.meta.dir, "../src/next/cli.ts")),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "--internal-end-notice",
       JSON.stringify(request),
     ],
@@ -324,7 +325,7 @@ test("a bare Claude dispatcher is qualified for a real run end notice", async ()
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve(join(import.meta.dir, "../src/next/cli.ts")),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -336,8 +337,9 @@ test("a bare Claude dispatcher is qualified for a real run end notice", async ()
           PATH: `${bin}:${process.env["PATH"]}`,
           AGX_STATE_DIR: state,
           AGX_WORKER_BIN: vendor,
-          AGX_CONFIG: resolve(
-            join(import.meta.dir, "../src/roster/policy.example.toml"),
+          AGX_CONFIG: join(
+            REPO_ROOT,
+            "tools/agx-worker/src/roster/policy.example.toml",
           ),
           JEV_URL: `http://127.0.0.1:${server.port}/choice`,
           TYPESAFE_API_KEY: "test-key",

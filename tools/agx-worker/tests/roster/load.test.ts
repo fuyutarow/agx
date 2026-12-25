@@ -6,11 +6,12 @@ import { loadRoster } from "#src/roster/load.ts";
 import { errorOf } from "@agx/shared/test-result.ts";
 import { z } from "@agx/shared/zod.ts";
 import { decodedJson } from "#tests/decode.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const catalogPath = join(import.meta.dir, "../../src/roster/catalog.toml");
+const catalogPath = join(REPO_ROOT, "tools/agx-worker/src/roster/catalog.toml");
 const examplePath = join(
-  import.meta.dir,
-  "../../src/roster/policy.example.toml",
+  REPO_ROOT,
+  "tools/agx-worker/src/roster/policy.example.toml",
 );
 const tempDirs: string[] = [];
 

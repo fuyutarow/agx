@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { mkdtemp, mkdir, rm, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { VerifyResult } from "#src/next/verify.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 for (const duringVerify of [false, true]) {
   test(`stopped run reports verify ${duringVerify ? "interrupted" : "not run"}`, async () => {
@@ -50,12 +51,13 @@ for (const duringVerify of [false, true]) {
       AGX_WORKER_BIN: worker,
       JEV_URL: `http://127.0.0.1:${server.port}`,
       TYPESAFE_API_KEY: "test",
-      AGX_CONFIG: resolve(
-        join(import.meta.dir, "../../src/roster/policy.example.toml"),
+      AGX_CONFIG: join(
+        REPO_ROOT,
+        "tools/agx-worker/src/roster/policy.example.toml",
       ),
       AGX_WORKER_PATH_SOURCE: "dispatcher",
     };
-    const cli = resolve(join(import.meta.dir, "../../src/next/cli.ts"));
+    const cli = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts");
     const owner = Bun.spawn(
       [process.execPath, cli, "run", ticket, "--cd", root],
       { env, stdout: "ignore", stderr: "pipe", timeout: 240_000 },

@@ -1,17 +1,18 @@
 import { expect, test } from "bun:test";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { clearInheritedAgentEnvironment } from "#tools/test-tmp.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const HOST_MISE_MARKER = "agx-hermetic-host-mise-config-was-read";
 const HOST_AGX_MARKER = "agx-hermetic-host-agx-config-was-read";
-const AGX_ENTRY = resolve(import.meta.dir, "../agx/src/agx.ts");
-const SAFE_POLICY = resolve(
-  import.meta.dir,
-  "../agx-worker/src/roster/policy.example.toml",
+const AGX_ENTRY = join(REPO_ROOT, "tools/agx/src/agx.ts");
+const SAFE_POLICY = join(
+  REPO_ROOT,
+  "tools/agx-worker/src/roster/policy.example.toml",
 );
 
 async function run(command: string[], cwd: string, env: NodeJS.ProcessEnv) {
