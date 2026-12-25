@@ -1,6 +1,6 @@
 // The workspace tests under the oldest jj that agx accepts; `mise run test` uses the newer one that mise.toml pins.
 // Their file times add up to minutes, so they run side by side and before a release, not in every check.
-import { MIN_JJ_VERSION } from "@agx/shared/jj-version.ts";
+import { JJ_VERSION_MIN } from "@agx/shared/jj-version.ts";
 
 const FILES = ["workspace-add", "workspace-rm", "workspace-gc", "trunk-state"];
 
@@ -10,7 +10,7 @@ const exits = await Promise.all(
       [
         "mise",
         "exec",
-        `jj@${MIN_JJ_VERSION}`,
+        `jj@${JJ_VERSION_MIN}`,
         "--",
         process.execPath,
         "test",
@@ -25,8 +25,8 @@ const exits = await Promise.all(
     ]);
     process.stdout.write(
       exit === 0
-        ? `ok ${name} with jj ${MIN_JJ_VERSION}\n`
-        : `FAIL ${name} with jj ${MIN_JJ_VERSION}\n${out}${err}\n`,
+        ? `ok ${name} with jj ${JJ_VERSION_MIN}\n`
+        : `FAIL ${name} with jj ${JJ_VERSION_MIN}\n${out}${err}\n`,
     );
     return exit;
   }),

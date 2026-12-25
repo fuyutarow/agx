@@ -643,22 +643,22 @@ async function configFromCli(): Promise<Result<RunConfig, OptionInvalid>> {
         message: `unsupported permission mode: ${permissionMode}`,
       }),
     );
-  const maxTurnsResult = positiveInteger(
+  const turnsResult = positiveInteger(
     Number(values.maxTurns ?? "12"),
     "--max-turns",
   );
-  if (maxTurnsResult.isErr()) return Result.err(maxTurnsResult.error);
+  if (turnsResult.isErr()) return Result.err(turnsResult.error);
   const timeoutResult = positiveInteger(
     Number(values.timeoutMs ?? "300000"),
     "--timeout-ms",
   );
   if (timeoutResult.isErr()) return Result.err(timeoutResult.error);
-  const maxBudgetResult =
+  const budgetResult =
     values.maxBudgetUsd === undefined
       ? undefined
       : positiveNumber(Number(values.maxBudgetUsd), "--max-budget-usd");
-  if (maxBudgetResult !== undefined && maxBudgetResult.isErr())
-    return Result.err(maxBudgetResult.error);
+  if (budgetResult !== undefined && budgetResult.isErr())
+    return Result.err(budgetResult.error);
   const route = values.route;
   if (route !== "claude-api" && route !== "claude-session")
     return Result.err(new OptionInvalid({ message: "invalid Claude route" }));
@@ -701,11 +701,9 @@ async function configFromCli(): Promise<Result<RunConfig, OptionInvalid>> {
     prompt,
     model,
     permissionMode,
-    maxTurns: maxTurnsResult.value,
+    maxTurns: turnsResult.value,
     timeoutMs: timeoutResult.value,
-    ...(maxBudgetResult !== undefined
-      ? { maxBudgetUsd: maxBudgetResult.value }
-      : {}),
+    ...(budgetResult !== undefined ? { maxBudgetUsd: budgetResult.value } : {}),
     safeMode,
     bare,
     allowedTools: values.allowedTools,

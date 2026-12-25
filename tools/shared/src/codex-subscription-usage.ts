@@ -38,7 +38,7 @@ function fromLine(
   line: string,
   mtimeMs: number,
   nowMs: number,
-  maxAgeMs: number,
+  ageMsMax: number,
 ): Reading | undefined {
   // Most rollout bytes are assistant output, not usage. Avoid decoding that output.
   if (!line.includes('"token_count"')) return undefined;
@@ -53,7 +53,7 @@ function fromLine(
           .unwrapOr(undefined);
   if (eventTime === undefined || eventTime > nowMs) return undefined;
   const measuredAt = Math.min(Math.floor(mtimeMs), eventTime);
-  if (nowMs - measuredAt > maxAgeMs) return undefined;
+  if (nowMs - measuredAt > ageMsMax) return undefined;
   const limits = event.data.payload.rate_limits;
   const windows = [limits.primary, limits.secondary].flatMap((candidate) => {
     const parsed = Window.safeParse(candidate);
@@ -115,11 +115,11 @@ function selectLines(
   lines: string[],
   mtimeMs: number,
   nowMs: number,
-  maxAgeMs: number,
+  ageMsMax: number,
 ) {
   let fallback: Reading | undefined;
   for (const line of lines.toReversed()) {
-    const reading = fromLine(line, mtimeMs, nowMs, maxAgeMs);
+    const reading = fromLine(line, mtimeMs, nowMs, ageMsMax);
     if (reading === undefined) continue;
     fallback ??= reading;
     if (reading.window !== undefined) return { fallback, selected: reading };
@@ -134,7 +134,7 @@ async function readRollout(
   size: number,
   mtimeMs: number,
   nowMs: number,
-  maxAgeMs: number,
+  ageMsMax: number,
 ) {
   const fd = await open(path, "r").catch(() => null);
   if (fd === null) return { failed: true };
@@ -159,7 +159,7 @@ async function readRollout(
       lines,
       mtimeMs,
       nowMs,
-      maxAgeMs,
+      ageMsMax,
     );
     if (
       found !== undefined &&
@@ -177,12 +177,12 @@ const readings = new Map<
   string,
   { mtimeMs: number; size: number; reading: Reading }
 >();
-const MAX_CACHED_SOURCES = 256;
+const CACHED_SOURCES_MAX = 256;
 
 async function readCachedRollout(
   source: Source,
   nowMs: number,
-  maxAgeMs: number,
+  ageMsMax: number,
 ) {
   const cached = readings.get(source.path);
   const window = cached?.reading.window;
@@ -191,7 +191,7 @@ async function readCachedRollout(
     cached.size === source.size &&
     window !== undefined &&
     window.measured_at <= nowMs &&
-    nowMs - window.measured_at <= maxAgeMs &&
+    nowMs - window.measured_at <= ageMsMax &&
     window.resets_at !== null &&
     window.resets_at * 1000 > nowMs
   )
@@ -201,11 +201,11 @@ async function readCachedRollout(
     source.size,
     source.mtimeMs,
     nowMs,
-    maxAgeMs,
+    ageMsMax,
   );
   // Cache successful weekly facts only: a future or absent event must be reconsidered.
   if (result.reading?.window !== undefined) {
-    if (readings.size >= MAX_CACHED_SOURCES) readings.clear();
+    if (readings.size >= CACHED_SOURCES_MAX) readings.clear();
     readings.set(source.path, {
       mtimeMs: source.mtimeMs,
       size: source.size,
@@ -239,7 +239,7 @@ async function rolloutPaths(root: string): Promise<string[]> {
 export async function readCodexSubscriptionUsage(
   root: string,
   nowMs: number,
-  maxAgeMs: number,
+  ageMsMax: number,
 ): Promise<{
   rate?: CodexAccountRate;
   window?: SubscriptionUsageWindow;
@@ -253,7 +253,7 @@ export async function readCodexSubscriptionUsage(
       paths.slice(offset, offset + 8192).map(async (path) =>
         stat(path).then(
           (info) =>
-            info.isFile() && nowMs - info.mtimeMs <= maxAgeMs
+            info.isFile() && nowMs - info.mtimeMs <= ageMsMax
               ? { path, size: info.size, mtimeMs: info.mtimeMs }
               : null,
           () => null,
@@ -266,7 +266,7 @@ export async function readCodexSubscriptionUsage(
   let fallback: Reading | undefined;
   let failed = false;
   for (const candidate of candidates) {
-    const result = await readCachedRollout(candidate, nowMs, maxAgeMs);
+    const result = await readCachedRollout(candidate, nowMs, ageMsMax);
     failed ||= result.failed;
     const reading = result.reading;
     if (reading === undefined) continue;

@@ -1,7 +1,7 @@
 import { startCommand } from "#src/system.ts";
 
 /** The map literal used by workspace list requires jj 0.46.0. */
-export const MIN_JJ_VERSION = "0.46.0";
+export const JJ_VERSION_MIN = "0.46.0";
 
 let checked = false;
 
@@ -36,7 +36,7 @@ export function requireJjTemplateVersion(
     ((version[0] ?? 0) > 0 || (version[1] ?? 0) >= 46);
   if (!supported) {
     process.stderr.write(
-      `agx: jj ${MIN_JJ_VERSION} or newer required; found ${found === "" ? "unknown" : found}\n`,
+      `agx: jj ${JJ_VERSION_MIN} or newer required; found ${found === "" ? "unknown" : found}\n`,
     );
     process.exit(2);
   }

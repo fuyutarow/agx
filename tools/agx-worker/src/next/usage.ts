@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { readCodexSubscriptionUsage } from "@agx/shared/codex-subscription-usage.ts";
 import type { RouteName, WindowExhaustion } from "#src/roster/index.ts";
 
-const MAX_AGE_MS = 15 * 60 * 1000;
+const AGE_MS_MAX = 15 * 60 * 1000;
 
 export type WindowUsageState = {
   used_percent: number | null;
@@ -53,7 +53,7 @@ function assessWindow(
       status: "unknown",
     };
   const stale =
-    nowMs < source.measured_at || nowMs - source.measured_at > MAX_AGE_MS;
+    nowMs < source.measured_at || nowMs - source.measured_at > AGE_MS_MAX;
   if (stale || (source.resets_at !== null && source.resets_at * 1000 <= nowMs))
     return {
       used_percent: source.used_percent,
@@ -150,7 +150,7 @@ export async function readRouteUsage(
       : await readCodexSubscriptionUsage(
           join(home, ".codex", "sessions"),
           nowMs,
-          MAX_AGE_MS,
+          AGE_MS_MAX,
         );
   return {
     "claude-api": routeState({}, {}, nowMs),

@@ -1065,9 +1065,12 @@ export async function machineSwap(
     pollSeconds <= 0
   )
     return refuse(`asset-wait in ${root}: invalid wait or poll interval`);
-  const expected = suiteTargets.map((target) =>
-    suiteArchiveName(version, target).unwrap(),
-  );
+  const expected: string[] = [];
+  for (const target of suiteTargets) {
+    const name = suiteArchiveName(version, target);
+    if (name.isErr()) return name;
+    expected.push(name.value);
+  }
   const deadline = performance.now() + waitSeconds * 1000;
   while (true) {
     let detail: string;

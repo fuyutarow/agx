@@ -1,5 +1,5 @@
 const DEFAULT_PROGRESS_EVERY_S = 300;
-const MAX_PROGRESS_EVERY_S = Math.floor(2_147_483_647 / 1000);
+const PROGRESS_EVERY_S_MAX = Math.floor(2_147_483_647 / 1000);
 
 /** Progress messages default to one every five minutes; invalid overrides keep that default. */
 export function progressIntervalMs(
@@ -10,7 +10,7 @@ export function progressIntervalMs(
   const seconds = Number(raw);
   return Number.isInteger(seconds) &&
     seconds > 0 &&
-    seconds <= MAX_PROGRESS_EVERY_S
+    seconds <= PROGRESS_EVERY_S_MAX
     ? seconds * 1000
     : DEFAULT_PROGRESS_EVERY_S * 1000;
 }

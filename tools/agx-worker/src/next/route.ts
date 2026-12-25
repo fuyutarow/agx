@@ -722,15 +722,15 @@ export async function route(
       probabilities,
     );
   const jevClass = parsedRequirementClass.data;
-  const minClass = classFloor?.data;
+  const classMin = classFloor?.data;
   // The declared floor only raises: a class Jev judged higher stands.
   const requirementClass =
-    minClass !== undefined &&
-    REQUIREMENT_BARS[minClass] > REQUIREMENT_BARS[jevClass]
-      ? minClass
+    classMin !== undefined &&
+    REQUIREMENT_BARS[classMin] > REQUIREMENT_BARS[jevClass]
+      ? classMin
       : jevClass;
   audit["jev_requirement_class"] = jevClass;
-  audit["min_class"] = minClass ?? null;
+  audit["min_class"] = classMin ?? null;
   audit["requirement_class"] = requirementClass;
   // After a return is set aside, the close call is measured among the work classes alone.
   const close = classMargin(
@@ -738,7 +738,7 @@ export async function route(
   );
   // A close call changes no row: the writer is told how to declare a floor, and decides.
   if (
-    minClass === undefined &&
+    classMin === undefined &&
     close !== undefined &&
     close.margin < CLOSE_CLASS_MARGIN
   )
@@ -748,18 +748,18 @@ export async function route(
   const bar = REQUIREMENT_BARS[requirementClass];
   audit["tb4_bar"] = bar;
   const qualifying = candidates.filter((row) => meetsBar(row, bar));
-  if (minClass !== undefined) {
+  if (classMin !== undefined) {
     process.stderr.write(
-      `agx: requirement class jev=${jevClass} min_class=${minClass} adopted=${requirementClass}\n`,
+      `agx: requirement class jev=${jevClass} min_class=${classMin} adopted=${requirementClass}\n`,
     );
     // The fallback below ranks every row by TB4; under a declared floor that could start a row
     // the ticket ruled out, so the run is refused instead.
-    const floorBar = REQUIREMENT_BARS[minClass];
+    const floorBar = REQUIREMENT_BARS[classMin];
     if (!candidates.some((row) => meetsBar(row, floorBar))) {
       audit["qualifying_rows"] = [];
       audit["bar_unmet"] = true;
       return refuseReply(
-        `route refused: no roster row meets ticket min_class ${minClass} (TB4 bar ${floorBar}); candidates: ${listOrNone(candidates.map((row) => `${row.id} tb4=${row.tb4 ?? "none"}`))}; no lower row is substituted\n`,
+        `route refused: no roster row meets ticket min_class ${classMin} (TB4 bar ${floorBar}); candidates: ${listOrNone(candidates.map((row) => `${row.id} tb4=${row.tb4 ?? "none"}`))}; no lower row is substituted\n`,
         "refused-min-class-unmet",
         probabilities,
       );

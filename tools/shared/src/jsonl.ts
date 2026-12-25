@@ -53,8 +53,8 @@ function* iterableJsonlLines(input: Iterable<string>): Generator<string> {
   }
 }
 
-function tailStartOffset(fd: number, size: number, maxBytes: number): number {
-  const candidate = Math.max(0, size - Math.max(0, maxBytes));
+function tailStartOffset(fd: number, size: number, bytesMax: number): number {
+  const candidate = Math.max(0, size - Math.max(0, bytesMax));
   if (candidate === 0) return 0;
 
   const previous = Buffer.allocUnsafe(1);
@@ -79,10 +79,10 @@ function tailStartOffset(fd: number, size: number, maxBytes: number): number {
 
 // Sync tail API remains for synchronous ledger handlers; render warning reads use readJsonlTail.
 /** Read a bounded tail and discard any partial first line. */
-export function readJsonlTailSync(path: string, maxBytes: number): JsonlTail {
+export function readJsonlTailSync(path: string, bytesMax: number): JsonlTail {
   const size = statSync(path).size;
   const fd = openSync(path, "r");
-  const startOffset = tailStartOffset(fd, size, maxBytes);
+  const startOffset = tailStartOffset(fd, size, bytesMax);
   const chunks = readRange(fd, startOffset, size);
   closeSync(fd);
   return {
@@ -93,11 +93,11 @@ export function readJsonlTailSync(path: string, maxBytes: number): JsonlTail {
 
 export async function readJsonlTail(
   path: string,
-  maxBytes: number,
+  bytesMax: number,
 ): Promise<JsonlTail> {
   const size = (await stat(path)).size;
   await using fd = await open(path, "r");
-  const startOffset = await tailStartOffsetAsync(fd, size, maxBytes);
+  const startOffset = await tailStartOffsetAsync(fd, size, bytesMax);
   const chunks = await readRangeAsync(fd, startOffset, size);
   return { text: Buffer.concat(chunks).toString("utf8"), startOffset };
 }
@@ -123,9 +123,9 @@ async function readRangeAsync(
 async function tailStartOffsetAsync(
   fd: FileHandle,
   size: number,
-  maxBytes: number,
+  bytesMax: number,
 ): Promise<number> {
-  const candidate = Math.max(0, size - Math.max(0, maxBytes));
+  const candidate = Math.max(0, size - Math.max(0, bytesMax));
   if (candidate === 0) return 0;
 
   const previous = Buffer.allocUnsafe(1);

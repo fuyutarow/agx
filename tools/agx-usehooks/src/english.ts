@@ -1,4 +1,4 @@
-const MIN_JAPANESE_SHARE = 0.3;
+const JAPANESE_SHARE_MIN = 0.3;
 
 export function stripNonProse(text: string): string {
   const codeAndQuotes: string[] = [];
@@ -90,7 +90,7 @@ function englishProse(text: string): string[] {
   return proseSegments(prose).filter((segment) => {
     if (identifierHeavy(segment)) return false;
     const { letters, share } = japaneseShare(segment);
-    return letters >= 120 && share < MIN_JAPANESE_SHARE;
+    return letters >= 120 && share < JAPANESE_SHARE_MIN;
   });
 }
 

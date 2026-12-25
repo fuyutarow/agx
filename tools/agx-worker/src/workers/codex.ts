@@ -92,7 +92,7 @@ const cli = standardCli(cleyeCli, cliPackage, cliArgv);
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const SANDBOXES = ["none", "read-only", "workspace-write"];
-const MAX_TIMEOUT_S = 14400;
+const TIMEOUT_S_MAX = 14400;
 const DEFAULT_TIMEOUT_S = 900;
 const IDENTICAL_TOOL_ERROR_LIMIT = 5; // Stop a worker that is retrying the same broken call indefinitely.
 const STDIN_WAIT_MS =
@@ -169,7 +169,7 @@ const argv = cli(
       timeoutS: {
         type: Number,
         default: DEFAULT_TIMEOUT_S,
-        description: `wall-clock bound in seconds (default ${DEFAULT_TIMEOUT_S}; 1..${MAX_TIMEOUT_S})`,
+        description: `wall-clock bound in seconds (default ${DEFAULT_TIMEOUT_S}; 1..${TIMEOUT_S_MAX})`,
       },
       runId: {
         type: String,
@@ -340,9 +340,9 @@ if (!SANDBOXES.includes(String(sandbox)))
       ? "sandbox danger-full-access is for an isolated runner only; the host declaration in ~/.config/agx/host.toml identifies that isolation"
       : `sandbox '${sandbox}' is not one of ${SANDBOXES.join(", ")}`,
   );
-if (!Number.isInteger(timeoutS) || timeoutS < 1 || timeoutS > MAX_TIMEOUT_S)
+if (!Number.isInteger(timeoutS) || timeoutS < 1 || timeoutS > TIMEOUT_S_MAX)
   refuse(
-    `--timeout-s must be an integer from 1 to ${MAX_TIMEOUT_S}, got ${timeoutS}`,
+    `--timeout-s must be an integer from 1 to ${TIMEOUT_S_MAX}, got ${timeoutS}`,
   );
 
 // HOST DECLARATION: a box where codex's own sandbox cannot exist. codex sandboxes with bwrap on

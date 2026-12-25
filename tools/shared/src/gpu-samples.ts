@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { xdgStateHome } from "#src/state-dir.ts";
 import { jsonOf, z } from "#src/zod.ts";
 export const RETAIN_MS = 2 * 60 * 60_000;
-const MAX_SAMPLES = 721;
-export const MAX_BYTES = 1024 * 1024;
+const SAMPLES_MAX = 721;
+export const BYTES_MAX = 1024 * 1024;
 const Pct = z.number().min(0).max(100);
 const Memory = z
   .object({
@@ -161,7 +161,7 @@ export const GpuStateSchema = z.object({
   devices: z.array(GpuDeviceSchema).max(256),
   processes: z.array(GpuProcessSchema).max(65536),
   processIdentity: GpuProcessIdentitySchema.optional(),
-  samples: z.array(GpuSampleSchema).max(MAX_SAMPLES),
+  samples: z.array(GpuSampleSchema).max(SAMPLES_MAX),
 });
 export type GpuState = z.output<typeof GpuStateSchema>;
 export async function readGpuState(
@@ -169,7 +169,7 @@ export async function readGpuState(
 ): Promise<GpuState | undefined> {
   const state = await onPathAsync(path, async () => {
     const file = Bun.file(path);
-    const text = file.size > MAX_BYTES ? "" : await file.text();
+    const text = file.size > BYTES_MAX ? "" : await file.text();
     const parsed = jsonOf(GpuStateSchema).safeParse(text);
     return parsed.success ? parsed.data : undefined;
   });
@@ -178,14 +178,14 @@ export async function readGpuState(
 export function gpuStateFailure(
   state: GpuState | undefined,
   now = Temporal.Now.instant().epochMilliseconds,
-  maxAgeMs = GPU_FRESH_MS,
+  ageMsMax = GPU_FRESH_MS,
 ): string | undefined {
   if (state === undefined) return "stale (GPU sampler state unavailable)";
   if (state.unresponsiveSince !== undefined)
     return `GPU stall recorded since ${Temporal.Instant.fromEpochMilliseconds(state.unresponsiveSince).toString()} (${state.stallEvidence ?? "evidence unavailable"})`;
   if (state.sampledAt === undefined)
     return state.why ?? "stale (no GPU sample)";
-  if (state.sampledAt > now || now - state.sampledAt > maxAgeMs)
+  if (state.sampledAt > now || now - state.sampledAt > ageMsMax)
     return "stale (GPU sample expired)";
   if (state.paused === true) return undefined;
   return state.why;

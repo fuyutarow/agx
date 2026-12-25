@@ -2015,7 +2015,7 @@ const gcGraceMinutes = (options: GcOptions): number =>
   options.graceMinutes ?? 30;
 const gcInventoryTimeoutMs = (options: GcOptions): number =>
   (options.inventorySeconds ?? 10) * 1000;
-const MAX_PRESERVED_RESULT_BYTES = 16 * 1024 * 1024;
+const PRESERVED_RESULT_BYTES_MAX = 16 * 1024 * 1024;
 
 export function landState(ws: Workspace): string | undefined {
   const root = realOr(join(stateDir(gcEnvironment.getStore()), "land"));
@@ -3664,7 +3664,7 @@ async function preservedResult(
     const sourceInfo = await lstat(source);
     if (
       !sourceInfo.isFile() ||
-      sourceInfo.size > MAX_PRESERVED_RESULT_BYTES ||
+      sourceInfo.size > PRESERVED_RESULT_BYTES_MAX ||
       performance.now() >= deadline
     )
       return false;
@@ -3738,7 +3738,7 @@ function objectsOf(files: Map<string, JjTreeFile>): Set<string> {
 async function isHeldBy(objects: Set<string>, path: string): Promise<boolean> {
   const held = await onPathAsync(path, async () => {
     const info = await lstat(path);
-    if (!info.isFile() || info.size > MAX_PRESERVED_RESULT_BYTES) return false;
+    if (!info.isFile() || info.size > PRESERVED_RESULT_BYTES_MAX) return false;
     const bytes = await readFile(path);
     return ["sha1", "sha256"].some((algorithm) =>
       objects.has(
