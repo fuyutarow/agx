@@ -67,8 +67,10 @@ export type RunConfig = Readonly<{
   prompt: string;
   model: string;
   permissionMode: string;
+  // eslint-disable-next-line house/no-leading-limit-word -- the name of claude's own option, --max-turns.
   maxTurns: number;
   timeoutMs: number;
+  // eslint-disable-next-line house/no-leading-limit-word -- the name of claude's own option, --max-budget-usd.
   maxBudgetUsd?: number | undefined;
   // claude --effort; undefined = the session default (settings effortLevel)
   effort?: string | undefined;

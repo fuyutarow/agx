@@ -15,7 +15,6 @@
   ],
   "jsPlugins": [
     { "name": "house", "specifier": "./.oxlint/house-plugin.js" },
-    { "name": "eslint-js", "specifier": "oxlint-plugin-eslint" },
     { "name": "agx", "specifier": "./tools/lint-plugin.ts" }
   ],
   // .publishing is dotfiles' file, linted there by its own rules.
@@ -60,59 +59,24 @@
         ]
       }
     ],
+    // Stricter than the shared level: a failure is a TaggedError, not an object that carries a tag.
     "eslint/no-restricted-syntax": [
       "error",
-      {
-        "selector": "CallExpression[callee.object.name='z'][callee.property.name='any']",
-        "message": "z.any() switches the type check off: use z.unknown(), or a precise schema."
-      },
       {
         "selector": "BinaryExpression[operator='instanceof'][right.name!=/^(Error|Map|Set|Uint8Array|ArrayBuffer|Buffer|Response|ReadableStream)$/]",
         "message": "A tagged error is told apart by its tag: X.is(error), or match(error).with({ _tag: \"X\" }, ..)."
       },
       {
-        "selector": "ImportExpression[source.value=/^\\.{1,2}\\u002F/]",
-        "message": "A relative import is banned: use #src/…, #tests/… or #tools/… inside the package, and the package's name from outside."
-      },
-      {
-        "selector": "TSImportType[source.value=/^\\.{1,2}\\u002F/]",
-        "message": "A relative import is banned: use #src/…, #tests/… or #tools/… inside the package, and the package's name from outside."
-      },
-      {
-        "selector": "ImportExpression[source.type!='Literal']",
-        "message": "A computed import() is banned: a specifier built at run time hides the module graph from knip and the type check. Import a literal specifier."
-      },
-      {
-        "selector": ":matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/\\.test(\\.ts)?$/]",
-        "message": "A test file is not a module: importing it runs its tests again. Put what two tests need in a helper file."
-      },
-      {
-        "selector": "CallExpression[callee.object.name='z'][callee.property.name='custom']",
-        "message": "z.custom() checks nothing: write a precise zod schema."
-      },
-      {
-        "selector": "CallExpression[callee.object.name='Result'][callee.property.name='err'][arguments.0.type=/^(Literal|TemplateLiteral|ObjectExpression)$/]",
+        "selector": "CallExpression[callee.object.name='Result'][callee.property.name='err'][arguments.0.type='ObjectExpression']",
         "message": "A failure without a tag: Result.err(new X({ .. })) with X a TaggedError, so a caller can tell which refusal it is."
       },
       {
-        "selector": "CallExpression[callee.object.name='Result'][callee.property.name='err'] > NewExpression[callee.name=/^(Error|TypeError|RangeError|SyntaxError|AggregateError)$/]",
-        "message": "A built-in Error carries no tag: Result.err(new X({ .. })) with X a TaggedError."
-      },
-      {
-        "selector": "TSTypeReference[typeName.name='Result'] > TSTypeParameterInstantiation > :matches(TSStringKeyword, TSTypeLiteral, TSUnknownKeyword):nth-child(2)",
+        "selector": "TSTypeReference[typeName.name='Result'] > TSTypeParameterInstantiation > :matches(TSTypeLiteral, TSUnknownKeyword):nth-child(2)",
         "message": "The failure type of a Result is a TaggedError class or a union of them."
       },
       {
         "selector": "TSUnionType:has(TSPropertySignature[key.name='ok'][typeAnnotation.typeAnnotation.literal.value=true]):has(TSPropertySignature[key.name='ok'][typeAnnotation.typeAnnotation.literal.value=false])",
         "message": "A hand-made { ok: true } | { ok: false } is a Result without composition: return better-result's Result with a TaggedError."
-      },
-      {
-        "selector": "FunctionDeclaration[id.name=/^expect[A-Z]/]:not(:has(CallExpression[callee.name=/^(expect|assert)/]))",
-        "message": "expect-expect counts a call of a function named expect* as an assertion: it asserts something itself, or takes another name."
-      },
-      {
-        "selector": "VariableDeclarator[id.name=/^expect[A-Z]/][init.type=/^(ArrowFunctionExpression|FunctionExpression)$/]:not(:has(CallExpression[callee.name=/^(expect|assert)/]))",
-        "message": "expect-expect counts a call of a function named expect* as an assertion: it asserts something itself, or takes another name."
       }
     ],
     // Off: a count that names no failure. A package's tagged errors stand together in one file.

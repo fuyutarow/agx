@@ -25,8 +25,8 @@
         "tools/*.ts",
         "tools/{tests,changeset,release}/**/*.ts",
       ],
-      // mise/tasks/setup.toml runs it to restore the agent skills.
-      "ignoreDependencies": ["skills"],
+      // skills: mise/tasks/setup.toml runs it to restore the agent skills. oxlint-plugin-eslint: the shared level loads it.
+      "ignoreDependencies": ["skills", "oxlint-plugin-eslint"],
     },
     "tools/*": {
       "entry": ["tests/**/*.test.ts"],

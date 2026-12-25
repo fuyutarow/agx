@@ -1185,7 +1185,7 @@ const FoldFileSchema = z
     // Written by the fold of this same release (`writer`), so not re-validated per run: parsing
     // through RunSchema would cost seconds and reorder keys the full fold emits in fold order.
     runs: z.array(
-      // eslint-disable-next-line eslint/no-restricted-syntax -- the reason is the two lines above.
+      // eslint-disable-next-line house/no-zod-custom -- the reason is the two lines above.
       z.custom<FoldedRun>((run) => typeof run === "object" && run !== null),
     ),
     malformed: z.array(LegacyRow),
