@@ -900,6 +900,8 @@ async function taskSources(
   return [...files].toSorted();
 }
 
+const SHARED_TASKS = ".publishing/tasks.toml";
+
 const packageSchema = z.object({
   bin: z.record(z.string(), z.string()).default({}),
   scripts: z.record(z.string(), z.string()).default({}),
@@ -995,11 +997,14 @@ export async function checkTools(
   if (policy.taskDirectory !== undefined) {
     if (Object.keys(config.tasks).length > 0)
       problems.push(`task bodies must live in ${policy.taskDirectory}`);
-    if (
-      JSON.stringify(config.task_config.includes) !==
-      JSON.stringify([policy.taskDirectory])
-    )
-      problems.push(`task includes must be exactly ${policy.taskDirectory}`);
+    // The tasks that dotfiles owns come first, so that the repository's own may replace one of them.
+    const own = config.task_config.includes.filter(
+      (include, index) => index > 0 || include !== SHARED_TASKS,
+    );
+    if (JSON.stringify(own) !== JSON.stringify([policy.taskDirectory]))
+      problems.push(
+        `task includes must be exactly ${policy.taskDirectory}, after ${SHARED_TASKS} where that is used`,
+      );
   }
   const allowed = new Set(["mise"]);
   for (const [name, reason] of Object.entries(config.vars)) {
@@ -1234,7 +1239,10 @@ async function check(
     );
     warnings += 1;
   }
-  const checkTask = local.find((task) => task.name === "check");
+  // The shared check runs check:parts, which then is the aggregate.
+  const checkTask =
+    local.find((task) => task.name === "check:parts") ??
+    local.find((task) => task.name === "check");
   if (checkTask?.depends.length === 0) {
     process.stdout.write(
       "WARN  grammar: check has empty depends (check = all-gates aggregate)\n",
