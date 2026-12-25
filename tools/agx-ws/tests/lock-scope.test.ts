@@ -344,6 +344,8 @@ test("WS-GC-LOCK-SCOPE: add acquires while the aggregate read-only classificatio
     expect((await f.jj(["status"], f.dir(slug))).code).toBe(0);
   }
   const gate = join(f.root, "classifying");
+  const admitted = join(f.root, "admitted");
+  const gaveUp = join(f.root, "gave-up");
   await f.shim(
     "jj",
     `
@@ -352,16 +354,21 @@ if (args.includes("log") && args.some(arg => arg.includes("::working_copies()"))
   const holder = Bun.file(${JSON.stringify(join(f.lock, "owner.json"))});
   if (await holder.exists() && (await holder.text()).includes('"what":"agx ws gc')) { process.stderr.write("classification holds store lock"); process.exit(9); }
   await Bun.write(${JSON.stringify(gate)}, "started");
-  await Bun.sleep(700);
+  // The classification goes on only after the add is done; an add that waited for it would never be.
+  const until = performance.now() + 120_000;
+  while (!(await Bun.file(${JSON.stringify(admitted)}).exists())) {
+    if (performance.now() > until) { await Bun.write(${JSON.stringify(gaveUp)}, "the add waited"); break; }
+    await Bun.sleep(20);
+  }
 }
 ${delegateJj}`,
   );
   const gc = f.commandWithEnv(["gc", "--apply", "--include-unrecorded"]);
   await waitFor(gate);
-  const started = performance.now();
   const added = await f.commandWithEnv(["add", "admitted"]);
+  await Bun.write(admitted, "yes");
   expect(added.code, added.err).toBe(0);
-  expect(performance.now() - started).toBeLessThan(7_000);
+  expect(await Bun.file(gaveUp).exists()).toBe(false);
   expect(await Bun.file(join(f.dir("admitted"), "a.txt")).exists()).toBe(true);
   const collected = await gc;
   expect(collected.code, collected.err).toBe(0);
