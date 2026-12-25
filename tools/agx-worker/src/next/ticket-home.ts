@@ -8,7 +8,7 @@ import {
   inspectionTimeout,
   InspectionUnavailable,
 } from "@agx/shared/agx-config.ts";
-import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
+import { JJ_READ_ARGS, readPastWriters } from "@agx/shared/jj-read.ts";
 import { readonlyCommand } from "@agx/shared/readonly-command.ts";
 import { validateSlug } from "@agx/shared/slug.ts";
 
@@ -28,44 +28,45 @@ export async function treeRead(
   timeoutMs = TREE_READ_TIMEOUT_MS,
 ) {
   const invocation = readonlyCommand(argv, cwd);
+  const once = async () => {
+    const started = performance.now();
+    const child = Bun.spawn(invocation.cmd, {
+      cwd,
+      env: invocation.env,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: timeoutMs,
+      killSignal: "SIGKILL",
+    });
+    const [exit, out, err] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    if (
+      child.signalCode === "SIGKILL" &&
+      performance.now() - started >= timeoutMs
+    )
+      return {
+        exit: 75,
+        out: "",
+        err: inspectionTimeout("TREE_READ_TIMEOUT_MS", timeoutMs, argv, cwd)
+          .message,
+      };
+    if (exit === 75)
+      return {
+        exit,
+        out,
+        err:
+          err.trim() === ""
+            ? `inspection unavailable; command=${JSON.stringify(argv)}; cwd=${cwd}; exit=75; no stderr`
+            : err.trim().replaceAll(/[\r\n]+/gu, "; "),
+      };
+    return { exit, out, err };
+  };
   const result = await Result.tryPromise({
-    try: async () => {
-      const started = performance.now();
-      const child = Bun.spawn(invocation.cmd, {
-        cwd,
-        env: invocation.env,
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-        timeout: timeoutMs,
-        killSignal: "SIGKILL",
-      });
-      const [exit, out, err] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      if (
-        child.signalCode === "SIGKILL" &&
-        performance.now() - started >= timeoutMs
-      )
-        return {
-          exit: 75,
-          out: "",
-          err: inspectionTimeout("TREE_READ_TIMEOUT_MS", timeoutMs, argv, cwd)
-            .message,
-        };
-      if (exit === 75)
-        return {
-          exit,
-          out,
-          err:
-            err.trim() === ""
-              ? `inspection unavailable; command=${JSON.stringify(argv)}; cwd=${cwd}; exit=75; no stderr`
-              : err.trim().replaceAll(/[\r\n]+/gu, "; "),
-        };
-      return { exit, out, err };
-    },
+    try: async () => readPastWriters(once, ({ err }) => err),
     catch: (cause) =>
       new CommandNotStarted({
         command: argv.join(" "),

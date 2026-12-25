@@ -30,7 +30,7 @@ import {
   DispatchBindingSchema,
   type DispatchBinding,
 } from "@agx/shared/agx-dispatch-binding.ts";
-import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
+import { JJ_READ_ARGS, readPastWriters } from "@agx/shared/jj-read.ts";
 import { readonlyCommand } from "@agx/shared/readonly-command.ts";
 import {
   inspectionTimeout,
@@ -208,45 +208,48 @@ export async function invokeReadonly(
   if (bound.isErr()) return { code: 127, out: "", err: bound.error.message };
   const timeoutMs = bound.value;
   const command = readonlyCommand(args, cwd, env);
-  const started = performance.now();
-  const child = Bun.spawn(command.cmd, {
-    cwd,
-    env: command.env,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    timeout: timeoutMs,
-    killSignal: "SIGKILL",
-  });
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (
-    child.signalCode === "SIGKILL" &&
-    performance.now() - started >= timeoutMs
-  )
-    return {
-      code: 75,
-      out: "",
-      err: inspectionTimeout(
-        "DISPATCH_COMMAND_TIMEOUT_MS",
-        timeoutMs,
-        args,
-        cwd,
-      ).message,
-    };
-  if (code === 75)
-    return {
-      code,
-      out,
-      err:
-        err.trim() === ""
-          ? `inspection unavailable; command=${JSON.stringify(args)}; cwd=${cwd}; exit=75; no stderr`
-          : err.trim().replaceAll(/[\r\n]+/gu, "; "),
-    };
-  return { code, out, err };
+  const once = async () => {
+    const started = performance.now();
+    const child = Bun.spawn(command.cmd, {
+      cwd,
+      env: command.env,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: timeoutMs,
+      killSignal: "SIGKILL",
+    });
+    const [out, err, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    if (
+      child.signalCode === "SIGKILL" &&
+      performance.now() - started >= timeoutMs
+    )
+      return {
+        code: 75,
+        out: "",
+        err: inspectionTimeout(
+          "DISPATCH_COMMAND_TIMEOUT_MS",
+          timeoutMs,
+          args,
+          cwd,
+        ).message,
+      };
+    if (code === 75)
+      return {
+        code,
+        out,
+        err:
+          err.trim() === ""
+            ? `inspection unavailable; command=${JSON.stringify(args)}; cwd=${cwd}; exit=75; no stderr`
+            : err.trim().replaceAll(/[\r\n]+/gu, "; "),
+      };
+    return { code, out, err };
+  };
+  return readPastWriters(once, ({ err }) => err);
 }
 
 async function repositoryRootFromCommand(

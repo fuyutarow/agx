@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { JJ_READ_ARGS } from "@agx/shared/jj-read.ts";
+import { JJ_READ_ARGS, readPastWritersSync } from "@agx/shared/jj-read.ts";
 import { readonlyCommand } from "@agx/shared/readonly-command.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { trackedPaths } from "@agx/shared/tracked-paths.ts";
@@ -51,18 +51,21 @@ const runCommand: CommandRunner = (argv, cwd, timeoutMs) => {
     argv[0] === "jj" || argv[0] === "git"
       ? readonlyCommand(argv, cwd)
       : { cmd: argv, env: process.env };
-  const result = Bun.spawnSync(invocation.cmd, {
-    cwd,
-    env: invocation.env,
-    stdout: "pipe",
-    stderr: "pipe",
-    killSignal: "SIGKILL",
-    timeout: Math.max(1, Math.floor(timeoutMs)),
-  });
-  return {
-    exitCode: result.exitCode,
-    output: `${result.stdout.toString()}${result.stderr.toString()}`,
+  const once = () => {
+    const result = Bun.spawnSync(invocation.cmd, {
+      cwd,
+      env: invocation.env,
+      stdout: "pipe",
+      stderr: "pipe",
+      killSignal: "SIGKILL",
+      timeout: Math.max(1, Math.floor(timeoutMs)),
+    });
+    return {
+      exitCode: result.exitCode,
+      output: `${result.stdout.toString()}${result.stderr.toString()}`,
+    };
   };
+  return readPastWritersSync(once, ({ output }) => output, timeoutMs);
 };
 
 const outputDetail = (output: string): string => {

@@ -9,6 +9,7 @@ import {
   symlink,
   unlink,
   writeFile,
+  realpath,
 } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -836,4 +837,25 @@ test("listing rejects duplicate roots and reports directory read failures", asyn
   await rm(directory, { recursive: true });
   await writeFile(directory, "not a directory");
   expect((await listAgxRepos()).isOk()).toBe(false);
+});
+
+test("a config read waits while two jj operations meet, and reads when one follows them", async () => {
+  const { readCommand } = await import("#src/agx-config.ts");
+  const { JJ_READ_ARGS } = await import("#src/jj-read.ts");
+  const f = await fixture();
+  const from = await f.jj(["op", "log", "--no-graph", "-n", "1", "-T", "id"]);
+  await f.jj(["describe", "-m", "one"]);
+  await f.jj(["--at-operation", from, "describe", "-m", "two"]);
+  const heads = join(f.root, ".jj/repo/op_heads/heads");
+  const met = await readdir(heads);
+  expect(met.filter((name) => name !== "lock")).toHaveLength(2);
+  const reading = readCommand(
+    ["jj", ...JJ_READ_ARGS, "workspace", "root", "--name", "default"],
+    f.root,
+  );
+  await Bun.sleep(300);
+  await f.jj(["status"]);
+  const read = await reading;
+  expect(errorOf(read)).toBeUndefined();
+  expect(read.unwrapOr("")).toBe(await realpath(f.root));
 });

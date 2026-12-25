@@ -10,7 +10,7 @@ import {
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
-import { JJ_READ_ARGS } from "#src/jj-read.ts";
+import { JJ_READ_ARGS, readPastWriters } from "#src/jj-read.ts";
 import { readonlyCommand } from "#src/readonly-command.ts";
 import { z } from "#src/zod.ts";
 
@@ -313,34 +313,35 @@ export async function readCommand(
   cwd: string,
   timeoutMs = CONFIG_READ_TIMEOUT_MS,
 ): Promise<Result<string, ConfigFailure>> {
+  const once = async () => {
+    const invocation = readonlyCommand(argv, cwd);
+    const started = performance.now();
+    const child = Bun.spawn(invocation.cmd, {
+      cwd,
+      env: invocation.env,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      // Allow the same lock-contention window as repository landing reads.
+      timeout: timeoutMs,
+      killSignal: "SIGKILL",
+    });
+    const [exit, out, err] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    return {
+      exit,
+      out,
+      err,
+      timedOut:
+        child.signalCode === "SIGKILL" &&
+        performance.now() - started >= timeoutMs,
+    };
+  };
   const result = await Result.tryPromise({
-    try: async () => {
-      const invocation = readonlyCommand(argv, cwd);
-      const started = performance.now();
-      const child = Bun.spawn(invocation.cmd, {
-        cwd,
-        env: invocation.env,
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-        // Allow the same lock-contention window as repository landing reads.
-        timeout: timeoutMs,
-        killSignal: "SIGKILL",
-      });
-      const [exit, out, err] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      return {
-        exit,
-        out,
-        err,
-        timedOut:
-          child.signalCode === "SIGKILL" &&
-          performance.now() - started >= timeoutMs,
-      };
-    },
+    try: async () => readPastWriters(once, ({ err }) => err),
     catch: (cause) =>
       new CommandNotStarted({
         command: argv.join(" "),
