@@ -15,7 +15,10 @@
   "exports": {
     "./package.json": "./package.json",
     "./tests/*": "./tests/*",
-    "./*": "./src/*"
+    "./next/cli.ts": "./src/next/cli.ts",
+    "./next/store.ts": "./src/next/store.ts",
+    "./next/verify.ts": "./src/next/verify.ts",
+    "./temp.ts": "./src/temp.ts"
   },
   "dependencies": {
     "@agx/agx-ws": "workspace:*",

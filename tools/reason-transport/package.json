@@ -9,7 +9,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./tests/*": "./tests/*",
-    "./*": "./src/*"
+    "./index.ts": "./src/index.ts"
   },
   "dependencies": {
     "@agx/shared": "workspace:*"

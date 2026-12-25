@@ -14,7 +14,8 @@
   "exports": {
     "./package.json": "./package.json",
     "./tests/*": "./tests/*",
-    "./*": "./src/*"
+    "./deadline.ts": "./src/deadline.ts",
+    "./ws.ts": "./src/ws.ts"
   },
   "dependencies": {
     "@agx/shared": "workspace:*",

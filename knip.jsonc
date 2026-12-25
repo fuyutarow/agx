@@ -32,6 +32,14 @@
       "entry": ["tests/**/*.test.ts"],
       "project": ["{src,tests}/**/*.ts"],
     },
+    "tools/shared": {
+      "entry": [
+        "tests/**/*.test.ts",
+        // The type of readonly-exec.txt; only the type check reads it.
+        "src/readonly-exec.d.txt.ts",
+      ],
+      "project": ["{src,tests}/**/*.ts"],
+    },
     "tools/agx-worker": {
       "entry": [
         "tests/**/*.test.ts",

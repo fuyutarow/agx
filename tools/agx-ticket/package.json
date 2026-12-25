@@ -13,7 +13,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./tests/*": "./tests/*",
-    "./*": "./src/*"
+    "./tkt.ts": "./src/tkt.ts"
   },
   "dependencies": {
     "@agx/shared": "workspace:*",
