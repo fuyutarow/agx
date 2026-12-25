@@ -416,7 +416,8 @@ test("brew update exceeding the old limit completes under the new limit", async 
   const limits: number[] = [];
   const clock = spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
     limits.push(ms);
-    return original(Math.ceil(ms / 1000));
+    // The old limit of 120 s passes at once; a longer one never does here, however slow the machine is.
+    return original(ms <= 120_000 ? 1 : ms);
   });
   cleanups.push(() => {
     clock.mockRestore();
@@ -525,15 +526,15 @@ test("formula timeout reports the target version before Homebrew", async () => {
   });
 });
 
-test("publish and machine allow three-minute fake CI with a scaled command clock", async () => {
+test("publish and machine give the wait for CI the asset deadline, and another command 120 s", async () => {
   const f = await suiteFixture();
   const originalTimeout = AbortSignal.timeout.bind(AbortSignal);
   const limits: number[] = [];
-  // One millisecond represents one second: the old 120 s limit kills this
-  // 180 s fake CI; the asset deadline permits it. No real gh is executed.
+  // A limit of 120 s or less passes at once and a longer one never does here, however slow the machine is: under the old limit
+  // the fake CI, which takes 180 ms, is killed. No real gh is executed.
   const timeout = spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
     limits.push(ms);
-    return originalTimeout(Math.ceil(ms / 1000));
+    return originalTimeout(ms <= 120_000 ? 1 : ms);
   });
   const oldDelay = process.env["RELEASE_TEST_CI_DELAY_MS"];
   const oldMode = process.env["RELEASE_TEST_GH_MODE"];
