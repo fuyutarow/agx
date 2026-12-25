@@ -1,4 +1,4 @@
-# Pinned tools and settings. Each task is in mise/tasks/<domain>.toml; tools/mise-contract.ts checks their contract.
+# Pinned tools and settings. Each task is in mise/tasks/<domain>.toml or, shared with other repositories, .publishing/tasks.toml; tools/mise-contract.ts checks their contract.
 # `mise tasks` lists what a person types; a task that only another task calls carries hide = true.
 min_version = "2026.10.7"
 
@@ -17,7 +17,8 @@ tokei = "15.0.0" # Line counts for the code size report.
 tombi = "1.12.2"
 
 [task_config]
-includes = ["mise/tasks"]
+# First the tasks that dotfiles owns (commit, pull, push, check, lint:publishing); a later file may replace one of them.
+includes = [".publishing/tasks.toml", "mise/tasks"]
 
 # Host integrations are command authority, not versions provisioned by mise.
 [vars]

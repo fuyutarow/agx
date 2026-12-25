@@ -6,6 +6,7 @@ description = "Every static check: rules and types, unused code, Markdown, chang
 depends = [
   "lint:ts",
   "lint:level",
+  "lint:publishing",
   "lint:unused",
   "lint:md",
   "lint:changesets",
@@ -41,7 +42,7 @@ run = "bun tools/changeset/lint.ts"
 ["lint:toml"]
 hide = true
 description = "Check the mise files against mise's published schemas"
-run = "tombi lint mise.toml mise/tasks/*.toml"
+run = "tombi lint mise.toml mise/tasks/*.toml .publishing/tasks.toml"
 
 ["lint:tasks"]
 hide = true

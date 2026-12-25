@@ -1,6 +1,5 @@
-[check]
-alias = "c"
-description = "Format, lint and every test file on this machine; for a release the Test workflow runs them on GitHub"
+["check:parts"]
+description = "What check runs: format, lint and every test file on this machine; for a release the Test workflow runs them on GitHub"
 depends = ["push:check", "test"]
 
 ["push:check"]
