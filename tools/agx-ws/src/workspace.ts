@@ -3805,6 +3805,13 @@ async function listedByGit(
     : refuse(`ignore inventory failed: ${listing.value.err.trim()}`);
 }
 
+/**
+ * What tools write at any depth and write again. A .pyc outside __pycache__ can be a module that came without its source.
+ */
+const isMadeAgain = (path: string): boolean =>
+  path.split("/").includes("node_modules") ||
+  /(?:^|\/)__pycache__\/[^/]+\.pyc$/u.test(path);
+
 /** Ignored files that nobody declared regenerable, with their sizes; a key or a local database can be among them. */
 export async function ignoredContent(
   dir: string,
@@ -3823,7 +3830,7 @@ export async function ignoredContent(
   const started = performance.now();
   const lost: string[] = [];
   for (const path of listed.value) {
-    if (isStore(path) || path.split("/").includes("node_modules")) continue;
+    if (isStore(path) || isMadeAgain(path)) continue;
     // A file that nobody got to in time counts as lost and keeps the workspace.
     if (
       performance.now() - started < timeoutMs &&

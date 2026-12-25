@@ -72,7 +72,7 @@ agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [
   it, also after `jj op abandon`; only `jj abandon` drops it. An unjudged run does not keep its folder: judge it from the
   commit, or pass `--judged-only` where people read the folder first. Kept are `[ws].keep`, folders outside `<repo>.ws/`, live runs, runs without a recorded end,
   folders that a process works in, and folders with a file that jj does not take
-  (`snapshot.max-new-file-size`, a nested repository) or an ignored file. Only `node_modules` and what `[ws].regenerable`
+  (`snapshot.max-new-file-size`, a nested repository) or an ignored file. Only `node_modules`, `__pycache__/*.pyc` and what `[ws].regenerable`
   declares go without being stored. The commit is not on trunk: landing or dropping it
   stays a decision. When the folder is gone already, its record goes and the commit stays; while the directory that held
   the folder is missing too, the record stays, because a disk may not be mounted.
@@ -91,7 +91,7 @@ agx ws gc  [--apply | --dry-run] [--include-unrecorded] [--abandoned] [--json] [
 - **gc** — one line per registered candidate: `path <TAB> kind <TAB> verdict <TAB> change id <TAB> age <TAB> reason`.
   `--dry-run` removes no workspace and checks the same initial preconditions as a real run. Inventory and initial
   classification use saved jj snapshots without locking, snapshotting or repairing stale
-  workspaces. Untracked files are checked even in a dry run; so are ignored files outside `node_modules` and `[ws].regenerable`. Unsnapshotted tracked edits can change a dry-run verdict; collection always snapshots and
+  workspaces. Untracked files are checked even in a dry run; so are ignored files outside `node_modules`, `__pycache__/*.pyc` and `[ws].regenerable`. Unsnapshotted tracked edits can change a dry-run verdict; collection always snapshots and
   re-checks the selected workspace under the lock before removal.
 
 To protect a workspace, set `keep = ["ws_<name>"]` under `[ws]` in the repository root
@@ -187,7 +187,7 @@ regenerable = [".cache/", "build/generated"]     # literal file or directory pat
 ```
 
 GC and doctor inventory always treat real directories named `node_modules` at any depth as
-regenerable. `[ws].regenerable` adds literal repository-relative paths; a trailing slash is
+regenerable, and among ignored files also `*.pyc` directly in a `__pycache__`. `[ws].regenerable` adds literal repository-relative paths; a trailing slash is
 optional and a directory entry includes its descendants. No glob expansion occurs. Absolute
 paths, empty components, backslashes, `.` and `..` components are rejected. These patterns
 filter the existing untracked-content inventory used by GC and doctor; `rm` gains no separate

@@ -647,3 +647,23 @@ test("a file that .gitignore names but the commit tracks does not keep the folde
   );
   setRecords([]);
 });
+
+test("Python's compiled files go with the folder; anything else beside them, or a .pyc elsewhere, keeps it", async () => {
+  const { path, dir } = await finished("python");
+  await Bun.write(join(dir, ".gitignore"), "__pycache__/\n*.pyc\n");
+  await Bun.write(join(dir, "a/b/__pycache__/m.cpython-313.pyc"), "compiled\n");
+  const others = ["a/b/__pycache__/notes.json", "dist/only.pyc"];
+  for (const other of others) await Bun.write(join(dir, other), "only copy\n");
+  setRecords([ended(dir)]);
+  const kept = await ws(["store", "--apply"], path);
+  expect(rowOf(kept.out, dir)[1], kept.out).toBe("kept");
+  expect(kept.out).toContain("ignored content: 2 files");
+  for (const other of others) {
+    expect(kept.out).toContain(other);
+    expect(await Bun.file(join(dir, other)).text()).toBe("only copy\n");
+    await Bun.file(join(dir, other)).delete();
+  }
+  const stored = await ws(["store", "--apply"], path);
+  expect(rowOf(stored.out, dir)[1], stored.out).toBe("stored");
+  setRecords([]);
+});
