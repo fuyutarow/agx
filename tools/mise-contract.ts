@@ -1229,11 +1229,10 @@ async function check(
     );
     warnings += 1;
   }
-  // The shared check runs check:parts, which then is the aggregate.
-  const checkTask =
-    local.find((task) => task.name === "check:parts") ??
-    local.find((task) => task.name === "check");
-  if (checkTask?.depends.length === 0) {
+  // What the shared check runs, by way of check:parts, is for dotfiles to judge.
+  const shared = local.some((task) => task.name === "check:parts");
+  const checkTask = local.find((task) => task.name === "check");
+  if (!shared && checkTask?.depends.length === 0) {
     process.stdout.write(
       "WARN  grammar: check has empty depends (check = all-gates aggregate)\n",
     );
