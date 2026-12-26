@@ -1,5 +1,11 @@
 # Changelog
 
+## 11.13.2 — 2026-12-26
+
+- `agx ws store` and `agx ws gc` no longer keep a folder for the ignored `*.pyc` files in `__pycache__`, at any depth: Python writes them again. Any other ignored file in `__pycache__`, and an ignored `.pyc` elsewhere, still keeps the folder.
+- agx no longer refuses to start a worker, or to read its configuration, because another jj command wrote to the repository at the same moment. jj then has two operation heads until the next command joins them, which a read-only command may not do; agx reads again for up to ten seconds.
+- `agx ws store` no longer keeps a folder for files that `.gitignore` names although the repository tracks them. They are in the workspace's commit like any other file, and the comparison before the folder goes covers them.
+
 ## 11.13.1 — 2026-12-25
 
 - `agx ws store` keeps workspaces whose folder is outside `<repo>.ws/`, as `agx ws gc` does. agx makes none there, so somebody put them in their place. 11.13.0 would have stored one when its runs were over for 24 hours or, without a run, when nothing changed in it for 7 days. It also leaves a folder alone that is no longer that workspace, for example another repository in its place; 11.13.0 kept the folder but could record its files in that other repository.

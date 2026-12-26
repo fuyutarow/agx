@@ -24,7 +24,7 @@
     },
     "tools/agx": {
       "name": "@agx/agx",
-      "version": "11.13.1",
+      "version": "11.13.2",
       "bin": {
         "agx": "src/agx.ts",
       },
@@ -36,7 +36,7 @@
     },
     "tools/agx-status": {
       "name": "@agx/agx-status",
-      "version": "11.13.1",
+      "version": "11.13.2",
       "bin": {
         "agx-status": "src/status.ts",
       },
@@ -51,7 +51,7 @@
     },
     "tools/agx-ticket": {
       "name": "@agx/agx-ticket",
-      "version": "11.13.1",
+      "version": "11.13.2",
       "bin": {
         "agx-ticket": "src/tkt.ts",
       },
@@ -63,7 +63,7 @@
     },
     "tools/agx-usehooks": {
       "name": "agx-usehooks",
-      "version": "11.13.1",
+      "version": "11.13.2",
       "dependencies": {
         "zod": "catalog:",
       },
@@ -81,7 +81,7 @@
     },
     "tools/agx-worker": {
       "name": "@agx/agx-worker",
-      "version": "11.13.1",
+      "version": "11.13.2",
       "bin": {
         "agx-worker": "src/next/cli.ts",
       },
@@ -96,7 +96,7 @@
     },
     "tools/agx-ws": {
       "name": "@agx/agx-ws",
-      "version": "11.13.1",
+      "version": "11.13.2",
       "bin": {
         "agx-ws": "src/ws.ts",
       },
@@ -108,7 +108,7 @@
     },
     "tools/jex": {
       "name": "@agx/jex",
-      "version": "11.13.1",
+      "version": "11.13.2",
       "bin": {
         "jex": "src/jex.ts",
       },
@@ -120,14 +120,14 @@
     },
     "tools/reason-transport": {
       "name": "@agx/reason-transport",
-      "version": "11.13.1",
+      "version": "11.13.2",
       "dependencies": {
         "@agx/shared": "workspace:*",
       },
     },
     "tools/shared": {
       "name": "@agx/shared",
-      "version": "11.13.1",
+      "version": "11.13.2",
       "dependencies": {
         "better-result": "catalog:",
         "cleye": "catalog:",
