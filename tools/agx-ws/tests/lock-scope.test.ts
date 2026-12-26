@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { chmodSync, readdirSync } from "node:fs";
+import { chmodSync } from "node:fs";
 import {
   chmod,
   lstat,
@@ -201,41 +201,50 @@ test("ws contract: a lock waiter killed by SIGTERM or SIGINT leaves no waiter re
   }
 });
 
-test("ws contract: a signal at the moment the waiter record appears leaves none either", async () => {
-  const f = await fixture([]);
-  const script = join(f.root, "wait.ts");
-  await Bun.write(
-    script,
-    `import { withWorkspaceLock } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-ws/src/lock.ts"))};
+test.each([
+  ["SIGTERM", 143],
+  ["SIGINT", 130],
+] as const)(
+  "ws contract: %s right after the waiter record is written leaves none either",
+  async (signal, exitCode) => {
+    const f = await fixture([]);
+    const script = join(f.root, "wait.ts");
+    // It signals itself as soon as the record is there, before the next statement: a signal from outside seldom meets that moment.
+    await Bun.write(
+      script,
+      `import { mock } from "bun:test";
+import * as fs from "node:fs";
+const write = fs.writeFileSync;
+mock.module("node:fs", () => ({ ...fs, writeFileSync: (path, ...rest) => {
+  write(path, ...rest);
+  if (String(path).includes(".waiters")) process.kill(process.pid, process.argv[3]);
+} }));
+const { withWorkspaceLock } = await import(${JSON.stringify(join(REPO_ROOT, "tools/agx-ws/src/lock.ts"))});
 await withWorkspaceLock(process.argv[2], "fixture", async () => { throw new Error("the lock was free"); });
 `,
-  );
-  await Bun.write(
-    join(f.lock, "owner.json"),
-    JSON.stringify({
-      pid: process.pid,
-      host: hostname(),
-      what: "fixture holder",
-      since: Temporal.Now.instant().toString(),
-    }),
-  );
-  const dir = `${f.lock}.waiters`;
-  // Each try can miss the moment; before the handlers came first, two of three met it.
-  for (let i = 0; i < 12; i++) {
-    await mkdir(dir, { recursive: true });
-    const child = Bun.spawn([process.execPath, script, f.lock], {
+    );
+    await Bun.write(
+      join(f.lock, "owner.json"),
+      JSON.stringify({
+        pid: process.pid,
+        host: hostname(),
+        what: "fixture holder",
+        since: Temporal.Now.instant().toString(),
+      }),
+    );
+    const child = Bun.spawn([process.execPath, script, f.lock, signal], {
       env: f.env,
       stdout: "ignore",
-      stderr: "ignore",
+      stderr: "pipe",
       timeout: 60_000,
     });
-    // No pause between two looks, or the moment is over.
-    while (readdirSync(dir).length === 0 && child.exitCode === null);
-    child.kill(i % 2 === 0 ? "SIGTERM" : "SIGINT");
-    await child.exited;
-    expect(await readdir(dir).catch(() => [])).toStrictEqual([]);
-  }
-});
+    const err = await new Response(child.stderr).text();
+    expect(await child.exited, err).toBe(exitCode);
+    expect(await readdir(`${f.lock}.waiters`).catch(() => [])).toStrictEqual(
+      [],
+    );
+  },
+);
 
 const delegateJj = `const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit",stderr:"inherit"}); process.exitCode = await child.exited;`;
 

@@ -50,6 +50,9 @@ type Outcome = {
   output: string;
 };
 
+// A loop that never yields also stops the clock of the test's own timeout; without this the run ends without naming the file.
+const FILE_MS_MAX = 900_000;
+
 async function runFile(file: string, runStarted: number): Promise<Outcome> {
   const fileStarted = performance.now();
   const child = Bun.spawn([process.execPath, "test", `./${file}`], {
@@ -57,6 +60,8 @@ async function runFile(file: string, runStarted: number): Promise<Outcome> {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    timeout: FILE_MS_MAX,
+    killSignal: "SIGKILL",
   });
   const [exit, out, err] = await Promise.all([
     child.exited,
@@ -71,7 +76,10 @@ async function runFile(file: string, runStarted: number): Promise<Outcome> {
     cpuMs: Math.round(Number(BigInt(cpuMicros)) / 1000),
     startMs: Math.round(fileStarted - runStarted),
     wallMs: Math.round(performance.now() - fileStarted),
-    output: out + err,
+    output:
+      child.signalCode === "SIGKILL"
+        ? `${out}${err}\n${file} was stopped after ${FILE_MS_MAX / 60_000} minutes\n`
+        : out + err,
   };
 }
 

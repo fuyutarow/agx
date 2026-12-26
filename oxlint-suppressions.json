@@ -394,11 +394,6 @@
       "count": 4
     }
   },
-  "tools/test-run.ts": {
-    "agx/spawn-needs-bound": {
-      "count": 1
-    }
-  },
   "tools/test-tmp.ts": {
     "bun/no-eager-dynamic-import": {
       "count": 1

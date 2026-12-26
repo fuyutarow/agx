@@ -78,7 +78,7 @@ const world =
     return run === undefined ? "" : jobsOf(run);
   };
 const both = (state: State): Run => ({ ubuntu: state, macos: state });
-const quick = { listedWithinMs: 0, pollMs: 1 };
+const quick = { listedWithinMs: 0, pollMs: 1, silentMsMax: 20 };
 
 test.each([
   {
@@ -150,4 +150,22 @@ test("no answer from GitHub refuses the release", async () => {
   expect(await untestedReasonOf("alpha", () => "", quick)).toContain(
     "cannot read",
   );
+});
+
+test("a question that GitHub does not answer is asked again; a long silence is refused", async () => {
+  const github = world([both("success")], []);
+  let asked = 0;
+  const unsteady = (command: string[]): string => {
+    if (command[0] !== "gh") return github(command);
+    asked++;
+    return asked === 1 ? "" : github(command);
+  };
+  expect(await untestedReasonOf("alpha", unsteady, quick)).toBeUndefined();
+  expect(
+    await untestedReasonOf(
+      "alpha",
+      (command) => (command[0] === "gh" ? "" : github(command)),
+      quick,
+    ),
+  ).toContain("cannot read the test runs");
 });

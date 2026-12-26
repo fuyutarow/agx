@@ -27,6 +27,8 @@ const LISTED_WITHIN_MS = 60_000;
 /** The jobs of a run end within 30 minutes each, after GitHub has found machines for them. */
 const DONE_WITHIN_MS = 5_400_000;
 const POLL_MS = 10_000;
+/** One question that GitHub does not answer says nothing; so long a silence does. */
+const SILENT_MS_MAX = 300_000;
 
 const RECORDS = /^(?:CHANGELOG\.md|(?:tools\/[\w-]+\/)?\.changes\/[^/]+)$/u;
 const VERSIONED = /(?:^|\/)(?:package\.json|bun\.lock)$/u;
@@ -98,7 +100,11 @@ function verdictOf(system: string, runs: Job[][]): Verdict {
 export async function untestedReasonOf(
   revision: string,
   read: Read = output,
-  { listedWithinMs = LISTED_WITHIN_MS, pollMs = POLL_MS } = {},
+  {
+    listedWithinMs = LISTED_WITHIN_MS,
+    pollMs = POLL_MS,
+    silentMsMax = SILENT_MS_MAX,
+  } = {},
 ): Promise<string | undefined> {
   const idOf = (rev: string): string =>
     read(
@@ -113,11 +119,18 @@ export async function untestedReasonOf(
     : undefined;
   const started = performance.now();
   let told = "";
+  let answered = started;
   for (;;) {
     const own = runsOf(commit, read);
     const earlier = before === undefined ? [] : runsOf(before, read);
-    if (own === undefined || earlier === undefined)
+    const silent = own === undefined || earlier === undefined;
+    if (silent && performance.now() - answered >= silentMsMax)
       return "cannot read the test runs from GitHub; check `gh auth status`";
+    if (silent) {
+      await Bun.sleep(pollMs);
+      continue;
+    }
+    answered = performance.now();
     const verdicts = {
       ubuntu: verdictOf("ubuntu", own),
       macos: verdictOf("macos", [...own, ...earlier]),
