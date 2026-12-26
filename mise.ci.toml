@@ -1,3 +1,7 @@
 # Read with MISE_ENV=ci, on the machines of the Test workflow: what a person's machine has from Homebrew.
 [tools]
 "cargo:rm-improved" = "0.13.1" # rip
+
+# No test reads a skill, and a test run must not fail because GitHub does not hand one out.
+[settings.skills]
+fetch = false

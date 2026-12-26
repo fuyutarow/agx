@@ -1,9 +1,16 @@
 # Pinned tools, settings and agx's own tasks; .publishing/tasks.toml and .oxlint/tasks.toml hold those that it shares with other
 # repositories. `mise tasks` lists what a person types; a task that only another task calls carries hide = true.
-min_version = "2026.10.7"
+min_version = "2026.12.10"
 
 [settings]
+# [skills] needs it.
+experimental = true
 lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
+
+# Codex reads the first folder, Claude Code the second. Without dirs, mise can link into the home of the person.
+[settings.skills]
+dirs = [".agents/skills", ".claude/skills"]
+prune = true
 
 [tool_alias]
 tokei = "cargo:tokei"
@@ -15,6 +22,11 @@ jj = "0.48.0"
 rumdl = "0.4.3"
 tokei = "15.0.0" # Line counts for the code size report.
 tombi = "1.12.2"
+
+# The agent skills of the libraries that agx uses. mise.lock holds the commit and the checksum of each; `mise run up` moves them.
+[skills]
+adopt-better-result = { source = "github:dmmulroy/better-result", path = "skills/adopt-better-result" }
+knip = { source = "github:Fandhe-AI/agent-reference-skills", path = "skills/knip" }
 
 [task_config]
 # First the two copies that dotfiles owns: commit, pull, push, check, lint and gc, then the tasks of TypeScript. What agx adds or
@@ -71,9 +83,14 @@ hide = true
 description = "Check the contract of the mise tasks"
 run = "bun tools/mise-contract.ts --require-pinned --require-min-version"
 
+# mise joins this with the shared setup, which installs the packages.
+[tasks.setup]
+depends = ["setup:skills"]
+
 [tasks."setup:skills"]
-description = "Restore the agent skills as skills-lock.json holds them; the shared setup installs the packages"
-run = "bun x --bun --no-install skills install --frozen-lockfile --agent claude-code --agent codex --no-telemetry"
+description = "Fetch the skills of [skills] and link them into this checkout"
+hide = true
+run = ["mise install", "mise skills sync"]
 
 # replaces test -- each file runs in a process of its own, costliest first, and keeps the output of a failure (docs/test-gate.md)
 [tasks.test]
