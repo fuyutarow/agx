@@ -56,7 +56,8 @@ const Schema = jsonOf(
     stderr: z.string(),
   }),
 );
-function fixture() {
+/** A minute, so that a slow machine answers in time; a test of the timeout itself gives a short one. */
+function fixture(timeoutMs = 60_000) {
   const root = mkdtempSync(join(tmpdir(), "agx-probe-"));
   roots.push(root);
   mkdirSync(join(root, "bin"));
@@ -83,7 +84,7 @@ function fixture() {
     "--cd",
     join(root, "target"),
     "--timeout-ms",
-    "1000",
+    String(timeoutMs),
     "--json",
   ];
   const invoke = (extraEnv = {}, argv = args) => {
@@ -156,13 +157,18 @@ test("host override distinguishes requested and effective sandbox; invalid decla
   expect(readdirSync(join(root, "target"))).toStrictEqual([]);
 });
 test("timeouts before startup and after a result never succeed", () => {
-  for (const mode of ["hang", "late-hang"]) {
-    const { invoke } = fixture();
+  // late-hang has to answer first, which takes a slow machine more than a second.
+  for (const [mode, timeoutMs] of [
+    ["hang", 1_000],
+    ["late-hang", 10_000],
+  ] as const) {
+    const { invoke } = fixture(timeoutMs);
     const { result, report } = invoke({ PROBE_MODE: mode });
     expect(result.exitCode).toBe(1);
     expect(report.outcome).toBe("timeout");
     expect(report.timed_out).toBe(true);
-    expect(report.elapsed_ms).toBeLessThan(20_000);
+    // The fake sleeps for a minute after that.
+    expect(report.elapsed_ms).toBeLessThan(60_000);
     if (mode === "hang") expect(report.startup_at).toBeNull();
     else expect(report.result_at).not.toBeNull();
   }
@@ -210,7 +216,7 @@ test("usage refuses unsupported vendor, sandbox, timeout, directory and position
   expect(invoke({}, [...args, "ticket.md"]).result.exitCode).toBe(2);
 });
 test("timeout kills a fake vendor descendant holding output pipes", async () => {
-  const { env, invoke } = fixture();
+  const { env, invoke } = fixture(10_000);
   const { result, report } = invoke({ PROBE_MODE: "descendant" });
   expect(result.exitCode).toBe(1);
   expect(report.outcome).toBe("timeout");

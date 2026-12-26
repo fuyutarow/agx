@@ -5,6 +5,7 @@
 - `agx ws store` and `agx ws gc` no longer keep a folder for the ignored `*.pyc` files in `__pycache__`, at any depth: Python writes them again. Any other ignored file in `__pycache__`, and an ignored `.pyc` elsewhere, still keeps the folder.
 - agx no longer refuses to start a worker, or to read its configuration, because another jj command wrote to the repository at the same moment. jj then has two operation heads until the next command joins them, which a read-only command may not do; agx reads again for up to ten seconds.
 - `agx ws store` no longer keeps a folder for files that `.gitignore` names although the repository tracks them. They are in the workspace's commit like any other file, and the comparison before the folder goes covers them.
+- An `agx ws` command that is stopped just as it starts to wait for the lock leaves no waiter record behind.
 
 ## 11.13.1 — 2026-12-25
 

@@ -115,10 +115,11 @@ export async function withWorkspaceLock<T>(
   };
   const run = async (): Promise<Result<T, WorkspaceError>> => {
     if (skipBusy === undefined) {
-      mkdirSync(waiters, { recursive: true });
-      writeFileSync(marker, JSON.stringify(me));
+      // The handlers first: a signal between the record and them would end the process and leave the record.
       process.on("SIGTERM", onTerm);
       process.on("SIGINT", onInt);
+      mkdirSync(waiters, { recursive: true });
+      writeFileSync(marker, JSON.stringify(me));
     }
     for (;;) {
       const waiting =
