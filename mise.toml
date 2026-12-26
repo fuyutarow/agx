@@ -3,14 +3,7 @@
 min_version = "2026.12.10"
 
 [settings]
-# [skills] needs it.
-experimental = true
 lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
-
-# Codex reads the first folder, Claude Code the second. Without dirs, mise can link into the home of the person.
-[settings.skills]
-dirs = [".agents/skills", ".claude/skills"]
-prune = true
 
 [tool_alias]
 tokei = "cargo:tokei"
@@ -23,10 +16,10 @@ rumdl = "0.4.3"
 tokei = "15.0.0" # Line counts for the code size report.
 tombi = "1.12.2"
 
-# The agent skills of the libraries that agx uses. mise.lock holds the commit and the checksum of each; `mise run up` moves them.
+# The agent skill of a library that agx alone uses; .mise/conf.d/typescript.toml brings those of the shared tools and the settings of
+# [skills]. mise.lock holds the commit and the checksum, and `mise run up` moves them.
 [skills]
 adopt-better-result = { source = "github:dmmulroy/better-result", path = "skills/adopt-better-result" }
-knip = { source = "github:Fandhe-AI/agent-reference-skills", path = "skills/knip" }
 
 [task_config]
 # First the two copies that dotfiles owns: commit, pull, push, check, lint and gc, then the tasks of TypeScript. What agx adds or
@@ -82,15 +75,6 @@ run = "tombi lint mise.toml .publishing/tasks.toml .oxlint/tasks.toml"
 hide = true
 description = "Check the contract of the mise tasks"
 run = "bun tools/mise-contract.ts --require-pinned --require-min-version"
-
-# mise joins this with the shared setup, which installs the packages.
-[tasks.setup]
-depends = ["setup:skills"]
-
-[tasks."setup:skills"]
-description = "Fetch the skills of [skills] and link them into this checkout"
-hide = true
-run = ["mise install", "mise skills sync"]
 
 # replaces test -- each file runs in a process of its own, costliest first, and keeps the output of a failure (docs/test-gate.md)
 [tasks.test]

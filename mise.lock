@@ -8,12 +8,6 @@ path = "skills/adopt-better-result"
 commit = "4a654fa6dacb8bf75a6283772bba0c81afcfa64a"
 checksum = "blake3:1117137dd7c5969b046ec5a08636d15e501c09b767f99e6496807e962be31459"
 
-[[skills.knip]]
-source = "github:Fandhe-AI/agent-reference-skills"
-path = "skills/knip"
-commit = "d150ecfff98b56fc63843f3e532e6294fa72883c"
-checksum = "blake3:24c5d68b575324226209ea9961e66832eb54a4e1e5924bab3fc5a00e0b226396"
-
 [[tools.bun]]
 version = "1.5.0"
 backend = "core:bun"
