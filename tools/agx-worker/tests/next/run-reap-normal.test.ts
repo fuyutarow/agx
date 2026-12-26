@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { ReapResult } from "#src/next/reap.ts";
 import { prepareTicketRepo } from "#tests/ticket-repo.ts";
@@ -119,13 +120,12 @@ test.if(process.platform === "linux")(
     });
     expect(report.success && report.data.survivors).toStrictEqual([]);
     let notice = "";
-    for (let i = 0; i < 100; i++) {
+    await waitUntil("the notice is sent", async () => {
       notice = await Bun.file(log)
         .text()
         .catch(() => "");
-      if (notice.includes('"command":"send"')) break;
-      await Bun.sleep(50);
-    }
+      return notice.includes('"command":"send"');
+    });
     expect(notice).toContain('"command":"send"');
     expect(notice).not.toContain("reaped ");
     expect(notice).not.toContain("could not stop pids");

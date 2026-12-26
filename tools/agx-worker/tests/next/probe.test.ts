@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { onPath } from "@agx/shared/system.ts";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
@@ -222,16 +223,10 @@ test("timeout kills a fake vendor descendant holding output pipes", async () => 
   expect(report.outcome).toBe("timeout");
   const pid = Number(readFileSync(env.PROBE_PID, "utf8"));
   // A killed child can briefly remain a zombie until its parent is reaped.
-  let dead = false;
-  for (let i = 0; i < 20; i++) {
+  await waitUntil(`process ${pid} is dead`, () => {
     const state = onPath(`/proc/${pid}/stat`, () =>
       readFileSync(`/proc/${pid}/stat`, "utf8"),
     );
-    if (state.isErr() || state.value.includes(") Z ")) {
-      dead = true;
-      break;
-    }
-    await Bun.sleep(10);
-  }
-  expect(dead).toBe(true);
+    return state.isErr() || state.value.includes(") Z ");
+  });
 });

@@ -169,3 +169,15 @@ test("a question that GitHub does not answer is asked again; a long silence is r
     ),
   ).toContain("cannot read the test runs");
 });
+
+test("a run that is listed and has no jobs yet is waited for", async () => {
+  const github = world([both("success")], []);
+  let looked = 0;
+  const queued = (command: string[]): string => {
+    if (command.join(" ").startsWith("gh run view") && ++looked === 1)
+      return '{"jobs":[]}';
+    return github(command);
+  };
+  expect(await untestedReasonOf("alpha", queued, quick)).toBeUndefined();
+  expect(looked).toBeGreaterThan(1);
+});

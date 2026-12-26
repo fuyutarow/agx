@@ -88,7 +88,9 @@ function verdictOf(system: string, runs: Job[][]): Verdict {
   const parts = runs
     .map((jobs) => jobs.filter((job) => job.name.startsWith(system)))
     .filter((jobs) => jobs.length > 0);
-  if (parts.length === 0) return "none";
+  // A run that waits for an older one to end is listed without jobs.
+  if (parts.length === 0)
+    return runs.some((jobs) => jobs.length === 0) ? "going" : "none";
   if (parts.some((jobs) => jobs.every((job) => job.conclusion === "success")))
     return "passed";
   return parts.some((jobs) => jobs.some((job) => job.status !== "completed"))

@@ -1,4 +1,5 @@
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { ReapResult } from "#src/next/reap.ts";
 import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -170,13 +171,12 @@ test.if(process.platform === "linux")(
     });
     expect(ended?.reaped).toStrictEqual(report.reaped);
     expect(report.survivors).toStrictEqual([]);
-    for (let i = 0; i < 100; i++) {
+    await waitUntil("the notice names what was reaped", async () => {
       const text = await Bun.file(log)
         .text()
         .catch(() => "");
-      if (text.includes("reaped 1 processes")) break;
-      await Bun.sleep(50);
-    }
+      return text.includes("reaped 1 processes");
+    });
     expect(await readFile(log, "utf8")).toContain("reaped 1 processes");
     expect(
       await Bun.file(`/proc/${pid}/environ`)

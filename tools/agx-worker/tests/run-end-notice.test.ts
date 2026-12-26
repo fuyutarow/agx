@@ -4,6 +4,7 @@ import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { EndNoticeRequest } from "#src/next/end-notice.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
@@ -360,13 +361,12 @@ test("a bare Claude dispatcher is qualified for a real run end notice", async ()
     ]);
     expect(exit, stdout + stderr).toBe(0);
     let log = "";
-    for (let i = 0; i < 100; i++) {
+    await waitUntil("the notice is sent", async () => {
       log = await Bun.file(sent)
         .text()
         .catch(() => "");
-      if (log.includes('"command":"send"')) break;
-      await Bun.sleep(50);
-    }
+      return log.includes('"command":"send"');
+    });
     expect(log).toContain(
       '"agent":"claude-code","session":"bare-claude-session"',
     );
