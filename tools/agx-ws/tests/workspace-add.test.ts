@@ -23,7 +23,6 @@ import {
   seq,
   repo,
   wsDir,
-  listing,
 } from "#tests/workspace-fixture.ts";
 
 describe("agx ws add", () => {
@@ -442,34 +441,6 @@ describe("agx ws add", () => {
     expect(existsSync(join(dir, ".jj"))).toBe(true);
     expect(await Bun.file(join(dir, "ready.out")).text()).toContain("done");
     expect((await jj(["workspace", "list"], path)).out).toContain("ws_alpha");
-  });
-
-  test("add and dry-run leave verdict publication to real gc outside the repository and workspace directory", async () => {
-    const path = await repo('trunk = "main"\n');
-    const state = join(scratch, "explicit-verdict-state");
-    const env = baseEnv({ AGX_STATE_DIR: state });
-    const verdictPath = join(state, "workspace-verdicts.json");
-    const before = listing(dirname(path));
-    const added = await ws(["add", "s1"], path, env);
-    expect(added.code, added.err).toBe(0);
-    expect(listing(join(dirname(path), "proj.ws"))).toStrictEqual(["ws_s1"]);
-    expect(
-      listing(dirname(path)).filter((n) => !before.includes(n)),
-    ).toStrictEqual(["proj.ws"]);
-    expect(await Bun.file(verdictPath).exists()).toBe(false);
-    const observed = await ws(["gc", "--dry-run"], path, env);
-    expect(observed.code, observed.err).toBe(0);
-    expect(await Bun.file(verdictPath).exists()).toBe(false);
-    const collected = await ws(["gc", "--apply"], path, env);
-    expect(collected.code, collected.err).toBe(0);
-    expect(await Bun.file(verdictPath).exists()).toBe(true);
-    const observation = jsonOf(
-      z.object({ fleetComplete: z.boolean() }),
-    ).safeParse(await Bun.file(verdictPath).text());
-    expect(observation).toMatchObject({
-      success: true,
-      data: { fleetComplete: false },
-    });
   });
 
   test("WS-ADD-HANG: mise exits with retained pipes, then add returns the readiness status", async () => {

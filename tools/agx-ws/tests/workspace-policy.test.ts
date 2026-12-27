@@ -9,7 +9,6 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { mkdir, chmod, unlink, symlink } from "node:fs/promises";
-import { jsonOf, z } from "@agx/shared/zod.ts";
 import { untrackedContent } from "#src/workspace.ts";
 import {
   scratch,
@@ -25,7 +24,6 @@ import {
   wsDir,
   brokenFixture,
 } from "#tests/workspace-fixture.ts";
-import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const writeL2 = async (path: string, name: string, policy: string) => {
   const directory = join(scratch, "config", "agx", "repos");
@@ -367,7 +365,7 @@ describe("workspace contract: trunk marker", () => {
   });
 });
 
-describe("AGX-GC-UNTRACKED-KEEP-1024", () => {
+describe("untracked content", () => {
   test("counts every entry, samples five paths and refuses expired inventories", async () => {
     const path = await repo('trunk = "main"\n');
     for (let index = 0; index < 7; index++)
@@ -382,109 +380,12 @@ describe("AGX-GC-UNTRACKED-KEEP-1024", () => {
   });
 
   // Only node_modules and declared regenerable paths do not retain a workspace; an ignored file can be the only copy.
-  for (const [artifact, declaration, kept] of [
-    [".state/plan.json", "", true],
-    ["loose.txt", "", true],
-    ["nested/node_modules/pkg/index.js", "", false],
-    ["cache/build.bin", 'regenerable = ["cache/"]\n', false],
-    ["cache-other/live.json", 'regenerable = ["cache"]\n', true],
-  ] as const) {
-    test(`${artifact}: dry and real GC preserve only non-regenerable content`, async () => {
-      const path = await repo(`trunk = "main"\n${declaration}`);
-      setRecords([]);
-      expect((await ws(["add", "inventory"], path)).code).toBe(0);
-      const dir = wsDir(path, "inventory");
-      // Ignore the artifact without creating a tracked diff in the workspace.
-      await Bun.write(
-        join(dir, ".gitignore"),
-        artifact === "loose.txt" || artifact === "cache-other/live.json"
-          ? "# keep loose.txt untracked\n"
-          : `${artifact.split("/")[0]}\n`,
-      );
-      await jj(["commit", "-m", "ignore"], dir);
-      await jj(["bookmark", "set", "main", "-r", "@-"], dir);
-      await Bun.write(join(dir, artifact), "live artifact\n");
-      for (const dry of [true, false]) {
-        const result = await ws(
-          [
-            "gc",
-            "--include-unrecorded",
-            ...(dry ? ["--dry-run"] : ["--apply"]),
-          ],
-          path,
-        );
-        expect(result.code, result.err).toBe(0);
-        if (kept) {
-          expect(result.out).toContain("\tkeep\t");
-          expect(result.out).toMatch(
-            new RegExp(
-              `(?:untracked|ignored) content: 1 files \\(${RegExp.escape(artifact)}`,
-              "u",
-            ),
-          );
-        } else expect(result.out).toContain("\tremovable\t");
-      }
-      expect(existsSync(dir)).toBe(kept);
-    });
-  }
-
-  test("inventory does not invoke per-workspace jj file list", async () => {
-    const path = await repo('trunk = "main"\n');
-    setRecords([]);
-    expect((await ws(["add", "inventory-error"], path)).code).toBe(0);
-    const realJj = Bun.which("jj");
-    const errorBin = join(scratch, "inventory-error-bin");
-    mkdirSync(errorBin);
-    const trace = join(scratch, "inventory-error-trace");
-    const fake = join(errorBin, "jj");
-    await Bun.write(
-      fake,
-      `#!/usr/bin/env bun\nconst args = process.argv.slice(2); const perWorkspaceInventory = process.cwd() !== ${JSON.stringify(path)} && args.includes("list") && args.includes("file"); if (perWorkspaceInventory) { await Bun.write(${JSON.stringify(trace)}, "called"); process.stderr.write("unexpected per-workspace inventory"); process.exit(1); } const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], { stdin: "ignore", stdout: "inherit", stderr: "inherit" }); process.exitCode = await child.exited;\n`,
-    );
-    chmodSync(fake, 0o755);
-    const result = await ws(
-      ["gc", "--include-unrecorded", "--dry-run", "--json"],
-      path,
-      baseEnv({ PATH: `${errorBin}:${bin}:${process.env["PATH"]}` }),
-    );
-    expect(result.code, result.err + result.out).toBe(0);
-    expect(result.out).toContain('"removable"');
-    expect(result.out).toContain('"complete":true');
-    expect(await Bun.file(trace).exists()).toBe(false);
-    expect(existsSync(wsDir(path, "inventory-error"))).toBe(true);
-  });
-
-  test("a delayed per-workspace inventory call cannot delay the aggregate walk", async () => {
-    const path = await repo('trunk = "main"\n');
-    setRecords([]);
-    expect((await ws(["add", "inventory-timeout"], path)).code).toBe(0);
-    const realJj = Bun.which("jj");
-    const slowBin = join(scratch, "inventory-slow-bin");
-    mkdirSync(slowBin);
-    const trace = join(scratch, "inventory-slow-trace");
-    const fake = join(slowBin, "jj");
-    await Bun.write(
-      fake,
-      `#!/usr/bin/env bun\nconst args = process.argv.slice(2); const perWorkspaceInventory = process.cwd() !== ${JSON.stringify(path)} && args.includes("list") && args.includes("file"); if (perWorkspaceInventory) { await Bun.write(${JSON.stringify(trace)}, "called"); await Bun.sleep(1250); } const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], { stdin: "ignore", stdout: "inherit", stderr: "inherit" }); process.exitCode = await child.exited;\n`,
-    );
-    chmodSync(fake, 0o755);
-    const env = baseEnv({ PATH: `${slowBin}:${bin}:${process.env["PATH"]}` });
-    const completed = await ws(
-      ["gc", "--include-unrecorded", "--dry-run", "--inventory-seconds", "1"],
-      path,
-      env,
-    );
-    expect(completed.code, completed.err).toBe(0);
-    expect(completed.out).toContain("\tremovable\t");
-    expect(await Bun.file(trace).exists()).toBe(false);
-    expect(existsSync(wsDir(path, "inventory-timeout"))).toBe(true);
-  });
 });
 
 describe("ws contract: shared agx.toml [ws] policy", () => {
   for (const source of ["L1", "L2 ready override and keep union"]) {
     // Both policy cases measured over 5 seconds across workspace subprocesses.
-    test(`${source}: add, rm, gc and doctor use the shared policy`, async () => {
+    test(`${source}: add and rm use the shared policy`, async () => {
       const l1 =
         source === "L1"
           ? 'trunk = "main"\nready = ["printf chosen-ready"]\nkeep = ["ws_safe"]\n'
@@ -514,40 +415,7 @@ describe("ws contract: shared agx.toml [ws] policy", () => {
       const refused = await ws(["rm", "safe"], safe);
       expect(refused.code, refused.err).toBe(1);
       expect(refused.err).toContain("is kept by [ws].keep");
-      const dry = await ws(["gc", "--dry-run", "--include-unrecorded"], safe);
-      expect(dry.code, dry.err).toBe(0);
-      expect(dry.out).toContain(`${safe}\tws\tkeep\t`);
-
-      const safeGit = join(safe, ".git");
-      await Bun.write(safeGit, `gitdir: ${join(path, ".git")}\n`);
-      const inventory = `import { doctorInventory } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-ws/src/doctor.ts"))}; console.log(JSON.stringify((await doctorInventory()).unwrapOr(null)));`;
-      const doctor = await run(
-        ["bun", "-e", inventory],
-        safe,
-        baseEnv({ AGX_REPOS_ROOT: join(dirname(path), "proj.ws") }),
-      );
-      expect(doctor.code, doctor.err).toBe(0);
-      expect(doctor.out).toContain('"name":"ws_safe"');
-      expect(doctor.out).toContain('"verdict":"kept"');
-      await unlink(safeGit);
-
-      // The spare only supplies a removable GC fixture; safe already tests ws add and ready.
-      const spare = await jj(
-        ["workspace", "add", "--name", "ws_spare", wsDir(path, "spare")],
-        path,
-      );
-      expect(spare.code, spare.err).toBe(0);
-      const collected = await ws(
-        ["gc", "--apply", "--include-unrecorded"],
-        safe,
-      );
-      expect(collected.code, collected.err + collected.out).toBe(0);
-      expect(collected.out).toContain(`${safe}\tws\tkeep\t`);
-      expect(collected.out).toContain(
-        `${wsDir(path, "spare")}\tws\tremovable\t`,
-      );
       expect(existsSync(safe)).toBe(true);
-      expect(existsSync(wsDir(path, "spare"))).toBe(false);
     });
   }
 
@@ -570,23 +438,15 @@ describe("ws contract: shared agx.toml [ws] policy", () => {
     for (const args of [
       ["add", "other"],
       ["rm", "safe"],
-      ["gc", "--apply", "--include-unrecorded"],
     ]) {
       const result = await ws(args, path);
       expect(result.code, result.err).toBe(1);
       expect(result.err).toContain(policyPath);
     }
-    const safeGit = join(wsDir(path, "safe"), ".git");
-    await Bun.write(safeGit, `gitdir: ${join(path, ".git")}\n`);
-    const doctor = await ws(
-      ["doctor"],
-      path,
-      baseEnv({ AGX_REPOS_ROOT: join(dirname(path), "proj.ws") }),
-    );
+    const doctor = await ws(["doctor"], path);
     expect(doctor.code, doctor.err).toBe(1);
     expect(doctor.err).toContain(policyPath);
     expect(existsSync(wsDir(path, "safe"))).toBe(true);
-    await unlink(safeGit);
   });
 });
 
@@ -642,6 +502,8 @@ test("ws contract: ws add names the policy revision and an uncommitted agx.toml"
 test("config contract: printed .ws.toml migration is accepted", async () => {
   const path = await repo('trunk = "main"\nkeep = ["ws_safe"]\n');
   expect((await ws(["add", "safe"], path)).code).toBe(0);
+  // Registered, so that doctor reads this repository too.
+  await writeL2(path, `migration-${path.split("/").at(-2)}`, "");
   const legacy =
     'ready = ["printf old-ready"]\ntrunk = "main"\nkeep = ["ws_safe"]\nregenerable = ["build/generated"]\n';
   await Bun.write(join(path, ".ws.toml"), legacy);
@@ -658,7 +520,7 @@ test("config contract: printed .ws.toml migration is accepted", async () => {
     ["add", "blocked"],
     ["refresh", "safe"],
     ["rm", "safe"],
-    ["gc", "--dry-run", "--repo", path],
+    ["rm", "safe", "--repo", path],
   ];
   for (const args of commands) {
     const result = await ws(args, path);
@@ -668,11 +530,7 @@ test("config contract: printed .ws.toml migration is accepted", async () => {
   }
   const safeGit = join(wsDir(path, "safe"), ".git");
   await Bun.write(safeGit, `gitdir: ${join(path, ".git")}\n`);
-  const doctor = await ws(
-    ["doctor"],
-    path,
-    baseEnv({ AGX_REPOS_ROOT: join(dirname(path), "proj.ws") }),
-  );
+  const doctor = await ws(["doctor"], path);
   expect(doctor.code, doctor.err).toBe(2);
   expect(doctor.out).toBe("");
   expect(doctor.err).toBe(expected);
@@ -688,42 +546,9 @@ test("config contract: printed .ws.toml migration is accepted", async () => {
   expect(commit.code, commit.err).toBe(0);
   const bookmark = await jj(["bookmark", "set", "main", "-r", "@-"], path);
   expect(bookmark.code, bookmark.err).toBe(0);
-  const migrated = await ws(["gc", "--dry-run", "--repo", path], path);
-  expect(migrated.code, migrated.err).toBe(0);
-});
-
-test("config contract: gc names committed revision when working copy differs", async () => {
-  const path = await repo('trunk = "main"\n');
-  const configPath = join(path, "agx.toml");
-  const committed = '[ws]\ntrunk = "main"\n';
-  await Bun.write(configPath, committed);
-  const commit = await jj(["commit", "-m", "Commit schema-less policy"], path);
-  expect(commit.code, commit.err).toBe(0);
-  const bookmark = await jj(["bookmark", "set", "main", "-r", "@-"], path);
-  expect(bookmark.code, bookmark.err).toBe(0);
-
-  await Bun.write(configPath, `schema = 1\n${committed}`);
-  const identity = await jj(
-    [
-      "log",
-      "--no-graph",
-      "-r",
-      "trunk()",
-      "-T",
-      'bookmarks.join(", ") ++ " " ++ commit_id.short(8)',
-    ],
-    path,
-  );
-  expect(identity.code, identity.err).toBe(0);
-  expect(identity.out.trim()).toMatch(/^main [a-f0-9]{8}$/u);
-
-  const result = await ws(["gc", "--dry-run", "--repo", path], path);
-  expect(result.code, result.err).toBe(1);
-  expect(result.out).toBe("");
-  expect(result.err).toContain(`agx.toml at ${identity.out.trim()}`);
-  expect(result.err).toContain("working copy differs from this revision");
-  expect(result.err).toContain("working copy policy is not read");
-  expect(result.err).toContain("missing required schema; expected schema = 1");
+  const migrated = await ws(["rm", "safe", "--repo", path], path);
+  // The committed policy is read: its keep list protects the workspace.
+  expect(migrated.err).toContain("is kept by [ws].keep");
 });
 
 test("ws contract: an older jj is refused before any call with the required version", async () => {
@@ -745,7 +570,7 @@ test("ws contract: an older jj is refused before any call with the required vers
   await Bun.write(configPath, `schema = 1\nroot = ${JSON.stringify(path)}\n`);
   localPolicyFiles.push(configPath);
   const result = await ws(
-    ["gc", "--all", "--dry-run"],
+    ["rm", "safe"],
     path,
     baseEnv({ PATH: `${fakeBin}:${bin}:${process.env["PATH"]}` }),
   );
@@ -762,69 +587,4 @@ test("ws contract: an older jj is refused before any call with the required vers
       .filter((line) => line === "--version"),
   ).toHaveLength(1);
   expect(calls).not.toMatch(/(?:^|\s)-T(?:\s|$)/u);
-});
-
-test("ws contract: gc --all reports one refused row and continues", async () => {
-  const legacyRepo = await repo('trunk = "main"\n');
-  const normalRepo = await repo('trunk = "main"\n');
-  await Bun.write(join(legacyRepo, ".ws.toml"), 'trunk = "main"\n');
-
-  const directory = join(scratch, "config", "agx", "repos");
-  await mkdir(directory, { recursive: true });
-  for (const [name, root] of [
-    ["legacy", legacyRepo],
-    ["normal", normalRepo],
-  ]) {
-    const configPath = join(directory, `${name}.toml`);
-    await Bun.write(configPath, `schema = 1\nroot = ${JSON.stringify(root)}\n`);
-    localPolicyFiles.push(configPath);
-  }
-
-  setRecords([]);
-  const result = await ws(
-    [
-      "gc",
-      "--all",
-      "--dry-run",
-      "--include-unrecorded",
-      "--grace-minutes",
-      "0",
-      "--json",
-    ],
-    normalRepo,
-    baseEnv({ AGX_STATE_DIR: join(scratch, "gc-all-state") }),
-  );
-  expect(result.code, result.err).toBe(2);
-  const roots = [legacyRepo, normalRepo].map((root) =>
-    root.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
-  );
-  const progress = new RegExp(
-    `^gc --all (?:start (?:${roots.join("|")})|end (?:${roots.join("|")}) elapsed=\\d+\\.\\d{3}s (?:rows=\\d+(?: failure=incomplete)?|failure=(?:refused|unreachable|FAILED)))\\n`,
-    "gmu",
-  );
-  expect(result.err.replaceAll(progress, ""), result.out).toBe("");
-  expect(`${result.err}unexpected stderr\n`.replaceAll(progress, "")).toBe(
-    "unexpected stderr\n",
-  );
-  const parsed = jsonOf(
-    z.object({
-      rows: z.array(z.array(z.string())),
-      refused: z.array(z.string()),
-      complete: z.boolean(),
-      repositories: z.array(z.object({ root: z.string(), status: z.string() })),
-    }),
-  ).safeParse(result.out);
-  expect(parsed.success, result.out).toBe(true);
-  if (!parsed.success) return;
-  expect(parsed.data.refused).toStrictEqual([legacyRepo]);
-  expect(parsed.data.complete).toBe(false);
-  expect(
-    parsed.data.rows.filter(
-      (row) =>
-        row[0] === legacyRepo && row[1] === "repo" && row[2] === "refused",
-    ),
-  ).toHaveLength(1);
-  expect(
-    parsed.data.repositories.find((row) => row.root === normalRepo)?.status,
-  ).toBe("complete");
 });

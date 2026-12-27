@@ -68,7 +68,7 @@ member stderr belongs to the collecting caller.
 | `lost`         | Count whose finding is exactly `lost`, also included in total and kinds.                                                                                             |
 | `complete`     | Latest completed refresh collected valid observations and published successfully. False for a failed request even when cached findings are available.                |
 | `captured_at`  | Unix epoch milliseconds when the displayed findings were collected. A failed refresh does not advance the last-good observation time.                                |
-| `sources`      | Size, inode, device and modification time of the run records and of the workspace verdicts, taken before the collection began; null for a missing file.              |
+| `sources`      | Size, inode, device and modification time of the run records, taken before the collection began; null for a missing file.                                            |
 | `members`      | Three member objects described below; on collection failure these describe the attempted collection, including when findings are cached.                             |
 | `stale`        | Always present. True on refresh failure; status also marks observations stale at age 60000 ms or when `sources` no longer describes the files.                       |
 | `error`        | Always present. Null on success, otherwise a diagnostic string for collection, deadline, publication or coordination failure. Text is diagnostic, not a stable enum. |

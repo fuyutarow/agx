@@ -667,7 +667,6 @@ export async function add(
       });
     },
   );
-  // Verdict inventory belongs to explicit gc, never the latency path of one creation.
   return result;
 }
 

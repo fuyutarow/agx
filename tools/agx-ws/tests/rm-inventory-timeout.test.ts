@@ -9,11 +9,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const scratch = mkdtempSync(join(tmpdir(), "agx-gc-timeout-"));
+const scratch = mkdtempSync(join(tmpdir(), "agx-rm-timeout-"));
 const jj = Bun.which("jj") ?? "jj";
 const cli = join(REPO_ROOT, "tools/agx-ws/src/ws.ts");
 const repo = join(scratch, "project");
@@ -88,50 +87,6 @@ async function setupOnce() {
 }
 
 const sharedRoot = await setupOnce();
-
-test("gc keeps timed-out inventory unknown while reporting a broken working copy", async () => {
-  const root = sharedRoot;
-  const slow = join(root, "slow");
-  const broken = join(root, "broken");
-  rmSync(join(broken, ".jj", "working_copy"), { recursive: true });
-  // Advance only the clock of the tracked-file comparison, which an untracked file would make needless, so the timeout is
-  // independent of host speed.
-  const wrapper = join(scratch, "clock.ts");
-  writeFileSync(
-    wrapper,
-    `const now = performance.now.bind(performance);\nObject.defineProperty(performance, "now", { value: () => { const stack = new Error().stack ?? ""; return now() + (stack.includes("timedOut") ? 2000 : 0); } });\nawait import(${JSON.stringify(cli)});\n`,
-  );
-  const result = await run([
-    "bun",
-    wrapper,
-    "gc",
-    "--apply",
-    "--include-unrecorded",
-    "--grace-minutes",
-    "0",
-    "--inventory-seconds",
-    "1",
-    "--json",
-    "--repo",
-    repo,
-  ]);
-  const parsed = jsonOf(
-    z.object({
-      rows: z.array(z.array(z.string())),
-      counts: z.object({ kept: z.object({ broken: z.number() }) }),
-    }),
-  ).safeParse(result.out);
-  expect(parsed.success, `${result.err}\n${result.out}`).toBe(true);
-  if (!parsed.success) return;
-  const slowRow = parsed.data.rows.find((row) => row[0] === slow);
-  const brokenRow = parsed.data.rows.find((row) => row[0] === broken);
-  expect(slowRow?.[2], JSON.stringify(slowRow)).toBe("unknown");
-  expect(slowRow?.[5]).toContain("inventory timed out");
-  expect(existsSync(slow)).toBe(true);
-  expect(brokenRow?.[2]).toBe("broken");
-  expect(parsed.data.counts.kept.broken).toBe(1);
-  expect(result.code).toBe(1);
-});
 
 test("rm allows a slow inventory, refuses untracked content, and explains timeouts", async () => {
   const root = sharedRoot;

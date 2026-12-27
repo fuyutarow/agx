@@ -1,5 +1,5 @@
 // Store mutations share dir-lock with other tools. Foreground ws commands advertise intent
-// outside the lock so releasing it cannot let another gc removal jump ahead of a waiter.
+// outside the lock so releasing it cannot let another removal jump ahead of a waiter.
 import { Result } from "better-result";
 import {
   errorMessage,

@@ -1,5 +1,4 @@
-// Run-workspace lifecycle: add, rm, gc. Repository policy comes from shared agx.toml config.
-// Explicit GC observations publish the owner-written verdict inventory for small-file readers.
+// Run-workspace lifecycle: add, rm, store. Repository policy comes from shared agx.toml config.
 // Store locks and foreground waiter markers are transient and removed on completion.
 import { Result } from "better-result";
 import {
@@ -9,9 +8,8 @@ import {
   type PathError,
   PathMissing,
 } from "@agx/shared/system.ts";
-import { refuse, type WorkspaceError, LegacyConfigFound } from "#src/errors.ts";
+import { refuse, type WorkspaceError } from "#src/errors.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { AsyncLocalStorage } from "node:async_hooks";
 import {
   accessSync,
   lstatSync,
@@ -24,7 +22,6 @@ import {
 } from "node:fs";
 import {
   readFile,
-  open,
   realpath,
   rename,
   writeFile,
@@ -40,24 +37,16 @@ import {
   chmod,
 } from "node:fs/promises";
 import { homedir, hostname, tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { listAgxRepos } from "@agx/shared/agx-config.ts";
 import { resolveAgxBinary } from "@agx/shared/path-dispatch.ts";
-import { acquire, pidAlive } from "@agx/shared/dir-lock.ts";
+import { pidAlive } from "@agx/shared/dir-lock.ts";
 import { stateDir } from "#src/state-dir.ts";
 import { xdgStateHome } from "@agx/shared/state-dir.ts";
-import {
-  opStoreSize,
-  orderGcCandidates,
-  readGcOrder,
-  writeGcOrder,
-} from "#src/gc-order.ts";
-import { indexedWorkspaces } from "#src/workspace-index.ts";
 import { jsonOf, jsonText, z } from "@agx/shared/zod.ts";
 import { jjWorkspace, refLocks } from "#src/jj-workspace.ts";
 import { withWorkspaceLock } from "#src/lock.ts";
 import { runStep } from "#src/subprocess.ts";
-import { requireJjTemplateVersion } from "@agx/shared/jj-version.ts";
 import {
   CONFIG_FILE,
   readConfig,
@@ -68,9 +57,7 @@ import {
 
 for (const retired of ["AGX_DOCTOR_HOME", "AGX_DOCTOR_WORKSPACE"]) {
   if (process.env[retired] !== undefined) {
-    process.stderr.write(
-      `agx-ws: ${retired} is retired; unset it and use AGX_REPOS_ROOT instead\n`,
-    );
+    process.stderr.write(`agx-ws: ${retired} is retired; unset it\n`);
     process.exit(2);
   }
 }
@@ -96,7 +83,6 @@ const LEGACY_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/u;
 const TERMINAL_STATES = new Set(["ended", "orphaned"]);
 
 export type Ran = { code: number; out: string; err: string };
-const gcEnvironment = new AsyncLocalStorage<NodeJS.ProcessEnv>();
 
 export async function exec(
   cmd: string[],
@@ -105,7 +91,7 @@ export async function exec(
   timeoutMs?: number,
 ): Promise<Result<Ran, WorkspaceError>> {
   const ran = await runStep(cmd, cwd, {
-    env: { ...gcEnvironment.getStore(), ...env },
+    env: { ...env },
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
   });
   return ran.isOk()
@@ -392,7 +378,7 @@ export type Graveyard = { path: string };
 export async function checkGraveyard(): Promise<
   Result<Graveyard, WorkspaceError>
 > {
-  const env = gcEnvironment.getStore() ?? process.env;
+  const env = process.env;
   const data = env["XDG_DATA_HOME"] ?? join(homedir(), ".local", "share");
   const path =
     env["RIP_GRAVEYARD"] ?? env["GRAVEYARD"] ?? join(data, "graveyard");
@@ -812,34 +798,6 @@ export async function deleteTombstone(
   return Result.ok(undefined);
 }
 
-/** Hold land's own lock through the forget and tombstone rename. */
-async function collectWorkspace(
-  repo: Repo,
-  ws: Workspace,
-  abandon = false,
-): Promise<Result<TombstonedWorkspace, WorkspaceError>> {
-  const state = landState(ws);
-  if (state === undefined)
-    return forgetAndTombstone(repo, ws.name, ws.dir, { abandon });
-  const release = await acquire(
-    join(state, "land.lock"),
-    {
-      pid: process.pid,
-      host: hostname(),
-      what: "agx ws gc land-temp",
-      since: Temporal.Now.instant().toString(),
-    },
-    { waitMs: 0 },
-  );
-  if (typeof release !== "function")
-    return refuse("land lock acquired by another process; checkout retained");
-  const result = await onPathAsync(ws.dir, async () =>
-    forgetAndTombstone(repo, ws.name, ws.dir),
-  );
-  release();
-  return result.isOk() ? result.value : refuse(result.error.message);
-}
-
 const LandRecord = z.object({
   workspace: z.string(),
   change: z.string(),
@@ -852,7 +810,7 @@ function landRecordPath(repo: Repo, dir: string): string {
   const key = createHash("sha256")
     .update(repo.backing + "\0" + dir)
     .digest("hex");
-  return join(stateDir(gcEnvironment.getStore()), "ws-landed", key + ".json");
+  return join(stateDir(), "ws-landed", key + ".json");
 }
 
 async function reachableFromTrunk(
@@ -1142,28 +1100,15 @@ export async function remove(options: {
       if (removalCheck.isErr()) return removalCheck;
       const trunk = await landingTrunk(repo.value, cfg.value);
       if (trunk.isErr()) return trunk;
-      const graph = await gcCommitGraph(repo.value, trunk.value.commit);
+      const graph = await commitGraph(repo.value, trunk.value.commit);
       if (graph.isErr()) return graph;
-      const decision = await classifyGc(
+      const decision = await judgeRemoval(
         repo.value,
         cfg.value,
         current,
-        "ws",
         records.value,
         graph.value,
-        undefined,
         trunk.value.commit,
-        {
-          repo: repo.value.backing,
-          dryRun: true,
-          includeUnrecorded: true,
-          graceMinutes: 0,
-          inventorySeconds: 60,
-          byName: true,
-        },
-        undefined,
-        undefined,
-        trunk.value.ref,
       );
       if (decision.collect) await reportIgnored(current, cfg.value);
       if (!decision.collect && decision.reason.startsWith("unlanded change ")) {
@@ -1343,7 +1288,7 @@ async function removeIncompleteCheckout(
   const saved = await saveBrokenPatch(repo, cfg, name, dir);
   if (saved.isOk()) process.stderr.write(`ws: saved patch ${saved.value}\n`);
   else {
-    const destination = join(stateDir(gcEnvironment.getStore()), "ws-rm");
+    const destination = join(stateDir(), "ws-rm");
     const note = await onPathAsync(destination, async () => {
       await mkdir(destination, { recursive: true });
       const path = join(
@@ -1548,7 +1493,7 @@ async function buildBrokenPatch(
   if (diff.value.code !== 0 && diff.value.code !== 1)
     return refuse(diff.value.err);
   return onPathAsync(dir, async () => {
-    const destination = join(stateDir(gcEnvironment.getStore()), "ws-rm");
+    const destination = join(stateDir(), "ws-rm");
     await mkdir(destination, { recursive: true });
     const path = join(
       destination,
@@ -1803,7 +1748,7 @@ export async function agxRecords(
   if (
     agx === "agx" &&
     Bun.which("agx", {
-      PATH: gcEnvironment.getStore()?.["PATH"] ?? process.env["PATH"] ?? "",
+      PATH: process.env["PATH"] ?? "",
     }) === null
   )
     return refuse("agx is not on PATH: mise run deps");
@@ -1922,28 +1867,6 @@ function foldersAbove(
   }
 }
 
-export type GcOptions = {
-  repo: string;
-  env?: NodeJS.ProcessEnv;
-  dryRun: boolean;
-  includeUnrecorded: boolean;
-  graceMinutes?: number;
-  inventorySeconds?: number;
-  inventoryBudgetSeconds?: number;
-  repoBudgetSeconds?: number;
-  allBudgetSeconds?: number;
-  abandoned?: boolean;
-  /** A person named this workspace: its ignored files are reported to them and are no reason to refuse. */
-  byName?: true;
-  /** Nested all-repository inventories retain their historical main-row omission. */
-  includeMain?: boolean;
-  journal?: {
-    signal?: "SIGTERM" | "SIGINT";
-    removed: number;
-    remaining: number;
-  };
-};
-
 export type Workspace = {
   name: string;
   dir: string;
@@ -2003,22 +1926,16 @@ const JjCommitSchema = z.object({
   changedPaths: z.string(),
 });
 export type Classification = {
-  verdict: string;
-  change: string;
-  age: string;
   reason: string;
   collect: boolean;
-  abandon?: boolean;
 };
 
-const gcGraceMinutes = (options: GcOptions): number =>
-  options.graceMinutes ?? 30;
-const gcInventoryTimeoutMs = (options: GcOptions): number =>
-  (options.inventorySeconds ?? 10) * 1000;
+/** How long `rm` may spend listing the files of one workspace. */
+const INVENTORY_TIMEOUT_MS = 60_000;
 const PRESERVED_RESULT_BYTES_MAX = 16 * 1024 * 1024;
 
 export function landState(ws: Workspace): string | undefined {
-  const root = realOr(join(stateDir(gcEnvironment.getStore()), "land"));
+  const root = realOr(join(stateDir(), "land"));
   const dir = realOr(ws.dir);
   const state = dirname(dir);
   return basename(dir) === "workspace" && dirname(state) === root
@@ -2184,12 +2101,6 @@ function parseJjTreeFiles(
   return Result.ok(files);
 }
 
-type GcTrace = {
-  inventoryMs: number;
-  inventoryCount: number;
-  comparisonMs: number;
-};
-
 /** Commits jj could not render; each maps to jj's raw message (truncated). */
 export type CommitGraph = Map<string, JjCommit> & {
   unreadable: Map<string, string>;
@@ -2243,7 +2154,7 @@ async function commitFiles(
  * Parses one `commit_id<TAB>json` row per line. jj renders `<Error: ...>` in place of the json
  * value when a commit cannot be read; that marks only this commit unreadable, not the whole graph.
  */
-export function parseGcCommitRows(
+export function parseCommitRows(
   output: string,
 ): Result<CommitGraph, WorkspaceError> {
   const graph = emptyCommitGraph();
@@ -2281,10 +2192,9 @@ export function parseGcCommitRows(
   return Result.ok(graph);
 }
 
-async function gcCommitGraph(
+async function commitGraph(
   repo: Repo,
   trunk: string | null,
-  trace?: (step: string, ms: number) => void,
 ): Promise<Result<CommitGraph, WorkspaceError>> {
   const trunkTest =
     trunk === null
@@ -2299,17 +2209,13 @@ async function gcCommitGraph(
     ', "remote" => self.contained_in("::remote_bookmarks()"), "remoteBookmarks" => stringify(self.remote_bookmarks().map(|bookmark| if(bookmark.remote(), stringify(bookmark.name()) ++ "@" ++ stringify(bookmark.remote()), stringify(bookmark.name()))).join(",")), "changedPaths" => stringify(' +
     changedPathsTest +
     ')}) ++ "\\n"';
-  const graphStart = performance.now();
   const output = await jjOut(
     ["-R", repo.backing, "log", "--no-graph", "-r", revisions, "-T", template],
     repo.backing,
     true,
   );
-  trace?.("aggregate jj graph generation", performance.now() - graphStart);
   if (output.isErr()) return output;
-  const parseStart = performance.now();
-  const commits = parseGcCommitRows(output.value);
-  trace?.("graph parsing", performance.now() - parseStart);
+  const commits = parseCommitRows(output.value);
   return commits;
 }
 
@@ -2421,18 +2327,6 @@ export function protectedWorkspace(
   ws: Pick<Workspace, "name" | "dir">,
 ): boolean {
   return keepEntries(repo, cfg, ws).length > 0;
-}
-
-/** Compare every tracked file on disk with the saved working-copy commit without taking a jj snapshot. */
-export async function workingCopyDifference(
-  dir: string,
-): Promise<string | undefined> {
-  const files = await filesOfCommit(dir, "@");
-  if (files.isErr())
-    return `unknown: cannot list working-copy files: ${files.error.message}`;
-  const difference = await trackedDifferenceOf(dir, [...files.value]);
-  if (difference === undefined) return undefined;
-  return `${difference.startsWith("cannot ") ? "unknown" : "yes"}: ${difference}`;
 }
 
 /** Freeze one real trunk commit for the whole repo; root is not a usable integration branch. */
@@ -3039,48 +2933,34 @@ export async function foreignReason(
     : `workspace metadata is invalid: checkout does not identify ${ws.name}`;
 }
 
-async function classifyGc(
+const kept = (reason: string): Classification => ({
+  reason,
+  collect: false,
+});
+
+async function judgeRemoval(
   repo: Repo,
   cfg: Config,
   ws: Workspace,
-  kind: string,
   records: RunRecord[],
   commits: CommitGraph,
-  graphError: string | undefined,
   trunk: string | null,
-  options: GcOptions,
-  trace?: GcTrace,
-  budget?: { remainingMs: number; exhausted: boolean },
-  trunkRef?: string,
 ): Promise<Classification> {
-  const change = ws.change.length > 0 ? ws.change : "?";
-  const age = ws.age.length > 0 ? ws.age : "?";
-  const verdict = (
-    label: "removable" | "keep" | "broken" | "unknown",
-    reason: string,
-    collect = false,
-  ): Classification => ({ verdict: label, change, age, reason, collect });
-  if (ws.main) return verdict("keep", "main checkout is not removable");
-  if (kind === "outside")
-    return verdict(
-      "keep",
-      `${ws.dir} is outside workspace root ${repo.wsRoot}`,
-    );
-  if (ws.recordError !== undefined) return verdict("broken", ws.recordError);
+  if (ws.main) return kept("main checkout is not removable");
+  if (ws.recordError !== undefined) return kept(ws.recordError);
   if (ws.rootMissing === true)
-    return verdict("broken", `workspace ${ws.name} has no recorded root path`);
+    return kept(`workspace ${ws.name} has no recorded root path`);
   const foreign = await foreignReason(repo, ws);
-  if (foreign !== undefined) return verdict("broken", foreign);
-  if (protectedWorkspace(repo, cfg, ws))
-    return verdict("keep", "declared in [ws].keep");
+  if (foreign !== undefined) return kept(foreign);
+  if (protectedWorkspace(repo, cfg, ws)) return kept("declared in [ws].keep");
   const occupied = busy(realOr(ws.dir));
-  if (occupied !== undefined) return verdict("keep", occupied);
+  if (occupied !== undefined) return kept(occupied);
   const lineage = lineageOf(records, realOr(ws.dir));
   const live = lineage.find((record) => !TERMINAL_STATES.has(record.state));
   if (live !== undefined)
-    return verdict("keep", `live or continuing run ${live.id} (${live.state})`);
+    return kept(`live or continuing run ${live.id} (${live.state})`);
   const blocked = runRemovalReason(ws.dir, records);
-  if (blocked !== undefined) return verdict("keep", blocked);
+  if (blocked !== undefined) return kept(blocked);
   const allRejected =
     lineage.length > 0 &&
     lineage.every((record) => record.judgment?.decision === "reject");
@@ -3113,57 +2993,37 @@ async function classifyGc(
     });
   const abandonedReason = `all runs ended without acceptance over 24h ago: ${localRuns.map((record) => `${record.id} (${record.outcome})`).join(", ")}`;
   // Whether a run started here does not decide safety: unlanded changes, unsnapshotted edits,
-  // untracked content, live processes, [ws].keep and the creation grace keep a workspace either way.
+  // untracked content, live processes and [ws].keep keep a workspace either way.
   const recorded = lineage.length > 0;
-  if (endedWithoutAcceptanceFor24h && options.abandoned !== true)
-    return verdict("keep", `${abandonedReason}; pass --abandoned to collect`);
+  if (endedWithoutAcceptanceFor24h) return kept(abandonedReason);
   if (trunk === null)
-    return verdict(
-      "keep",
-      "trunk resolves to root; cannot judge landed changes",
-    );
-  if (graphError !== undefined)
-    return verdict(
-      "broken",
-      `aggregate jj classification failed: ${graphError}`,
-    );
+    return kept("trunk resolves to root; cannot judge landed changes");
   const land = landState(ws);
   if (land !== undefined) {
     const lock = await landLockStatus(land);
-    if (lock.held) return verdict("keep", lock.reason);
+    if (lock.held) return kept(lock.reason);
   }
   const pendingChange = unlandedWorkspaceChange(ws, commits);
   if (pendingChange.missing !== undefined)
-    return verdict(
-      "broken",
-      `cannot judge workspace changes: ${pendingChange.missing}`,
-    );
+    return kept(`cannot judge workspace changes: ${pendingChange.missing}`);
   const target = commits.get(ws.target);
   if (target === undefined)
-    return verdict(
-      "broken",
+    return kept(
       `workspace target ${ws.target} is absent from aggregate revset`,
     );
   const landedRecord = await matchingLandRecord(repo, ws, trunk);
-  let landedByContent = false;
-  if (
-    landedRecord === undefined &&
-    pendingChange.change !== undefined &&
-    !(options.abandoned === true && endedWithoutAcceptanceFor24h)
-  ) {
+  if (landedRecord === undefined && pendingChange.change !== undefined) {
     const targetFiles = await commitFiles(repo, commits, ws.target);
     const trunkFiles = await commitFiles(repo, commits, trunk);
     let treeFailure: string | undefined;
     if (trunkFiles.isErr()) treeFailure = trunkFiles.error.message;
     if (targetFiles.isErr()) treeFailure = targetFiles.error.message;
     if (targetFiles.isErr() || trunkFiles.isErr())
-      return verdict(
-        "broken",
+      return kept(
         commits.unreadable.has(trunk)
           ? `cannot compare workspace content with trunk ${trunk}: commit is unreadable: ${commits.unreadable.get(trunk)}`
           : `cannot compare workspace content with trunk ${trunk}: ${treeFailure}`,
       );
-    const comparisonStart = performance.now();
     const changedPaths = new Set(
       pendingChange.changes.flatMap((commit) => commit.changedPaths),
     );
@@ -3175,483 +3035,60 @@ async function classifyGc(
           trunkFiles.value.get(path),
         ),
       );
-    const unrecordedModern = !recorded && kind === "ws";
     const consumed =
-      matchingContent && !unrecordedModern
+      matchingContent && recorded
         ? await consumedChangesets(repo, ws.target, trunk, [...changedPaths])
         : Result.ok<string[]>([]);
-    if (trace !== undefined)
-      trace.comparisonMs += performance.now() - comparisonStart;
     if (consumed.isErr())
-      return verdict(
-        "broken",
+      return kept(
         `cannot judge consumed changesets: ${consumed.error.message}`,
       );
-    landedByContent =
+    const landedByContent =
       matchingContent &&
-      (unrecordedModern ||
+      (!recorded ||
         lineage.some((record) => record.judgment?.decision === "accept") ||
         consumed.value.length > 0);
     if (!landedByContent) {
       const description = pendingChange.change.description.trim();
-      return verdict(
-        "keep",
-        `unlanded change ${pendingChange.change.change} (${description.length > 0 ? description : "no description"})${endedWithoutAcceptanceFor24h ? "; pass --abandoned to collect aged failed runs" : ""}`,
+      return kept(
+        `unlanded change ${pendingChange.change.change} (${description.length > 0 ? description : "no description"})`,
       );
     }
-  }
-  const graceMinutes = gcGraceMinutes(options);
-  if (graceMinutes > 0) {
-    const created = await onPathAsync(ws.dir, async () => stat(ws.dir));
-    if (created.isErr())
-      return verdict(
-        "broken",
-        `cannot read workspace age: ${created.error.message}`,
-      );
-    const ageMs =
-      Temporal.Now.instant().epochMilliseconds - created.value.birthtimeMs;
-    if (ageMs < graceMinutes * 60_000)
-      return verdict(
-        "keep",
-        `created ${Math.max(0, Math.floor(ageMs / 1000))} seconds ago; grace ${graceMinutes} min`,
-      );
   }
   const resultDirs = allRejected
     ? lineage
         .filter((record) => /^[a-zA-Z0-9_-]+$/u.test(record.id))
-        .map((record) =>
-          join(stateDir(gcEnvironment.getStore()), "runs", record.id),
-        )
+        .map((record) => join(stateDir(), "runs", record.id))
     : [];
-  if (budget !== undefined && budget.remainingMs <= 0) {
-    budget.exhausted = true;
-    return verdict("keep", "inventory budget exhausted");
-  }
-  const inventoryStart = performance.now();
   const trackedFiles = await commitFiles(repo, commits, ws.target);
   if (trackedFiles.isErr())
-    return verdict(
-      "broken",
+    return kept(
       `cannot list tracked files of ${ws.target}: ${trackedFiles.error.message}`,
     );
   const inventory = await untrackedContent(
     ws.dir,
     cfg.regenerable,
-    Math.min(gcInventoryTimeoutMs(options), budget?.remainingMs ?? Infinity),
+    INVENTORY_TIMEOUT_MS,
     resultDirs,
     trackedFiles.value,
     async () => commitFiles(repo, commits, trunk),
   );
-  const inventoryElapsed = performance.now() - inventoryStart;
-  if (budget !== undefined) budget.remainingMs -= inventoryElapsed;
-  if (trace !== undefined) {
-    trace.inventoryMs += inventoryElapsed;
-    trace.inventoryCount++;
-  }
   if (inventory.isErr()) {
     const broken = brokenWorkspaceReason(inventory.error);
     return broken === undefined
-      ? verdict(
-          "unknown",
-          `untracked inventory failed: ${inventory.error.message}`,
-        )
-      : verdict("broken", `working-copy inventory is unavailable: ${broken}`);
+      ? kept(`untracked inventory failed: ${inventory.error.message}`)
+      : kept(`working-copy inventory is unavailable: ${broken}`);
   }
   if (inventory.value.trackedDifference !== undefined)
-    return verdict(
-      "keep",
+    return kept(
       `unsnapshotted working-copy changes: yes: ${inventory.value.trackedDifference}`,
     );
   if (inventory.value.count > 0)
-    return verdict(
-      "keep",
+    return kept(
       `untracked content: ${inventory.value.count} files (${inventory.value.paths.join(", ")})`,
     );
-  if (options.byName !== true) {
-    const ignored = await ignoredContent(
-      ws.dir,
-      cfg.regenerable,
-      gcInventoryTimeoutMs(options),
-      async (path) => {
-        const deadline = performance.now() + gcInventoryTimeoutMs(options);
-        if (
-          resultDirs.length > 0 &&
-          (await preservedResult(ws.dir, path, resultDirs, deadline))
-        )
-          return true;
-        const held = await commitFiles(repo, commits, trunk);
-        return (
-          held.isOk() &&
-          (await isHeldBy(objectsOf(held.value), join(ws.dir, path)))
-        );
-      },
-    );
-    if (ignored.isErr())
-      return verdict(
-        "unknown",
-        `ignored inventory failed: ${ignored.error.message}`,
-      );
-    if (ignored.value.length > 0)
-      return verdict("keep", ignoredReason(ignored.value));
-  }
-  const remoteReason =
-    pendingChange.remoteBookmarks.length === 0
-      ? ""
-      : `; remote bookmark(s): ${pendingChange.remoteBookmarks.join(", ")}`;
-  const refSuffix = trunkRef === undefined ? "" : ` (${trunkRef})`;
-  let landingReason = `nothing unlanded on ${trunkRef ?? trunk}`;
-  if (landedByContent)
-    landingReason = `landed by content on ${trunk}${refSuffix}`;
-  if (landedRecord !== undefined)
-    landingReason = `landed by record ${landedRecord.path} (commit ${landedRecord.commit})`;
-  let removableReason = `${landingReason}${remoteReason}; no untracked content`;
-  if (allRejected)
-    removableReason = `${landingReason}${remoteReason}; all runs judged reject; results preserved (${lineage.map((record) => record.id).join(", ")}); no age wait`;
-  else if (endedWithoutAcceptanceFor24h)
-    removableReason =
-      landedByContent || landedRecord !== undefined
-        ? `${landingReason}${remoteReason}; ${abandonedReason}`
-        : abandonedReason + remoteReason;
-  return {
-    ...verdict("removable", removableReason, true),
-    abandon: allRejected || endedWithoutAcceptanceFor24h,
-  };
+  return { reason: "nothing unlanded, no untracked content", collect: true };
 }
-
-async function classifyGcSafely(
-  ...args: Parameters<typeof classifyGc>
-): Promise<Classification> {
-  const result = await onPathAsync(args[2].dir, async () =>
-    classifyGc(...args),
-  );
-  if (result.isOk()) return result.value;
-  const ws = args[2];
-  return {
-    verdict: "unknown",
-    change: ws.change.length > 0 ? ws.change : "?",
-    age: ws.age.length > 0 ? ws.age : "?",
-    reason: result.error.message,
-    collect: false,
-  };
-}
-
-export async function classify(
-  repo: Repo,
-  cfg: Config,
-  ws: Workspace,
-  records: RunRecord[],
-  trunk: string | null,
-  readOnly = false,
-  recentRecordedDiagnostic = false,
-  checkStatus = true,
-  inventoryTimeoutMs = 10_000,
-): Promise<Classification> {
-  let change = ws.change;
-  let age = ws.age;
-  const verdict = (
-    label: string,
-    reason: string,
-    collect = false,
-  ): Classification => ({ verdict: label, change, age, reason, collect });
-  if (protectedWorkspace(repo, cfg, ws))
-    return verdict("kept", "declared in [ws].keep");
-  const owner = jjWorkspace(ws.dir);
-  if (owner.isErr()) {
-    const broken = existsSync(ws.dir)
-      ? brokenWorkspaceReason(owner.error)
-      : undefined;
-    return broken === undefined
-      ? verdict(
-          "keep",
-          "missing or foreign workspace; never forget without a verified checkout",
-        )
-      : verdict("broken", `workspace metadata is invalid: ${broken}`);
-  }
-  if (
-    owner.value.root !== realOr(ws.dir) ||
-    owner.value.backingRoot !== repo.backing
-  )
-    return verdict(
-      "keep",
-      "missing or foreign workspace; never forget without a verified checkout",
-    );
-  const occupied = busy(realOr(ws.dir));
-  if (occupied !== undefined) return verdict("keep", occupied);
-  const lineage = lineageOf(records, realOr(ws.dir));
-  const live = lineage.find((r) => !TERMINAL_STATES.has(r.state));
-  if (live !== undefined)
-    return verdict("keep", `live or continuing run ${live.id} (${live.state})`);
-  const blocked = runRemovalReason(ws.dir, records);
-  if (blocked !== undefined) return verdict("keep", blocked);
-  const allRejected =
-    lineage.length > 0 &&
-    lineage.every((r) => r.judgment?.decision === "reject");
-  const resultDirs = allRejected
-    ? lineage
-        .filter((r) => /^[a-zA-Z0-9_-]+$/u.test(r.id))
-        .map((r) => join(stateDir(gcEnvironment.getStore()), "runs", r.id))
-    : [];
-  const inventory = await untrackedContent(
-    ws.dir,
-    cfg.regenerable,
-    inventoryTimeoutMs,
-    resultDirs,
-  );
-  if (inventory.isErr()) {
-    const broken = brokenWorkspaceReason(inventory.error);
-    return broken === undefined
-      ? verdict(
-          "unknown",
-          `untracked inventory failed: ${inventory.error.message}`,
-        )
-      : verdict("broken", `working-copy inventory is unavailable: ${broken}`);
-  }
-  if (inventory.value.count > 0)
-    return verdict(
-      "keep",
-      `untracked content: ${inventory.value.count} files (${inventory.value.paths.join(", ")})`,
-    );
-  const land = landState(ws);
-  if (land !== undefined) {
-    const lock = await landLockStatus(land);
-    return lock.held
-      ? verdict("land-temp", lock.reason)
-      : verdict(
-          "land-temp",
-          "temporary land checkout; no live land lock",
-          true,
-        );
-  }
-  let fresh: Result<unknown, WorkspaceError>;
-  if (!checkStatus) fresh = Result.ok(undefined);
-  else if (readOnly) fresh = await jjOut(["status"], ws.dir, true);
-  else fresh = await updateStale(ws.dir, allRejected);
-  if (fresh.isErr()) {
-    const broken = brokenWorkspaceReason(fresh.error);
-    if (broken !== undefined)
-      return verdict("broken", `working-copy state is unavailable: ${broken}`);
-    if (readOnly && fresh.error.message.includes("working copy is stale"))
-      return verdict("stale", fresh.error.message);
-    return verdict("keep", fresh.error.message);
-  }
-  const sparse = await jjOut(["sparse", "list"], ws.dir, true);
-  if (sparse.isErr()) {
-    const broken = brokenWorkspaceReason(sparse.error);
-    return broken === undefined
-      ? verdict("keep", sparse.error.message)
-      : verdict("broken", `working-copy metadata is invalid: ${broken}`);
-  }
-  if (sparse.value.trim() !== ".")
-    return verdict(
-      "keep",
-      `sparse patterns are not '.': ${JSON.stringify(sparse.value.trim())}`,
-    );
-  const diskDifference = await workingCopyDifference(ws.dir);
-  if (diskDifference !== undefined)
-    return verdict(
-      diskDifference.startsWith("unknown:") ? "unknown" : "keep",
-      `unsnapshotted working-copy changes: ${diskDifference}`,
-    );
-  const info = await jjOut(
-    [
-      "log",
-      "--no-graph",
-      "-r",
-      "@",
-      "-T",
-      'change_id.short(12) ++ "\\t" ++ committer.timestamp().ago() ++ "\\t" ++ empty',
-    ],
-    ws.dir,
-    true,
-  );
-  if (info.isErr()) {
-    const broken = brokenWorkspaceReason(info.error);
-    return broken === undefined
-      ? verdict("keep", info.error.message)
-      : verdict("broken", `working-copy revision is unavailable: ${broken}`);
-  }
-  const [id, since, empty] = info.value.split("\t");
-  change = id ?? "?";
-  age = since ?? "?";
-  // Abandonment is based on runs at this workspace path, not a ticket redone elsewhere.
-  const local = records.filter(
-    (r) =>
-      r.workspace !== null &&
-      r.workspace !== undefined &&
-      realOr(r.workspace) === realOr(ws.dir),
-  );
-  const cutoff = Temporal.Now.instant().epochMilliseconds - 24 * 60 * 60 * 1000;
-  if (
-    !allRejected &&
-    allRejectedIn(decidingRuns(lineage)) &&
-    local.length > 0 &&
-    !lineage.some((r) => r.judgment?.decision === "accept") &&
-    local.every((r) => {
-      const endedAt = r.ended_at;
-      if (
-        r.state !== "ended" ||
-        endedAt === null ||
-        endedAt === undefined ||
-        r.outcome === null ||
-        r.outcome === undefined
-      )
-        return false;
-      const ended = parseInstant(endedAt);
-      return ended.isOk() && ended.value.epochMilliseconds < cutoff;
-    })
-  )
-    return verdict(
-      "abandoned",
-      `all runs ended without acceptance over 24h ago: ${local.map((r) => `${r.id} (${r.outcome})`).join(", ")}`,
-      true,
-    );
-  // Doctor is silent for both landed recorded workspaces (GC owns them) and
-  // unlanded recorded workspaces under 72h. Staleness and abandonment above
-  // still need attention. GC and full inventories always do the full check.
-  if (recentRecordedDiagnostic)
-    return verdict(
-      "keep",
-      "recent recorded workspace: no landing diagnostic due",
-    );
-  if (trunk === null)
-    return verdict(
-      "no trunk",
-      "trunk resolves to root; no landed/unlanded classification",
-    );
-  const tip = await jjOut(
-    ["log", "--no-graph", "-r", "@", "-T", "commit_id"],
-    ws.dir,
-    true,
-  );
-  if (tip.isErr()) {
-    const broken = brokenWorkspaceReason(tip.error);
-    return broken === undefined
-      ? verdict("keep", tip.error.message)
-      : verdict("broken", `working-copy revision is unavailable: ${broken}`);
-  }
-  // The current working-copy chain owns content. Recorded commits can be obsolete
-  // after squash/rebase integration or a continuation in this same workspace.
-  const tips = [tip.value.trim()];
-  const consumed = new Set<string>();
-  const releases = new Set<string>();
-  for (const candidate of new Set(tips)) {
-    const work = await outstanding(repo, candidate, trunk);
-    if (work.isErr()) {
-      const broken = brokenWorkspaceReason(work.error);
-      return broken === undefined
-        ? verdict("keep", `landing comparison failed: ${work.error.message}`)
-        : verdict("broken", `landing revision is unavailable: ${broken}`);
-    }
-    if (work.value.pushed !== undefined)
-      return verdict(
-        "pushed",
-        `non-trunk changes reachable from remote bookmarks: ${work.value.pushed.join(", ")}`,
-        true,
-      );
-    if (work.value.differing.length > 0)
-      return verdict(
-        "unlanded",
-        `differs in ${work.value.differing.length} of ${work.value.total} paths: ${work.value.differing.join(", ")}; never removed`,
-      );
-    for (const path of work.value.consumed) consumed.add(path);
-    if (work.value.integratedAt !== undefined)
-      releases.add(work.value.integratedAt);
-  }
-  return {
-    ...verdict(
-      empty === "true" ? "empty" : "landed",
-      (consumed.size === 0
-        ? "nothing unlanded"
-        : `nothing unlanded; land-consumed changesets: ${[...consumed].join(", ")}`) +
-        (releases.size === 0
-          ? ""
-          : `; matched release snapshot: ${[...releases].join(", ")}`) +
-        (allRejected
-          ? `; all runs judged reject; remaining results preserved in run directories (${lineage.map((r) => r.id).join(", ")}); no age wait`
-          : ""),
-      true,
-    ),
-    abandon: allRejected,
-  };
-}
-
-export function gcCounts(lines: string[]) {
-  const rows = lines
-    .map((line) => line.split("\t"))
-    .filter((row) => row[1] !== "repo" && row[1] !== "main");
-  const kept = {
-    unlanded: 0,
-    unjudged_run: 0,
-    untracked_content: 0,
-    ignored_content: 0,
-    inventory_budget_exhausted: 0,
-    broken: 0,
-    removable: 0,
-    unsnapshotted: 0,
-    abandoned: 0,
-    active_processes: 0,
-    configured_keep: 0,
-    other: 0,
-  };
-  let removed = 0;
-  for (const row of rows) {
-    const reason = row[5] ?? "";
-    if (row[2] === "collected" || reason.endsWith("; removed")) {
-      removed++;
-      continue;
-    }
-    if (row[2] === "broken") kept.broken++;
-    else if (reason.includes("unlanded change ")) kept.unlanded++;
-    else if (reason.includes(" is unjudged; keep")) kept.unjudged_run++;
-    else if (reason.includes("untracked content:")) kept.untracked_content++;
-    else if (reason.includes("ignored content:")) kept.ignored_content++;
-    else if (reason.includes("inventory budget exhausted"))
-      kept.inventory_budget_exhausted++;
-    else if (row[2] === "removable") kept.removable++;
-    else if (reason.includes("unsnapshotted working-copy changes:"))
-      kept.unsnapshotted++;
-    else if (reason.includes("all runs ended without acceptance over 24h ago:"))
-      kept.abandoned++;
-    else if (reason.includes("processes are working inside "))
-      kept.active_processes++;
-    else if (reason.includes("declared in [ws].keep")) kept.configured_keep++;
-    else kept.other++;
-  }
-  const originalRows = lines
-    .map((line) => line.split("\t"))
-    .filter((row) => row[1] !== "repo" && row[2] !== "collected");
-  return {
-    total: originalRows.length,
-    unlanded: originalRows.filter(
-      (row) =>
-        row[2] === "keep" && row[5]?.includes("unlanded change ") === true,
-    ).length,
-    collectable: originalRows.filter((row) => row[2] === "removable").length,
-    removed,
-    kept,
-  };
-}
-
-type GcResult = {
-  lines: string[];
-  failed: string[];
-  counts: ReturnType<typeof gcCounts>;
-  broken: string[];
-  refused?: string[];
-  complete: boolean;
-  repositories?: Array<{
-    root: string;
-    sources: string[];
-    status: string;
-    counts: ReturnType<typeof gcCounts>;
-  }>;
-  discovery?: { state: number; record: number; L2: number; note: string };
-};
-
-type GcRemovalResult = {
-  classification: Classification;
-  tombstone?: string;
-};
 
 async function preservedResult(
   dir: string,
@@ -3851,7 +3288,7 @@ export async function ignoredContent(
   );
 }
 
-/** Why ignored files keep a workspace, in the words of gc and store. */
+/** Why ignored files keep a workspace, in the words of rm and store. */
 export function ignoredReason(files: string[]): string {
   return `ignored content: ${files.length} files (${files.slice(0, 5).join(", ")}); declare what can be made again in [ws].regenerable`;
 }
@@ -4163,1126 +3600,10 @@ export async function untrackedContent(
   return result;
 }
 
-async function finishGcRemoval(
-  result: Result<GcRemovalResult, WorkspaceError>,
-  graveyard: Graveyard,
-  fallback: Classification,
-  dir: string,
-): Promise<Classification> {
-  if (result.isErr())
-    return {
-      ...fallback,
-      verdict: "broken",
-      collect: false,
-      reason: result.error.message,
-    };
-  const classification = result.value.classification;
-  const tombstone = result.value.tombstone;
-  if (tombstone === undefined) return classification;
-  const deleted = await deleteTombstone(graveyard, tombstone, dir);
-  if (deleted.isOk())
-    return { ...classification, reason: classification.reason + "; removed" };
-  return {
-    ...classification,
-    verdict: "broken",
-    collect: false,
-    reason:
-      "tombstone cleanup failed at " +
-      tombstone +
-      ": " +
-      deleted.error.message +
-      "; removed",
-  };
-}
-
-/** A record whose directory is gone: it can go when it holds nothing, and otherwise it leads to the work it holds. */
-function missingDirectoryRow(
-  ws: Workspace,
-  forgettable: Result<ReadonlySet<string>, WorkspaceError>,
-): Classification {
-  const row = { change: ws.change, age: ws.age, collect: false };
-  const gone = `directory missing: ${ws.dir}`;
-  if (forgettable.isErr())
-    return {
-      ...row,
-      verdict: "broken",
-      reason: `${gone}; cannot tell what its record holds: ${forgettable.error.message}`,
-    };
-  if (ws.commit !== undefined && forgettable.value.has(ws.commit))
-    return {
-      ...row,
-      verdict: "removable",
-      reason: `${gone}; nothing unlanded, so its record can go`,
-    };
-  return {
-    ...row,
-    verdict: "keep",
-    reason: `${gone}; unlanded work in ${ws.commit?.slice(0, 12) ?? "an unknown commit"}: take it up with jj new, or drop the record with jj workspace forget ${ws.name}`,
-  };
-}
-
-const RECORD_FORGOTTEN = "workspace record forgotten; nothing was unlanded";
-
-async function accountForMissingWorkspaceForget(
-  classification: Classification,
-  forgotten: Result<string, WorkspaceError>,
-  land: string | undefined,
-): Promise<{ classification: Classification; reason: string }> {
-  if (land === undefined) {
-    const detail = forgotten.isOk()
-      ? forgotten.value
-      : "record retained: " + forgotten.error.message;
-    const reason = `${classification.reason}; ${detail}`;
-    return {
-      classification: {
-        ...classification,
-        verdict:
-          forgotten.isOk() && forgotten.value === RECORD_FORGOTTEN
-            ? "collected"
-            : "keep",
-        reason,
-      },
-      reason,
-    };
-  }
-  if (forgotten.isOk() && forgotten.value === RECORD_FORGOTTEN) {
-    const updated = {
-      ...classification,
-      verdict: "collected",
-      collect: false,
-      reason: "land workspace collected; " + forgotten.value,
-    };
-    return { classification: updated, reason: updated.reason };
-  }
-  const lock = await landLockStatus(land);
-  const detail = forgotten.isOk()
-    ? forgotten.value
-    : "record retained: " + forgotten.error.message;
-  const updated = {
-    ...classification,
-    verdict: "keep",
-    collect: false,
-    reason: `land workspace kept; ${detail}; ${lock.reason}`,
-  };
-  return { classification: updated, reason: updated.reason };
-}
-
-/** TSV columns: path, kind, verdict, change id, age, reason. */
-function reportRemoval(enabled: boolean, path: string, ms: number): void {
-  if (enabled)
-    writeSync(
-      2,
-      `gc trace: removal ${JSON.stringify(path)}: ${ms.toFixed(3)} ms\n`,
-    );
-}
-
-/** A signal handler sets it during an await, which narrowing at an earlier check does not see. */
-const gcInterrupted = (journal: GcOptions["journal"]): boolean =>
-  journal?.signal !== undefined;
-
-function decrementGcRemaining(journal: GcOptions["journal"]): void {
-  if (journal !== undefined) journal.remaining--;
-}
-
-function recordGcRemoval(
-  path: string,
-  reason: string,
-  journal: GcOptions["journal"],
-): void {
-  writeSync(
-    2,
-    `gc removed ${path.replaceAll("\n", "\\n")} reason=${reason.replaceAll("\n", "\\n")}\n`,
-  );
-  if (journal !== undefined) journal.removed++;
-}
-
-function recordMissingGcRemoval(
-  classification: Classification,
-  path: string,
-  journal: GcOptions["journal"],
-): void {
-  if (classification.verdict === "collected")
-    recordGcRemoval(path, classification.reason, journal);
-}
-
-function deferredGcRow(ws: Workspace, repo: Repo): string {
-  let kind = "outside";
-  if (ws.main) kind = "main";
-  else if (within(realOr(ws.dir), realOr(repo.wsRoot))) kind = "ws";
-  const reason =
-    kind === "outside"
-      ? `${ws.dir} is outside workspace root ${repo.wsRoot}`
-      : "repository time budget exhausted";
-  return [ws.dir, kind, "keep", ws.change, ws.age, reason].join("\t");
-}
-
-export async function gc(
-  options: GcOptions,
-): Promise<Result<GcResult, WorkspaceError>> {
-  if (options.env !== undefined && gcEnvironment.getStore() === undefined)
-    return gcEnvironment.run({ ...process.env, ...options.env }, async () =>
-      gc(options),
-    );
-  const resolved = resolveRepo(options.repo);
-  if (resolved.isErr()) return resolved;
-  const repo = resolved.value;
-  const storeSize = await opStoreSize(repo.backing);
-  if (storeSize > 1024 ** 3)
-    writeSync(
-      2,
-      `gc: jj op_store is at least ${(storeSize / 1024 ** 3).toFixed(2)} GiB; jj operations in this repository are slowed by it\n`,
-    );
-  const repoStarted = performance.now();
-  const initialConfig = await readConfig(repo);
-  if (initialConfig.isErr()) return initialConfig;
-  const pre = common(repo, options.dryRun);
-  if (pre.isErr()) return pre;
-  const graveyard = await checkGraveyard();
-  if (graveyard.isErr()) return graveyard;
-  // Inventory and initial classification are read-only, including in a real collection pass.
-  // A dry run never enters withLock (and therefore never creates waiter metadata either).
-  const run = async (): Promise<Result<GcResult, WorkspaceError>> => {
-    const cfg = await readConfig(repo);
-    if (cfg.isErr()) return cfg;
-    const trunk = await landingTrunk(repo, cfg.value);
-    if (trunk.isErr()) return trunk;
-    const tracing = process.env["AGX_WS_GC_TRACE"] === "1";
-    const report = (step: string, ms: number, count?: number) => {
-      if (tracing)
-        writeSync(
-          2,
-          `gc trace: ${step}: ${ms.toFixed(3)} ms${count === undefined ? "" : ` count=${count}`}\n`,
-        );
-    };
-    let stepStart = performance.now();
-    const candidates = await workspaces(repo, options.includeMain ?? true);
-    report("workspace list", performance.now() - stepStart);
-    if (candidates.isErr()) return candidates;
-    if (options.journal !== undefined)
-      options.journal.remaining += candidates.value.length;
-    stepStart = performance.now();
-    const recordsResult = await agxRecords(repo.backing);
-    report("run records", performance.now() - stepStart);
-    const records = recordsResult.isOk() ? recordsResult.value : [];
-    const graphResult = await gcCommitGraph(repo, trunk.value.commit, report);
-    const commits = graphResult.isOk() ? graphResult.value : emptyCommitGraph();
-    stepStart = performance.now();
-    const forgettable = await commitsWithNothingToLose(
-      repo,
-      candidates.value.flatMap((ws) =>
-        ws.commit === undefined || ws.rootMissing === true || existsSync(ws.dir)
-          ? []
-          : [ws.commit],
-      ),
-      trunk.value.commit,
-    );
-    report("missing directories", performance.now() - stepStart);
-    const lines: string[] = [];
-    const failed: string[] = [];
-    const broken: string[] = [];
-    const trace: GcTrace = {
-      inventoryMs: 0,
-      inventoryCount: 0,
-      comparisonMs: 0,
-    };
-    const budget = {
-      remainingMs: (options.inventoryBudgetSeconds ?? 120) * 1000,
-      exhausted: false,
-    };
-    let repoBudgetExhausted = false;
-    let deferred = 0;
-    const orderEnv = gcEnvironment.getStore() ?? process.env;
-    const classified = await readGcOrder(repo.backing, orderEnv);
-    let removalMs = 0;
-    let classificationMs = 0;
-    let completed = 0;
-    let slowest: { workspace: string; ms: number; step: string } | undefined;
-    const reportProgress = () => {
-      if (!tracing) return;
-      writeSync(
-        2,
-        `gc trace: cumulative: workspaces=${completed}/${candidates.value.length} classification=${Math.max(0, classificationMs - trace.inventoryMs - trace.comparisonMs).toFixed(3)} ms inventory=${trace.inventoryMs.toFixed(3)} ms count=${trace.inventoryCount} comparison=${trace.comparisonMs.toFixed(3)} ms removal=${removalMs.toFixed(3)} ms slowest=${JSON.stringify(slowest?.workspace ?? null)} ms=${(slowest?.ms ?? 0).toFixed(3)} step=${slowest?.step ?? "none"}\n`,
-      );
-    };
-    for (const ws of orderGcCandidates(candidates.value, classified)) {
-      if (options.journal?.signal !== undefined) break;
-      // One candidate goes through in any case: a repository whose listing alone takes the budget would never advance.
-      if (
-        completed > 0 &&
-        performance.now() - repoStarted >=
-          (options.repoBudgetSeconds ?? 180) * 1000
-      ) {
-        repoBudgetExhausted = true;
-        deferred++;
-        lines.push(deferredGcRow(ws, repo));
-        decrementGcRemaining(options.journal);
-        continue;
-      }
-      const inventoryBefore = trace.inventoryMs;
-      const comparisonBefore = trace.comparisonMs;
-      const classificationStart = performance.now();
-      const land = landState(ws);
-      let kind = "outside";
-      if (ws.main) kind = "main";
-      else if (land !== undefined) kind = "land";
-      else if (within(realOr(ws.dir), realOr(repo.wsRoot))) kind = "ws";
-      const directoryInfo =
-        ws.rootMissing === true
-          ? undefined
-          : await onPathAsync(ws.dir, async () => lstat(ws.dir));
-      const missingDirectory =
-        directoryInfo !== undefined &&
-        directoryInfo.isErr() &&
-        PathMissing.is(directoryInfo.error);
-      const landLock =
-        missingDirectory && land !== undefined
-          ? await landLockStatus(land)
-          : undefined;
-      let c: Classification;
-      if (kind === "outside" && directoryInfo?.isOk() === true) {
-        c = {
-          verdict: "keep",
-          change: ws.change,
-          age: ws.age,
-          reason: `${ws.dir} is outside workspace root ${repo.wsRoot}`,
-          collect: false,
-        };
-      } else if (ws.recordError !== undefined) {
-        c = {
-          verdict: "broken",
-          change: ws.change,
-          age: ws.age,
-          reason: ws.recordError,
-          collect: false,
-        };
-      } else if (missingDirectory && land !== undefined) {
-        c =
-          landLock?.held === true
-            ? {
-                verdict: "keep",
-                change: ws.change,
-                age: ws.age,
-                reason: landLock.reason,
-                collect: false,
-              }
-            : {
-                verdict: "removable",
-                change: ws.change,
-                age: ws.age,
-                reason:
-                  "land workspace directory is missing; no live land lock",
-                collect: false,
-              };
-      } else if (missingDirectory) {
-        c = missingDirectoryRow(ws, forgettable);
-      } else if (recordsResult.isErr()) {
-        c = {
-          verdict: "broken",
-          change: ws.change,
-          age: ws.age,
-          reason: "run records unavailable: " + recordsResult.error.message,
-          collect: false,
-        };
-      } else if (graphResult.isErr()) {
-        c = {
-          verdict: "broken",
-          change: ws.change,
-          age: ws.age,
-          reason:
-            "aggregate jj classification failed: " + graphResult.error.message,
-          collect: false,
-        };
-      } else {
-        c = await classifyGcSafely(
-          repo,
-          cfg.value,
-          ws,
-          kind,
-          records,
-          commits,
-          undefined,
-          trunk.value.commit,
-          options,
-          trace,
-          budget,
-          trunk.value.ref,
-        );
-      }
-      classified[ws.dir] = Temporal.Now.instant().epochMilliseconds;
-      // README "Dry runs use saved snapshots": a dry run keeps its order in memory and writes no state.
-      if (!options.dryRun)
-        await writeGcOrder(repo.backing, orderEnv, classified);
-      const elapsed = performance.now() - classificationStart;
-      classificationMs += elapsed;
-      const inventory = trace.inventoryMs - inventoryBefore;
-      const comparison = trace.comparisonMs - comparisonBefore;
-      const classification = Math.max(0, elapsed - inventory - comparison);
-      let step = "classification";
-      if (inventory >= comparison && inventory >= classification)
-        step = "inventory";
-      else if (comparison >= classification) step = "comparison";
-      if (slowest === undefined || elapsed > slowest.ms)
-        slowest = { workspace: ws.dir, ms: elapsed, step };
-      let reason = c.reason;
-      if (c.verdict === "broken") broken.push(ws.dir);
-      const missingCommit = ws.commit;
-      if (
-        missingDirectory &&
-        !options.dryRun &&
-        !gcInterrupted(options.journal) &&
-        missingCommit !== undefined &&
-        // A record that stays needs no lock: the answer was the same in every run.
-        (land !== undefined || c.verdict === "removable") &&
-        landLock?.held !== true
-      ) {
-        const forgotten = await withLock<string>(
-          repo,
-          "agx ws gc " + ws.name,
-          async () => {
-            const releaseLand =
-              land === undefined
-                ? undefined
-                : await acquire(
-                    join(land, "land.lock"),
-                    {
-                      pid: process.pid,
-                      host: hostname(),
-                      what: "agx ws gc land-missing",
-                      since: Temporal.Now.instant().toString(),
-                    },
-                    { waitMs: 0 },
-                  );
-            if (land !== undefined && typeof releaseLand !== "function") {
-              const lock = await landLockStatus(land);
-              return Result.ok(`record retained: ${lock.reason}`);
-            }
-            using _landLock =
-              typeof releaseLand === "function"
-                ? { [Symbol.dispose]: releaseLand }
-                : undefined;
-            const currentConfig = await readConfig(repo);
-            if (currentConfig.isErr())
-              return Result.ok(
-                "record retained: " + currentConfig.error.message,
-              );
-            if (protectedWorkspace(repo, currentConfig.value, ws))
-              return Result.ok(
-                "workspace is kept by [ws].keep; record retained",
-              );
-            const currentTrunk = await landingTrunk(repo, currentConfig.value);
-            if (currentTrunk.isErr())
-              return Result.ok(
-                "record retained: " + currentTrunk.error.message,
-              );
-            const currentRecords = await agxRecords(repo.backing);
-            if (currentRecords.isErr())
-              return Result.ok(
-                "record retained: " + currentRecords.error.message,
-              );
-            const blocked = runRemovalReason(ws.dir, currentRecords.value);
-            if (blocked !== undefined)
-              return Result.ok("record retained: " + blocked);
-            const occupied = busy(realOr(ws.dir));
-            if (occupied !== undefined)
-              return Result.ok("record retained: " + occupied);
-            const forgetResult = await jjOut(
-              ["workspace", "forget", ws.name],
-              repo.backing,
-              false,
-              {
-                name: ws.name,
-                dir: ws.dir,
-                commit: missingCommit,
-                trunk: currentTrunk.value.commit,
-                ...(land === undefined ? {} : { owner: "land" }),
-              },
-            );
-            return forgetResult.isOk()
-              ? Result.ok(RECORD_FORGOTTEN)
-              : Result.ok("record retained: " + forgetResult.error.message);
-          },
-          (busyReason) =>
-            Result.ok("record retained: collection skipped: " + busyReason),
-        );
-        const outcome = await accountForMissingWorkspaceForget(
-          c,
-          forgotten,
-          land,
-        );
-        c = outcome.classification;
-        reason = outcome.reason;
-        recordMissingGcRemoval(c, ws.dir, options.journal);
-      }
-      if (c.collect && !options.dryRun && !gcInterrupted(options.journal)) {
-        const removalStart = performance.now();
-        const done = await withLock<GcRemovalResult>(
-          repo,
-          `agx ws gc ${ws.name}`,
-          async () => {
-            const currentConfig = await readConfig(repo);
-            if (currentConfig.isErr())
-              return Result.ok({
-                classification: {
-                  ...c,
-                  verdict: "broken",
-                  collect: false,
-                  reason: currentConfig.error.message,
-                },
-              });
-            const currentTrunk = await landingTrunk(repo, currentConfig.value);
-            if (currentTrunk.isErr())
-              return Result.ok({
-                classification: {
-                  ...c,
-                  verdict: "broken",
-                  collect: false,
-                  reason: currentTrunk.error.message,
-                },
-              });
-            const currentWorkspaces = await workspaces(repo);
-            if (currentWorkspaces.isErr())
-              return Result.ok({
-                classification: {
-                  ...c,
-                  verdict: "broken",
-                  collect: false,
-                  reason: currentWorkspaces.error.message,
-                },
-              });
-            const currentWs = currentWorkspaces.value.find(
-              (row) => row.name === ws.name,
-            );
-            if (
-              currentWs === undefined ||
-              currentWs.rootMissing === true ||
-              realOr(currentWs.dir) !== realOr(ws.dir)
-            )
-              return Result.ok({
-                classification: {
-                  ...c,
-                  verdict: "broken",
-                  collect: false,
-                  reason: "workspace registration changed before removal",
-                },
-              });
-            const currentRecords = await agxRecords(repo.backing);
-            if (currentRecords.isErr())
-              return Result.ok({
-                classification: {
-                  ...c,
-                  verdict: "broken",
-                  collect: false,
-                  reason: currentRecords.error.message,
-                },
-              });
-            const currentGraph = await gcCommitGraph(
-              repo,
-              currentTrunk.value.commit,
-            );
-            if (currentGraph.isErr())
-              return Result.ok({
-                classification: {
-                  ...c,
-                  verdict: "broken",
-                  collect: false,
-                  reason: currentGraph.error.message,
-                },
-              });
-            const checked = await classifyGcSafely(
-              repo,
-              currentConfig.value,
-              currentWs,
-              kind,
-              currentRecords.value,
-              currentGraph.value,
-              undefined,
-              currentTrunk.value.commit,
-              options,
-              trace,
-              budget,
-              currentTrunk.value.ref,
-            );
-            if (!checked.collect) return Result.ok({ classification: checked });
-            if (options.journal?.signal !== undefined)
-              return Result.ok({ classification: checked });
-            const preserved = await onPathAsync(currentWs.dir, async () =>
-              harvestWorkspace(currentWs.dir, currentRecords.value, false),
-            );
-            if (preserved.isErr()) {
-              return Result.ok({
-                classification: {
-                  ...checked,
-                  verdict: "keep",
-                  collect: false,
-                  reason:
-                    "result preservation failed: " + preserved.error.message,
-                },
-              });
-            }
-            if (preserved.value.isErr()) {
-              const failure = preserved.value.error.message;
-              return Result.ok({
-                classification: {
-                  ...checked,
-                  verdict: "keep",
-                  collect: false,
-                  reason: "result preservation failed: " + failure,
-                },
-              });
-            }
-            if (preserved.value.value.length > 0) {
-              checked.reason +=
-                "; run results preserved: " +
-                preserved.value.value
-                  .map((row) =>
-                    join(
-                      stateDir(gcEnvironment.getStore()),
-                      "runs",
-                      row.id,
-                      "harvest",
-                    ),
-                  )
-                  .join(", ");
-            }
-            const removed = await collectWorkspace(
-              repo,
-              currentWs,
-              checked.abandon === true,
-            );
-            if (removed.isOk()) {
-              recordGcRemoval(ws.dir, checked.reason, options.journal);
-              return Result.ok({
-                classification: checked,
-                tombstone: removed.value.tombstone,
-              });
-            }
-            const currentLand = landState(currentWs);
-            if (
-              currentLand !== undefined &&
-              removed.error.message.includes(
-                "land lock acquired by another process",
-              )
-            ) {
-              const lock = await landLockStatus(currentLand);
-              return Result.ok({
-                classification: {
-                  ...checked,
-                  verdict: "keep",
-                  collect: false,
-                  reason: lock.reason,
-                },
-              });
-            }
-            return Result.ok({
-              classification: {
-                ...checked,
-                verdict: "broken",
-                collect: false,
-                reason: removed.error.message,
-              },
-            });
-          },
-          (busyReason) =>
-            Result.ok({
-              classification: {
-                ...c,
-                verdict: "keep",
-                collect: false,
-                reason: `collection skipped: ${busyReason}`,
-              },
-            }),
-        );
-        c = await finishGcRemoval(done, graveyard.value, c, ws.dir);
-        const removalElapsed = performance.now() - removalStart;
-        removalMs += removalElapsed;
-        reportRemoval(tracing && c.collect, ws.dir, removalElapsed);
-        broken.push(...(c.verdict === "broken" ? [ws.dir] : []));
-        reason = c.reason;
-        failed.push(...(c.verdict === "broken" ? [ws.dir] : []));
-      }
-      // Escape control characters without breaking the column contract.
-      if (options.dryRun)
-        reason += `; trunk source: ${trunk.value.unresolved ?? trunk.value.ref}`;
-      lines.push(
-        [ws.dir, kind, c.verdict, c.change, c.age, reason]
-          .map((field) => field.replaceAll("\t", "\\t").replaceAll("\n", "\\n"))
-          .join("\t"),
-      );
-      completed++;
-      if (options.journal !== undefined) options.journal.remaining--;
-      if (completed % 50 === 0) reportProgress();
-    }
-    if (deferred > 0)
-      writeSync(
-        2,
-        `gc: ${deferred} workspaces deferred by the repository budget; the next run starts with them\n`,
-      );
-    if (completed % 50 !== 0 || completed === 0) reportProgress();
-    report(
-      "per-workspace classification",
-      Math.max(0, classificationMs - trace.inventoryMs - trace.comparisonMs),
-      candidates.value.length,
-    );
-    report("untracked inventory", trace.inventoryMs, trace.inventoryCount);
-    report("comparison", trace.comparisonMs);
-    const result = {
-      lines,
-      failed,
-      counts: gcCounts(lines),
-      broken,
-      complete:
-        failed.length === 0 &&
-        broken.length === 0 &&
-        !budget.exhausted &&
-        !repoBudgetExhausted &&
-        options.journal?.signal === undefined &&
-        !lines.some((line) => line.split("\t")[2] === "broken"),
-    };
-    if (
-      !options.dryRun &&
-      failed.length === 0 &&
-      options.journal?.signal === undefined
-    )
-      await publishVerdicts(repo.backing, result);
-    return Result.ok(result);
-  };
-  return run();
-}
-
 export async function registeredRepoPaths(): Promise<
   Result<string[], WorkspaceError>
 > {
   const repos = await listAgxRepos();
   if (repos.isErr()) return repos;
   return Result.ok(repos.value.map((repo) => repo.root));
-}
-
-/** A repository that only the history names, gone together with its workspaces. Workspaces that outlived it are not. */
-const nothingLeftOf = (root: string): boolean =>
-  !existsSync(root) && !existsSync(join(dirname(root), `${basename(root)}.ws`));
-
-/** Discover from creation history, every run and optional machine policy. */
-export async function gcAll(
-  options: Omit<GcOptions, "repo">,
-  _root?: string,
-): Promise<Result<GcResult, WorkspaceError>> {
-  const allStarted = performance.now();
-  const discovered = await discoverRepos();
-  if (discovered.isErr()) return discovered;
-  const roots = discovered.value;
-  const startsDir = join(stateDir(), "ws-gc-starts");
-  const startPath = (path: string) =>
-    join(startsDir, createHash("sha256").update(path).digest("hex"));
-  const ordered = await Promise.all(
-    [...roots].map(async ([path, sources]) => {
-      const recorded = await readFile(startPath(path), "utf8").catch(() => "0");
-      return { path, sources, started: Number(recorded) };
-    }),
-  );
-  ordered.sort((a, b) =>
-    a.started === b.started
-      ? a.path.localeCompare(b.path)
-      : a.started - b.started,
-  );
-  const lines: string[] = [];
-  const failed: string[] = [];
-  const refused: string[] = [];
-  const seen = new Set<string>();
-  const repositories: NonNullable<GcResult["repositories"]> = [];
-  const broken: string[] = [];
-  for (const { path, sources } of ordered) {
-    if (options.journal?.signal !== undefined) break;
-    if (
-      performance.now() - allStarted >=
-      (options.allBudgetSeconds ?? 1500) * 1000
-    ) {
-      repositories.push({
-        root: path,
-        sources: [...sources].toSorted(),
-        status: "skipped",
-        counts: gcCounts([]),
-      });
-      lines.push(`${path}\trepo\tkeep\t?\t?\trun time budget exhausted`);
-      continue;
-    }
-    if (!options.dryRun) {
-      await mkdir(startsDir, { recursive: true });
-      await writeFile(
-        startPath(path),
-        String(Temporal.Now.instant().epochMilliseconds),
-      );
-    }
-    const started = performance.now();
-    const repo = resolveRepo(path);
-    if (repo.isOk()) requireJjTemplateVersion(["jj", "-T"]);
-    writeSync(2, `gc --all start ${path}\n`);
-    const report = (outcome: string) => {
-      const seconds = ((performance.now() - started) / 1000).toFixed(3);
-      writeSync(2, `gc --all end ${path} elapsed=${seconds}s ${outcome}\n`);
-    };
-    if (repo.isErr()) {
-      const gone = !sources.has("L2") && nothingLeftOf(path);
-      report(gone ? "gone" : "failure=unreachable");
-      failed.push(...(gone ? [] : [path]));
-      repositories.push({
-        root: path,
-        sources: [...sources].toSorted(),
-        status: gone ? "gone" : "unreachable",
-        counts: gcCounts([]),
-      });
-      continue;
-    }
-    seen.add(repo.value.backing);
-    const done = await gc({
-      ...options,
-      includeMain: false,
-      repo: repo.value.backing,
-    });
-    if (done.isOk()) {
-      report(
-        `rows=${done.value.lines.length}${done.value.complete ? "" : " failure=incomplete"}`,
-      );
-      repositories.push({
-        root: path,
-        sources: [...sources].toSorted(),
-        status: done.value.complete ? "complete" : "incomplete",
-        counts: done.value.counts,
-      });
-      lines.push(...done.value.lines);
-      failed.push(...done.value.failed);
-      broken.push(...done.value.broken);
-      continue;
-    }
-    if (LegacyConfigFound.is(done.error)) {
-      report("failure=refused");
-      refused.push(path);
-      repositories.push({
-        root: path,
-        sources: [...sources].toSorted(),
-        status: "refused",
-        counts: gcCounts([]),
-      });
-      lines.push(`${path}\trepo\trefused\t?\t?\t${done.error.message}`);
-      continue;
-    }
-    failed.push(path);
-    report("failure=FAILED");
-    repositories.push({
-      root: path,
-      sources: [...sources].toSorted(),
-      status: "FAILED",
-      counts: gcCounts([]),
-    });
-    lines.push(`${path}\trepo\tFAILED\t?\t?\t${done.error.message}`);
-  }
-  const discovery = {
-    state: repositories.filter((repo) => repo.sources.includes("state")).length,
-    record: repositories.filter((repo) => repo.sources.includes("record"))
-      .length,
-    L2: repositories.filter((repo) => repo.sources.includes("L2")).length,
-    note: "unindexed historical repositories are not covered",
-  };
-  const result = {
-    lines,
-    failed,
-    refused,
-    repositories,
-    discovery,
-    counts: gcCounts(lines),
-    broken,
-    complete:
-      failed.length === 0 &&
-      broken.length === 0 &&
-      refused.length === 0 &&
-      options.journal?.signal === undefined &&
-      repositories.every((repo) =>
-        ["complete", "gone"].includes(repo.status),
-      ) &&
-      !lines.some((line) =>
-        ["unknown", "broken"].includes(line.split("\t")[2] ?? ""),
-      ),
-  };
-  if (
-    !options.dryRun &&
-    failed.length === 0 &&
-    refused.length === 0 &&
-    options.journal?.signal === undefined
-  )
-    await publishVerdicts(undefined, result, seen);
-  return Result.ok(result);
-}
-
-const Counts = z.object({
-  total: z.number(),
-  unlanded: z.number(),
-  collectable: z.number(),
-});
-const VerdictCache = z.object({
-  fleetComplete: z.boolean().optional(),
-  repos: z.record(
-    z.string(),
-    z.object({
-      lines: z.array(z.string()),
-      counts: Counts,
-      capturedAt: z.number(),
-    }),
-  ),
-});
-/** One fixed, atomic owner output. Per-repo observations retain their own age. */
-async function publishVerdicts(
-  repo: string | undefined,
-  result: GcResult,
-  retained?: Set<string>,
-): Promise<void> {
-  const root = stateDir(gcEnvironment.getStore());
-  const path = join(root, "workspace-verdicts.json");
-  await mkdir(root, { recursive: true });
-  const release = await acquire(
-    path + ".lock",
-    {
-      pid: process.pid,
-      host: hostname(),
-      what: "publish workspace verdicts",
-      since: Temporal.Now.instant().toString(),
-    },
-    { pollMs: 5, waitMs: 10_000 },
-  );
-  if (typeof release !== "function") return;
-  const done = await onPathAsync(path, async () => {
-    const text = await Bun.file(path)
-      .text()
-      .catch(() => "");
-    const parsed = jsonOf(VerdictCache).safeParse(text);
-    const repos = parsed.success ? parsed.data.repos : {};
-    for (const key of Object.keys(repos).filter(
-      (candidate) => retained !== undefined && !retained.has(candidate),
-    ))
-      delete repos[key];
-    if (repo !== undefined)
-      repos[repo] = {
-        lines: result.lines.filter(
-          (line) => line.split("\t")[2] !== "collected",
-        ),
-        counts: result.counts,
-        capturedAt: Temporal.Now.instant().epochMilliseconds,
-      };
-    const entries = Object.values(repos);
-    const lines = entries.flatMap((entry) => entry.lines);
-    const temp = path + "." + crypto.randomUUID() + ".tmp";
-    await writeFile(
-      temp,
-      JSON.stringify({
-        repos,
-        fleetComplete:
-          retained !== undefined ||
-          (parsed.success && parsed.data.fleetComplete === true),
-        rows: lines.map((line) => line.split("\t")),
-        tsv: lines.join("\n"),
-        counts: gcCounts(lines),
-        capturedAt: Math.min(...entries.map((entry) => entry.capturedAt)),
-        complete:
-          result.complete &&
-          !lines.some((line) => line.split("\t")[2] === "unknown"),
-      }),
-      { mode: 0o600 },
-    );
-    await rename(temp, path);
-  });
-  release();
-  if (done.isErr())
-    writeSync(2, "ws: cannot publish verdicts: " + done.error.message + "\n");
-}
-
-async function discoverRepos(): Promise<
-  Result<Map<string, Set<string>>, WorkspaceError>
-> {
-  const index = await indexedWorkspaces();
-  if (index.isErr()) return index;
-  const registered = await registeredRepoPaths();
-  if (registered.isErr()) return registered;
-  const records = await agxRecords(process.cwd());
-  if (records.isErr()) return records;
-  const roots = new Map<string, Set<string>>();
-  const addRoot = (path: string, source: string) => {
-    const repo = resolveRepo(path);
-    const root = repo.isOk() ? repo.value.backing : resolve(path);
-    const sources = roots.get(root) ?? new Set<string>();
-    sources.add(source);
-    roots.set(root, sources);
-  };
-  for (const entry of index.value) addRoot(entry.root, "state");
-  for (const path of records.value.flatMap((record) => [
-    record.workspace,
-    record.cwd,
-  ])) {
-    if (path === undefined || path === null || path === "") continue;
-    const repo = resolveRepo(path);
-    if (repo.isOk()) addRoot(repo.value.backing, "record");
-  }
-  for (const root of registered.value) addRoot(root, "L2");
-  return Result.ok(roots);
-}
-
-export type HarvestFile = { path: string; bytes: number };
-export type HarvestRun = {
-  id: string;
-  workspace: string;
-  files: HarvestFile[];
-  skipped: number;
-  bytes: number;
-};
-
-async function harvestWorkspace(
-  dir: string,
-  records: RunRecord[],
-  dryRun: boolean,
-): Promise<Result<HarvestRun[], WorkspaceError>> {
-  if (!existsSync(dir)) return Result.ok([]);
-  const lineage = lineageOf(records, realOr(dir));
-  if (lineage.some((run) => !TERMINAL_STATES.has(run.state)))
-    return Result.ok([]);
-  if (!lineage.some((run) => run.state === "ended")) return Result.ok([]);
-  const tracked = await jjOut(
-    ["file", "list", "-T", 'path ++ "\\0"'],
-    dir,
-    true,
-  );
-  if (tracked.isErr()) return tracked;
-  const trackedPaths = new Set(tracked.value.split("\0").filter(Boolean));
-  const rows: HarvestRun[] = [];
-  for (const run of lineage) {
-    if (run.state !== "ended") continue;
-    if (!/^[a-zA-Z0-9_-]+$/u.test(run.id))
-      return refuse(`unsafe run id for result preservation: ${run.id}`);
-    const collected = await onPathAsync(dir, async () =>
-      harvestPaths(dir, run, trackedPaths),
-    );
-    if (collected.isErr()) return collected;
-    const copied = await onPathAsync(dir, async () =>
-      harvestRun(dir, run, collected.value, dryRun),
-    );
-    if (copied.isErr()) return copied;
-    if (copied.value.isErr()) return copied.value;
-    rows.push(copied.value.value);
-  }
-  return Result.ok(rows);
-}
-
-async function harvestPaths(
-  dir: string,
-  run: RunRecord,
-  trackedPaths: Set<string>,
-): Promise<Set<string>> {
-  const paths = new Set<string>();
-  for (const pattern of run.writes ?? []) {
-    const local = pattern.startsWith("/") ? relative(dir, pattern) : pattern;
-    if (!local.startsWith(".agent-state/") || local.split("/").includes(".."))
-      continue;
-    for await (const path of new Bun.Glob(local).scan({
-      cwd: dir,
-      dot: true,
-      onlyFiles: true,
-      followSymlinks: false,
-    }))
-      paths.add(path);
-  }
-  for (const declared of [run.report_path, run.last_progress_path]) {
-    if (declared === undefined || declared === null) continue;
-    const local = relative(dir, resolve(dir, declared));
-    if (
-      local !== "" &&
-      !local.startsWith("../") &&
-      !local.split("/").some((part) => part === ".jj" || part === ".git")
-    )
-      paths.add(local);
-  }
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (
-      !entry.isFile() ||
-      trackedPaths.has(entry.name) ||
-      [".git", ".jj"].includes(entry.name)
-    )
-      continue;
-    const info = await lstat(join(dir, entry.name));
-    const started = parseInstant(run.started_at ?? "")
-      .map((at) => at.epochMilliseconds)
-      .unwrapOr(Number.NaN);
-    const ended = parseInstant(run.ended_at ?? "")
-      .map((at) => at.epochMilliseconds)
-      .unwrapOr(Number.NaN);
-    if (Number.isFinite(started) && info.mtimeMs < started) continue;
-    if (Number.isFinite(ended) && info.mtimeMs > ended) continue;
-    paths.add(entry.name);
-  }
-  return paths;
-}
-
-async function harvestRun(
-  dir: string,
-  run: RunRecord,
-  paths: Set<string>,
-  dryRun: boolean,
-): Promise<Result<HarvestRun, WorkspaceError>> {
-  const row: HarvestRun = {
-    id: run.id,
-    workspace: dir,
-    files: [],
-    skipped: 0,
-    bytes: 0,
-  };
-  const destination = join(
-    stateDir(gcEnvironment.getStore()),
-    "runs",
-    run.id,
-    "harvest",
-  );
-  for (const path of [...paths].toSorted()) {
-    const copied = await copyHarvestFile(dir, destination, path, dryRun);
-    if (copied.isErr()) return copied;
-    if (copied.value === "skipped") row.skipped++;
-    if (typeof copied.value !== "number") continue;
-    row.files.push({ path, bytes: copied.value });
-    row.bytes += copied.value;
-  }
-  return Result.ok(row);
-}
-
-async function copyHarvestFile(
-  dir: string,
-  destination: string,
-  path: string,
-  dryRun: boolean,
-): Promise<Result<number | "ignored" | "skipped", WorkspaceError>> {
-  const source = join(dir, path);
-  if (!existsSync(source)) return Result.ok("ignored");
-  const info = await lstat(source);
-  if (!info.isFile() || (await realpath(source)) !== resolve(source))
-    return Result.ok("ignored");
-  const bytes = await readFile(source);
-  const target = join(destination, path);
-  if (existsSync(target)) {
-    if (
-      !(await lstat(target)).isFile() ||
-      (await realpath(target)) !== resolve(target)
-    )
-      return refuse(`unsafe harvest target: ${target}`);
-    if (!bytes.equals(await readFile(target)))
-      return refuse(`harvest conflict: ${target}`);
-    return Result.ok("skipped");
-  }
-  // Check every existing ancestor before mkdir/open; never write through a symlink.
-  let parent = dirname(target);
-  while (parent !== dirname(parent)) {
-    if (existsSync(parent) && (await lstat(parent)).isSymbolicLink())
-      return refuse(`unsafe harvest parent: ${parent}`);
-    parent = dirname(parent);
-  }
-  if (!dryRun) {
-    await mkdir(dirname(target), { recursive: true });
-    await using file = await open(target, "wx", 0o600);
-    await file.writeFile(bytes);
-    if (!bytes.equals(await readFile(target)))
-      return refuse(`harvest read-back failed: ${target}`);
-  }
-  return Result.ok(bytes.length);
 }

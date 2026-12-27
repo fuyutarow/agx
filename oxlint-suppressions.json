@@ -270,36 +270,12 @@
       "count": 1
     }
   },
-  "tools/agx-ws/tests/gc-contract.test.ts": {
-    "bun:test/no-conditional-expect": {
-      "count": 3
-    }
-  },
-  "tools/agx-ws/tests/gc-grammar.test.ts": {
-    "bun:test/no-conditional-expect": {
-      "count": 15
-    },
-    "no-use-before-define": {
-      "count": 15
-    },
-    "typescript/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "tools/agx-ws/tests/workspace-forget-discover.test.ts": {
     "bun:test/no-conditional-expect": {
       "count": 1
     }
   },
-  "tools/agx-ws/tests/workspace-gc-branches.test.ts": {
-    "bun:test/no-conditional-expect": {
-      "count": 8
-    }
-  },
   "tools/agx-ws/tests/workspace-policy.test.ts": {
-    "bun:test/no-conditional-expect": {
-      "count": 3
-    },
     "bun:test/valid-title": {
       "count": 1
     },

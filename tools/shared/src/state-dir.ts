@@ -33,6 +33,7 @@ export const stateRootNames = [
   "runs.jsonl",
   "tmp",
   "workspace-index.jsonl",
+  // Old versions wrote the workspace-verdicts.json and ws-gc-* files; machines still hold them.
   "workspace-verdicts.json",
   "workspace-verdicts.json.lock",
   "workspaces",

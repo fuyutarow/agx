@@ -1,7 +1,7 @@
 // Shared by the workspace-*.test.ts files. Fixtures use real jj repositories in a scratch
 // directory, a fake `agx` on PATH, and a `stat` shim whose answer decides whether the graveyard
 // looks RAM-backed. Each test file is its own process, so each gets its own scratch directory.
-import { afterAll, afterEach, beforeAll, expect } from "bun:test";
+import { afterEach, expect } from "bun:test";
 import {
   existsSync,
   lstatSync,
@@ -69,22 +69,8 @@ export async function run(cmd: string[], cwd: string, env = baseEnv()) {
   ]);
   return { out, err, code };
 }
-// Existing GC fixtures predate the default grace contract; opt them out unless a test sets it.
 export const ws = async (args: string[], cwd: string, env = baseEnv()) =>
-  run(
-    [
-      "bun",
-      WS,
-      ...args,
-      ...(args[0] === "gc" &&
-      !args.includes("--grace-minutes") &&
-      !args.includes("--help")
-        ? ["--grace-minutes", "0"]
-        : []),
-    ],
-    cwd,
-    env,
-  );
+  run(["bun", WS, ...args], cwd, env);
 export const jj = async (args: string[], cwd: string) =>
   run(["jj", ...args], cwd);
 
@@ -203,18 +189,18 @@ process.exitCode = await child.exited;
   };
 }
 
-beforeAll(() => {
-  mkdirSync(bin, { recursive: true });
-  mkdirSync(home, { recursive: true });
-  shim("agx", `cat "${records}"`);
-  shim("stat", `echo "$FAKE_FS"`);
-  shim(
-    "rip",
-    `target="$RIP_GRAVEYARD$(realpath "$1")"; mkdir -p "$(dirname "$target")"; mv "$1" "$target"`,
-  );
-  setRecords([]);
-});
-afterAll(() => {
+// Set up at import and removed at exit: a hook registered here runs for the first importing file only,
+// and `bun test` without --parallel runs every file in one process.
+mkdirSync(bin, { recursive: true });
+mkdirSync(home, { recursive: true });
+shim("agx", `cat "${records}"`);
+shim("stat", `echo "$FAKE_FS"`);
+shim(
+  "rip",
+  `target="$RIP_GRAVEYARD$(realpath "$1")"; mkdir -p "$(dirname "$target")"; mv "$1" "$target"`,
+);
+setRecords([]);
+process.on("exit", () => {
   rmSync(scratch, { recursive: true, force: true });
 });
 

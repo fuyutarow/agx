@@ -5,7 +5,7 @@ import { cli as cleyeCli, command } from "cleye";
 import { standardCli } from "@agx/shared/cli.ts";
 import { enterStep, runAddCommand } from "#src/deadline.ts";
 import packageJson from "#package.json" with { type: "json" };
-import { gc, gcAll, remove, recordLanded } from "#src/workspace.ts";
+import { remove, recordLanded } from "#src/workspace.ts";
 import { add, refresh } from "#src/create.ts";
 import { store } from "#src/store.ts";
 import {
@@ -14,7 +14,7 @@ import {
   type WorkspaceError,
   WorkspaceRefused,
 } from "#src/errors.ts";
-import { doctor as doctorWorkspaces, doctorSummaries } from "#src/doctor.ts";
+import { doctorSummaries } from "#src/doctor.ts";
 
 import { checkState } from "#src/state-dir.ts";
 
@@ -25,13 +25,10 @@ if (process.argv[2] === "harvest" || process.argv[2] === "adopt") {
   process.exit(2);
 }
 
-if (
-  process.argv[2] === "gc" &&
-  process.argv
-    .slice(3)
-    .some((arg) => arg === "--legacy" || arg.startsWith("--legacy="))
-) {
-  process.stderr.write("ws: unknown option '--legacy'\n");
+if (process.argv[2] === "gc") {
+  process.stderr.write(
+    'ws: unknown command "gc"; `agx ws store` stores finished workspaces\n',
+  );
   process.exit(2);
 }
 
@@ -231,7 +228,7 @@ const storeCommand = command(
     ignoreArgv: rejectPrototypeFlag,
     help: {
       description:
-        "default: report; --apply stores. For each workspace whose runs all ended over 24 hours ago, or that no run used and nothing changed for 7 days, put every file into the workspace's commit, compare, and remove the folder. When the folder is gone already, only its record goes. A file that jj does not take keeps the folder, and so does an ignored one outside node_modules, __pycache__/*.pyc and [ws].regenerable. Print TSV: path, stored|due|kept, commit, how to get the folder back or why it stays. [ws].keep, live runs and working processes keep a workspace, as in gc.",
+        "default: report; --apply stores. For each workspace whose runs all ended over 24 hours ago, or that no run used and nothing changed for 7 days, put every file into the workspace's commit, compare, and remove the folder. When the folder is gone already, only its record goes. A file that jj does not take keeps the folder, and so does an ignored one outside node_modules, __pycache__/*.pyc and [ws].regenerable. Print TSV: path, stored|due|kept, commit, how to get the folder back or why it stays. [ws].keep, live runs and working processes keep a workspace.",
     },
     flags: {
       repo: repoFlag,
@@ -292,232 +289,15 @@ const storeCommand = command(
   },
 );
 
-const gcCommand = command(
-  {
-    name: "gc",
-    parameters: [],
-    strictFlags: true,
-    ignoreArgv: rejectPrototypeFlag,
-    help: {
-      description:
-        'default: report; --apply removes. A matching verified landed record also establishes landing. Shared reclaim grammar: tools/agx-worker/contract.md. Enumerate jj workspaces. Print TSV: path, kind, verdict, change id, age, reason. Exit 1 for failed collection or broken workspaces; refused repositories exit 2. Keep a workspace by setting `keep = ["ws_<name>"]` under `[ws]` in the main checkout root `agx.toml` (example: `keep = ["ws_reference"]`). Machine-local keep entries live under `[ws]` in `$XDG_CONFIG_HOME/agx/repos/<name>.toml`. agx ws add is the only creator.',
-    },
-    flags: {
-      dryRun: { type: Boolean, description: "report only; remove nothing" },
-      apply: {
-        type: Boolean,
-        description: "explicitly remove eligible workspaces",
-      },
-      json: {
-        type: Boolean,
-        description: "emit rows and authoritative verdict counts",
-      },
-      abandoned: {
-        type: Boolean,
-        description:
-          "also collect workspaces whose runs all ended without acceptance over 24h ago",
-      },
-      all: {
-        type: Boolean,
-        description:
-          "visit repositories discovered from creation state, all run records and L2 policy",
-      },
-      includeUnrecorded: {
-        type: Boolean,
-        description:
-          "accepted for compatibility; no effect (a workspace without a run record is judged like any other)",
-      },
-      graceMinutes: {
-        type: Number,
-        description:
-          "protect workspaces younger than this many minutes (default: 30; 0 disables)",
-      },
-      inventorySeconds: {
-        type: Number,
-        description:
-          "limit untracked-file inventory to this many seconds per workspace (default: 10)",
-      },
-      inventoryBudgetSeconds: {
-        type: Number,
-        description:
-          "limit total untracked-file inventory time per repository (default: 120 seconds)",
-      },
-      repoBudgetSeconds: {
-        type: Number,
-        description:
-          "soft per-repository budget in seconds (default: 180); prelude and one candidate may overrun",
-      },
-      allBudgetSeconds: {
-        type: Number,
-        description:
-          "soft --all run budget in seconds (default: 1500); the current repository may overrun",
-      },
-      repo: repoFlag,
-    },
-  },
-  async (argv) => {
-    const failGc = (error: WorkspaceError) => {
-      fail(error);
-      if (argv.flags.json === true)
-        process.stdout.write(
-          JSON.stringify({
-            rows: [],
-            counts: {},
-            broken: [],
-            complete: false,
-          }) + "\n",
-        );
-    };
-    if (argv.flags.apply === true && argv.flags.dryRun === true) {
-      process.stderr.write("ws: --apply and --dry-run cannot be combined\n");
-      process.exitCode = 2;
-      return;
-    }
-    if (argv.flags.all === true && argv.flags.repo !== undefined) {
-      refused("--all and --repo cannot be combined");
-      return;
-    }
-    if (
-      argv.flags.graceMinutes !== undefined &&
-      (!Number.isSafeInteger(argv.flags.graceMinutes) ||
-        argv.flags.graceMinutes < 0)
-    ) {
-      refused("--grace-minutes must be a non-negative integer");
-      return;
-    }
-    if (
-      argv.flags.inventorySeconds !== undefined &&
-      (!Number.isSafeInteger(argv.flags.inventorySeconds) ||
-        argv.flags.inventorySeconds < 1 ||
-        argv.flags.inventorySeconds > 2_147_483)
-    ) {
-      refused("--inventory-seconds must be an integer from 1 to 2147483");
-      return;
-    }
-    if (
-      argv.flags.inventoryBudgetSeconds !== undefined &&
-      (!Number.isSafeInteger(argv.flags.inventoryBudgetSeconds) ||
-        argv.flags.inventoryBudgetSeconds < 1 ||
-        argv.flags.inventoryBudgetSeconds > 86400)
-    ) {
-      refused("--inventory-budget-seconds must be an integer from 1 to 86400");
-      return;
-    }
-    for (const [name, value] of [
-      ["repo-budget-seconds", argv.flags.repoBudgetSeconds],
-      ["all-budget-seconds", argv.flags.allBudgetSeconds],
-    ] as const) {
-      if (
-        value !== undefined &&
-        (!Number.isSafeInteger(value) || value < 1 || value > 86400)
-      ) {
-        refused(`--${name} must be an integer from 1 to 86400`);
-        return;
-      }
-    }
-    const journal: {
-      signal?: "SIGTERM" | "SIGINT";
-      removed: number;
-      remaining: number;
-    } = { removed: 0, remaining: 0 };
-    const onTerm = () => {
-      journal.signal ??= "SIGTERM";
-    };
-    const onInt = () => {
-      journal.signal ??= "SIGINT";
-    };
-    process.on("SIGTERM", onTerm);
-    process.on("SIGINT", onInt);
-    const options = {
-      dryRun: argv.flags.apply !== true,
-      includeUnrecorded: argv.flags.includeUnrecorded === true,
-      abandoned: argv.flags.abandoned === true,
-      graceMinutes: argv.flags.graceMinutes ?? 30,
-      inventorySeconds: argv.flags.inventorySeconds ?? 10,
-      inventoryBudgetSeconds: argv.flags.inventoryBudgetSeconds ?? 120,
-      repoBudgetSeconds: argv.flags.repoBudgetSeconds ?? 180,
-      allBudgetSeconds: argv.flags.allBudgetSeconds ?? 1500,
-      journal,
-    };
-    const done = await (
-      argv.flags.all === true
-        ? gcAll(options)
-        : gc({ ...options, repo: argv.flags.repo ?? process.cwd() })
-    ).finally(() => {
-      process.off("SIGTERM", onTerm);
-      process.off("SIGINT", onInt);
-    });
-    if (done.isErr()) {
-      if (journal.signal === undefined) {
-        failGc(done.error);
-        return;
-      }
-      fail(done.error);
-      writeSync(
-        2,
-        `gc interrupted removed=${journal.removed} remaining=${journal.remaining}\n`,
-      );
-      if (argv.flags.json === true)
-        process.stdout.write(
-          JSON.stringify({
-            rows: [],
-            counts: {},
-            broken: [],
-            complete: false,
-          }) + "\n",
-        );
-      process.exitCode = journal.signal === "SIGTERM" ? 143 : 130;
-      return;
-    }
-    if (argv.flags.json === true) {
-      const rows = done.value.lines.map((line) => line.split("\t"));
-      process.stdout.write(
-        JSON.stringify({
-          rows,
-          counts: done.value.counts,
-          broken: done.value.broken,
-          refused: done.value.refused ?? [],
-          complete: done.value.complete,
-          repositories: done.value.repositories,
-          discovery: done.value.discovery,
-        }) + "\n",
-      );
-    } else {
-      if (done.value.discovery !== undefined)
-        process.stdout.write(
-          `discovery\t${JSON.stringify(done.value.discovery)}\n`,
-        );
-      for (const repo of (done.value.repositories ?? []).filter(
-        (candidate) => candidate.status !== "refused",
-      )) {
-        const { total, unlanded, collectable } = repo.counts;
-        process.stdout.write(
-          `${repo.root}\trepo\t${repo.status}\t${repo.sources.join(",")}\t${JSON.stringify({ total, unlanded, collectable })}\n`,
-        );
-      }
-      for (const line of done.value.lines) process.stdout.write(`${line}\n`);
-    }
-    if (done.value.failed.length > 0)
-      refused(`could not collect: ${done.value.failed.join(", ")}`);
-    if (done.value.broken.length > 0)
-      refused(`broken workspaces: ${done.value.broken.join(", ")}`);
-    if ((done.value.refused?.length ?? 0) > 0) process.exitCode = 2;
-    if (journal.signal !== undefined) {
-      writeSync(
-        2,
-        `gc interrupted removed=${journal.removed} remaining=${journal.remaining}\n`,
-      );
-      process.exitCode = journal.signal === "SIGTERM" ? 143 : 130;
-    }
-  },
-);
-
 const doctorCommand = command(
   {
     name: "doctor",
     strictFlags: true,
     ignoreArgv: rejectPrototypeFlag,
-    help: { description: "Read-only registered workspace inventory." },
+    help: {
+      description:
+        "Read-only run summaries of the registered repositories and the unjudged-age finding.",
+    },
     flags: {
       quiet: { type: Boolean, description: "suppress the findings summary" },
     },
@@ -530,25 +310,21 @@ const doctorCommand = command(
       process.exitCode = 2;
       return;
     }
-    const done = await doctorWorkspaces();
-    if (done.isErr()) {
-      fail(done.error);
-      if (argv.flags.quiet !== true && !LegacyConfigFound.is(done.error))
-        process.stderr.write("agx ws doctor: error\n");
-      return;
-    }
     const summaries = await doctorSummaries();
     if (summaries.isErr()) {
       fail(summaries.error);
+      if (argv.flags.quiet !== true && !LegacyConfigFound.is(summaries.error))
+        process.stderr.write("agx ws doctor: error\n");
       return;
     }
+    const findings: string[] = [];
     for (const summary of summaries.value) {
       process.stdout.write(JSON.stringify(summary) + "\n");
       if (
         summary.oldest_unjudged_age_hours !== null &&
         summary.oldest_unjudged_age_hours > summary.unjudged_warn_hours
       )
-        done.value.push(
+        findings.push(
           [
             "agx-ws",
             summary.repo,
@@ -558,7 +334,7 @@ const doctorCommand = command(
           ].join("\t"),
         );
     }
-    const output = doctorOutput(done.value);
+    const output = doctorOutput(findings);
     if (output.isErr()) {
       fail(output.error);
       process.exitCode = 2;
@@ -566,15 +342,17 @@ const doctorCommand = command(
     }
     process.stdout.write(output.value);
     if (argv.flags.quiet !== true)
-      process.stderr.write(`agx ws doctor: ${done.value.length} finding(s)\n`);
-    process.exitCode = done.value.length === 0 ? 0 : 1;
+      process.stderr.write(`agx ws doctor: ${findings.length} finding(s)\n`);
+    process.exitCode = findings.length === 0 ? 0 : 1;
   },
 );
 
 void cli({
   name: "agx-ws",
   version: packageJson.version,
-  help: { description: "Create, inspect and collect repository workspaces." },
+  help: {
+    description: "Create, inspect, store and remove repository workspaces.",
+  },
   strictFlags: true,
   ignoreArgv: rejectPrototypeFlag,
   commands: [
@@ -583,7 +361,6 @@ void cli({
     landedCommand,
     rmCommand,
     storeCommand,
-    gcCommand,
     doctorCommand,
   ],
 });

@@ -52,7 +52,7 @@ function expectSuccess(result: RunResult, command: string): void {
 }
 
 async function fixture(config = ""): Promise<Fixture> {
-  const root = await mkdtemp(join(tmpdir(), "agx-ws-gc-usecase-"));
+  const root = await mkdtemp(join(tmpdir(), "agx-ws-usecase-"));
   const repo = join(root, "project");
   const workspaceRoot = `${repo}.ws`;
   const remote = join(root, "project.git");
@@ -85,8 +85,8 @@ async function fixture(config = ""): Promise<Fixture> {
     MISE_PARANOID: "1",
     RIP_GRAVEYARD: graveyard,
     GRAVEYARD: graveyard,
-    JJ_USER: "gc-usecase-test",
-    JJ_EMAIL: "gc-usecase-test@example.com",
+    JJ_USER: "ws-usecase-test",
+    JJ_EMAIL: "ws-usecase-test@example.com",
   };
   await Bun.write(join(bin, "agx"), '#!/bin/sh\ncat "$AGX_TEST_RECORDS"\n');
   await Bun.write(join(bin, "stat"), "#!/bin/sh\nprintf 'ext4\\n'\n");
@@ -170,14 +170,6 @@ async function addWorkspace(f: Fixture, slug: string): Promise<string> {
   ]);
   expectSuccess(added, `jj workspace add ${slug}`);
   return path;
-}
-
-async function gc(f: Fixture, args: string[]): Promise<RunResult> {
-  return run(
-    ["bun", WS, "gc", "--apply", ...args, "--repo", f.repo],
-    f.repo,
-    f.env,
-  );
 }
 
 async function wsCommand(f: Fixture, ...args: string[]): Promise<RunResult> {
@@ -319,21 +311,6 @@ test("edits after recording are protected, including after snapshot", async () =
     expectSuccess(await jj(f, ["status"], path), "snapshot edit");
     expect((await wsCommand(f, "rm", "edited")).code).not.toBe(0);
     expect(existsSync(path)).toBe(true);
-  });
-});
-
-test("gc collects a workspace with a matching landed record", async () => {
-  await withFixture(async (f) => {
-    const { path, landed } = await prepare(f, "collected");
-    expectSuccess(await wsCommand(f, "landed", "collected", landed), "record");
-    const result = await gc(f, [
-      "--include-unrecorded",
-      "--grace-minutes",
-      "0",
-    ]);
-    expectSuccess(result, "gc");
-    expect(result.out).toContain("landed by record");
-    expect(existsSync(path)).toBe(false);
   });
 });
 

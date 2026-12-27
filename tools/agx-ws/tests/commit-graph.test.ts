@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   emptyCommitGraph,
-  parseGcCommitRows,
+  parseCommitRows,
   unlandedWorkspaceChange,
   type Workspace,
 } from "#src/workspace.ts";
@@ -29,7 +29,7 @@ function commitRow(
 }
 
 function graphOf(text: string) {
-  const parsed = parseGcCommitRows(text);
+  const parsed = parseCommitRows(text);
   expect(parsed.isOk()).toBe(true);
   return parsed.isOk() ? parsed.value : emptyCommitGraph();
 }
@@ -56,9 +56,9 @@ const output = [
   commitRow("D", ["A"]),
 ].join("\n");
 
-describe("gc unreadable commit row", () => {
+describe("unreadable commit row", () => {
   test("an <Error> row marks only its commit unreadable and does not fail the graph", () => {
-    const parsed = parseGcCommitRows(output);
+    const parsed = parseCommitRows(output);
     expect(parsed.isOk()).toBe(true);
     if (parsed.isErr()) return;
     const graph = parsed.value;
@@ -70,7 +70,7 @@ describe("gc unreadable commit row", () => {
 
   test("the raw unreadable message is truncated", () => {
     const long = `<Error: ${"x".repeat(1000)}>`;
-    const parsed = parseGcCommitRows(`L\t${long}`);
+    const parsed = parseCommitRows(`L\t${long}`);
     expect(parsed.isOk()).toBe(true);
     if (parsed.isErr()) return;
     expect(parsed.value.unreadable.get("L")?.length).toBeLessThanOrEqual(300);

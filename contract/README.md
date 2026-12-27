@@ -10,9 +10,11 @@ The following contracts now exist:
   schema 1, `AGX_CONFIG`/XDG discovery, catalog selection, precedence, effective roster JSON,
   compatibility, refusal rules, retired declarations and implementation limits.
 - [Workspace lifecycle](../tools/agx-ws/README.md): creation, readiness, refresh, removal,
-  collection, locks and workspace policy. GC judges the current working-copy chain by unlanded
-  content and reports differing paths; obsolete run-end commit reachability does not prevent
-  collection after squash, rebase or a superseding continuation. Before any removable verdict, ignored and untracked disk content is inventoried and retained unless regenerable (node_modules directories or literal paths in repository-root `agx.toml [ws].regenerable`). Inventory failures yield unknown and incomplete coverage; the guard is repeated under the removal lock.
+  storing, locks and workspace policy. `rm` judges the current working-copy chain by unlanded
+  content; obsolete run-end commit reachability does not prevent removal after squash, rebase or a
+  superseding continuation. Before a removal, ignored and untracked disk content is inventoried: untracked
+  content is retained unless regenerable (node_modules directories or literal paths in repository-root
+  `agx.toml [ws].regenerable`), and ignored files are named. `store` keeps the content in a commit.
   Protect a workspace with `keep = ["ws_<name>"]` under `[ws]` in the main checkout root
   `agx.toml`, for example `keep = ["ws_reference"]`; L2 keep entries are unioned with L1.
   A leftover root `.ws.toml` is refused by agx-ws commands.

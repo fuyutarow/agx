@@ -270,7 +270,6 @@ repository-root `agx.toml` accepts `ready`, `trunk`, `keep` and `regenerable`; L
 is unioned with L1 `keep`. `trunk` and `regenerable` are L1-only. Unknown keys are errors.
 A repository-root `.ws.toml` is refused by agx-ws commands with exit 2 and a one-line
 diagnostic containing the equivalent `[ws]` table and a direction to delete the old file.
-`gc --all` reports a refused repository row and continues with the other repositories.
 
 ## Retained design requirements
 
@@ -295,7 +294,7 @@ commands or schemas that the present code does not implement.
 - Consumer owners control upgrades of their pinned agx version. A breaking-release upgrade
   should include a migration request to those owners. Prepare L2 before adopting the new
   reader, then remove retired repository declarations promptly; local-only repositories put
-  all supported repository policy in L2. Validate with worker check and workspace dry-run GC.
+  all supported repository policy in L2. Validate with worker check and workspace add.
 
 ## Verification examples and migration status
 
@@ -306,10 +305,10 @@ local absolute paths, array replacement, missing/unsupported schema, unknown key
 roots and retired committed files. A known L2 root must be its real main-checkout path.
 
 `agx worker check <ticket> --cd <workspace>` and `agx ticket ls --repo <workspace> --json`
-exercise the shared ticket home. Workspace add, rm, gc and doctor use the same L1/L2 reader for
+exercise the shared ticket home. Workspace add, rm, store and doctor use the same L1/L2 reader for
 `[ws]` policy. `tools/shared/tests/agx-config.test.ts` verifies the L1 fields and L2 merge;
-`tools/agx-ws/tests/workspace.test.ts` verifies legacy refusal and command behavior, while
-`tools/agx-ws/tests/gc-contract.test.ts` verifies GC inventory. Routing can be inspected with
+`tools/agx-ws/tests/workspace-policy.test.ts` verifies legacy refusal and command behavior, while
+`tools/agx-ws/tests/ws-contract.test.ts` verifies the removal inventory. Routing can be inspected with
 `agx worker roster --json`; unknown exclusions, a policy that sets `route.default` and invalid policy fail loading.
 Repository verification is covered by `tools/agx-worker/tests/next/run.test.ts`.
 
@@ -321,8 +320,8 @@ The intended publication names are `agx-toml.schema.json`, `repo-override.schema
 `user-config.schema.json` and `roster-catalog.schema.json` in this directory. Until published,
 they are design targets rather than validation authorities. Intended acceptance examples pair
 worker check with workspace add JSON for identical ticket/readiness values, and pair workspace
-dry-run GC with add JSON for identical keep/readiness values. The shared reader and agx-ws
-fixtures now cover that workspace integration across add, gc, rm and doctor. A local-only setup
+removal refusals with add JSON for identical keep/readiness values. The shared reader and agx-ws
+fixtures now cover that workspace integration across add, rm and doctor. A local-only setup
 still needs policy declarations in the matching L2 repository file.
 
 Claude workers resolve `ANTHROPIC_API_KEY` from the environment, then `fnox get

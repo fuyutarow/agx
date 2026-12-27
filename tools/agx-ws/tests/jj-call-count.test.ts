@@ -104,16 +104,13 @@ test("each agx ws command starts a fixed number of jj processes", async () => {
   expect(add.code, add.err).toBe(0);
   const doctor = await f.counted(["doctor"]);
   expect(doctor.code, doctor.err).toBe(0);
-  const gc = await f.counted(["gc"]);
-  expect(gc.code, gc.err).toBe(0);
   const rmResult = await f.counted(["rm", "counted"]);
   expect(rmResult.code, rmResult.err).toBe(0);
   expect({
     add: add.jj.length,
     doctor: doctor.jj.length,
-    gc: gc.jj.length,
     rm: rmResult.jj.length,
     // rm reads the workspace tree once with `jj file list` for its inventory; the aggregate graph
     // no longer carries every tree.
-  }).toStrictEqual({ add: 8, doctor: 0, gc: 6, rm: 12 });
+  }).toStrictEqual({ add: 8, doctor: 0, rm: 12 });
 });

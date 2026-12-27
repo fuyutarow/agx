@@ -14,7 +14,7 @@ const FileState = z
     mtimeMs: z.number(),
   })
   .nullable();
-const DoctorSources = z.object({ records: FileState, workspaces: FileState });
+const DoctorSources = z.object({ records: FileState });
 type DoctorSources = z.output<typeof DoctorSources>;
 export const DoctorAggregate = z.object({
   schema: z.literal(1),
@@ -53,9 +53,5 @@ export async function doctorSources(
   const state = async (name: string) =>
     FileState.safeParse(await stat(join(stateDir(env), name)).catch(() => null))
       .data ?? null;
-  const [records, workspaces] = await Promise.all([
-    state("records.jsonl"),
-    state("workspace-verdicts.json"),
-  ]);
-  return { records, workspaces };
+  return { records: await state("records.jsonl") };
 }

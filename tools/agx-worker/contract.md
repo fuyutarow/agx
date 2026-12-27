@@ -1153,9 +1153,8 @@ and survivors with existing reap results in `report.json`; it never changes the
 recorded outcome. Stop writes one stderr line naming PID and argv0 only when a
 reap finds processes reaped or still surviving.
 
-The shared reclaim grammar for `agx ws gc`, `agx ticket gc`, and
-`agx worker reclaim-runs` accepts `--apply`, `--dry-run`, and `--json`.
-All three commands report only by default.
+The shared reclaim grammar for `agx ticket gc` and `agx worker reclaim-runs`
+accepts `--apply`, `--dry-run`, and `--json`. Both report only by default.
 `--apply` selects removal and `--dry-run` selects reporting; combining them
 refuses with exit 2 before any removal. JSON output is one value with `rows`,
 `counts`, `broken`, and `complete`, using per-item verdicts and counts.

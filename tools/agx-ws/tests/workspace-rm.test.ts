@@ -11,7 +11,6 @@ import {
   ws,
   jj,
   pushBookmark,
-  setRecords,
   seq,
   repo,
   wsDir,
@@ -311,105 +310,6 @@ process.exitCode = await child.exited;
     const removed = await ws(["rm", "orphan-clean"], path);
     expect(removed.code, removed.err).toBe(0);
     expect(existsSync(clean)).toBe(false);
-  });
-
-  test("gc classifies from aggregate revisions without a local @ query", async () => {
-    const path = await repo('trunk = "main"\n');
-    await ws(["add", "missing-revision"], path);
-    setRecords([]);
-    const dir = wsDir(path, "missing-revision");
-    const realJj = Bun.which("jj");
-    expect(realJj).not.toBeNull();
-    const wrapper = join(scratch, "jj-missing-working-copy-revision");
-    await mkdir(wrapper);
-    await Bun.write(
-      join(wrapper, "jj"),
-      `#!/usr/bin/env bun
-const args = process.argv.slice(2);
-if (process.cwd() === ${JSON.stringify(dir)} && args.includes("log") && args.includes("@")) {
-  process.stderr.write("working copy revision missing\\n");
-  process.exit(1);
-}
-const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit",stderr:"inherit"});
-process.exitCode = await child.exited;
-`,
-    );
-    await chmod(join(wrapper, "jj"), 0o755);
-    const report = await ws(
-      ["gc", "--dry-run", "--include-unrecorded"],
-      path,
-      baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
-    );
-    expect(report.code, report.err).toBe(0);
-    expect(report.out).toContain(`${dir}\tws\tremovable\t`);
-  });
-
-  test("gc classifies from aggregate revisions without a local status query", async () => {
-    const path = await repo('trunk = "main"\n');
-    await ws(["add", "status-missing-revision"], path);
-    setRecords([]);
-    const dir = wsDir(path, "status-missing-revision");
-    const realJj = Bun.which("jj");
-    expect(realJj).not.toBeNull();
-    const wrapper = join(scratch, "jj-status-missing-working-copy-revision");
-    await mkdir(wrapper);
-    await Bun.write(
-      join(wrapper, "jj"),
-      `#!/usr/bin/env bun
-const args = process.argv.slice(2);
-if (process.cwd() === ${JSON.stringify(dir)} && args.includes("status")) {
-  process.stderr.write("working copy revision missing\\n");
-  process.exit(1);
-}
-const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit",stderr:"inherit"});
-process.exitCode = await child.exited;
-`,
-    );
-    await chmod(join(wrapper, "jj"), 0o755);
-    const report = await ws(
-      ["gc", "--dry-run", "--include-unrecorded"],
-      path,
-      baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
-    );
-    expect(report.code, report.err).toBe(0);
-    expect(report.out).toContain(`${dir}\tws\tremovable\t`);
-  });
-
-  test("gc reports broken metadata when jj no longer has the workspace checkout pointer", async () => {
-    const path = await repo('trunk = "main"\n');
-    await ws(["add", "missing-checkout-pointer"], path);
-    await ws(["add", "healthy"], path);
-    setRecords([]);
-    const dir = wsDir(path, "missing-checkout-pointer");
-    const healthy = wsDir(path, "healthy");
-    await unlink(join(dir, ".jj", "working_copy", "checkout"));
-    const report = await ws(["gc", "--dry-run", "--include-unrecorded"], path);
-    expect(report.code, report.err).toBe(1);
-    expect(report.out).toContain(`${dir}\tws\tbroken\t`);
-    expect(report.out).toContain("workspace metadata is invalid");
-    expect(report.out).toContain(`${healthy}\tws\tremovable\t`);
-  });
-
-  test("gc reports broken when jj cannot resolve a corrupted checkout id", async () => {
-    const path = await repo('trunk = "main"\n');
-    await ws(["add", "corrupt-checkout-id"], path);
-    await ws(["add", "healthy"], path);
-    setRecords([]);
-    const dir = wsDir(path, "corrupt-checkout-id");
-    const healthy = wsDir(path, "healthy");
-    await Bun.write(
-      join(dir, ".jj", "working_copy", "checkout"),
-      "not-a-jj-checkout-id\n",
-    );
-    const status = await jj(["--ignore-working-copy", "status"], dir);
-    expect(status.code).not.toBe(0);
-    const report = await ws(["gc", "--dry-run", "--include-unrecorded"], path);
-    expect(report.code, report.err).toBe(1);
-    expect(report.out).toContain(`${dir}\tws\tbroken\t`);
-    expect(report.out).toContain(
-      "checkout does not identify ws_corrupt-checkout-id",
-    );
-    expect(report.out).toContain(`${healthy}\tws\tremovable\t`);
   });
 
   test("rm forgets and buries a registered workspace with a missing checkout pointer", async () => {
