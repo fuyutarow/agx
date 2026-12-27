@@ -2,7 +2,7 @@
 // Their file times add up to minutes, so they run side by side and before a release, not in every check.
 import { JJ_VERSION_MIN } from "@agx/shared/jj-version.ts";
 
-const FILES = ["workspace-add", "workspace-rm", "rm-judgement", "trunk-state"];
+const FILES = ["workspace-add", "workspace-rm", "store", "trunk-state"];
 
 // No lock file holds this version. Where it cannot be installed, mise only warns and runs the jj of PATH, so ask which one runs.
 const OLDEST = ["mise", "exec", `jj@${JJ_VERSION_MIN}`, "--"];

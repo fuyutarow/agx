@@ -61,7 +61,7 @@ function fdPointsTo(fdPath: string, target: string): boolean {
   return resolve(held) === target;
 }
 
-function processHoldsPath(pidDir: string, target: string): boolean {
+export function processHoldsPath(pidDir: string, target: string): boolean {
   const fds = join(pidDir, "fd");
   const entries = onPath(fds, () => readdirSync(fds));
   if (entries.isErr()) return false;

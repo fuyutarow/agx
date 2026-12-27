@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +7,7 @@ import { DoctorResponse, refreshDoctor } from "#src/refresh.ts";
 import { waitUntil } from "@agx/shared/test-wait.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { processHoldsPath } from "@agx/shared/ref-locks.ts";
 import { stateRootNames } from "@agx/shared/state-dir.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
@@ -554,6 +556,18 @@ test("doctor contract: a caller that arrives during a refresh returns the next r
   expect(generation).toBe(3);
 });
 
+/** How many processes have the file open. Linux tells it itself; macOS comes with lsof. */
+function holdersOf(file: string): number {
+  if (process.platform !== "linux")
+    return Bun.spawnSync(["lsof", "-t", file], { timeout: 60_000 })
+      .stdout.toString()
+      .split("\n")
+      .filter(Boolean).length;
+  return readdirSync("/proc").filter(
+    (pid) => /^\d+$/u.test(pid) && processHoldsPath(join("/proc", pid), file),
+  ).length;
+}
+
 test("concurrent CLI refreshes serialize all members and coalesce callers into one pending round", async () => {
   await using f = await fixture();
   const events = join(f.root, "events");
@@ -586,8 +600,7 @@ test("concurrent CLI refreshes serialize all members and coalesce callers into o
   // Hold every member until all seven CLIs have the queue's lock file open: each has noted by then when it came.
   const lock = join(f.state, "doctor-refresh.sqlite.lock");
   await waitUntil("seven callers in the queue", () => {
-    const listed = Bun.spawnSync(["lsof", "-t", lock], { timeout: 60_000 });
-    return listed.stdout.toString().split("\n").filter(Boolean).length === 7;
+    return holdersOf(lock) === 7;
   });
   await writeFile(gate, "go");
   const results = await Promise.all([first, ...pending]);
