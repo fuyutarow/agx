@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
+import { existsSync, statSync } from "node:fs";
 import { mkdtemp, mkdir, rm, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { VerifyResult } from "#src/next/verify.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { waitUntil } from "@agx/shared/test-wait.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 for (const duringVerify of [false, true]) {
@@ -115,8 +117,11 @@ for (const duringVerify of [false, true]) {
         expect(
           await Bun.file(interrupted?.log_path ?? "missing").text(),
         ).toContain("running");
-      for (let i = 0; i < 200 && !(await Bun.file(notice).exists()); i += 1)
-        await Bun.sleep(25);
+      // The file is there, still empty, before its text is.
+      await waitUntil(
+        "the notice was sent",
+        () => existsSync(notice) && statSync(notice).size > 0,
+      );
       const noticeText = await Bun.file(notice).text();
       expect(noticeText).toContain(
         duringVerify ? "interrupted:" : "verify: not run",
