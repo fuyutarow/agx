@@ -243,6 +243,11 @@ test("unknown, ended, ownerless and reused PID records never signal an unrelated
   expect(unrelated.exitCode).toBeNull();
 });
 
+// A unit is known by its control group. Only Linux has them, and in a container every process is in "/", which proves nothing.
+const hasControlGroup =
+  process.platform === "linux" &&
+  !/^0::\/$/mu.test(await Bun.file("/proc/self/cgroup").text());
+
 describe("real run stop", () => {
   const prepared: { current?: Awaited<ReturnType<typeof fixture>> } = {};
   beforeEach(async () => {
@@ -254,8 +259,7 @@ describe("real run stop", () => {
     { unit: "agt_stop-fixture-c2", session: "fake-session" },
     { unit: null, session: null },
   ]) {
-    // A unit is known by its control group, which only Linux has; dispatch, which makes units, needs systemd as well.
-    describe.skipIf(unit !== null && process.platform !== "linux")(
+    describe.skipIf(unit !== null && !hasControlGroup)(
       `real run stop under ${unit ?? "PID lease"} preserves session=${session !== null}`,
       () => {
         let setup: {
