@@ -26,8 +26,9 @@ jobs:
       fail-fast: false
       matrix:
         # GitHub runs at most five macOS jobs of one account at once. Intel, because on 2026-12-24 GitHub was short of
-        # arm64 macOS machines and cancelled jobs that had waited 15 minutes for one.
-        os: [macos-26-intel, ubuntu-latest]
+        # arm64 macOS machines and cancelled jobs that had waited 15 minutes for one. Not 26: its Intel machines stop answering in
+        # about 2 of 100 jobs, and then neither a limit nor a log is left (actions/runner-images#15596).
+        os: [macos-15-intel, ubuntu-latest]
         run: [--shard 1/5, --shard 2/5, --shard 3/5, --shard 4/5, --shard 5/5]
         include:
           - os: ubuntu-latest
