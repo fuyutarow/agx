@@ -201,6 +201,18 @@ describe("agx ws rm", () => {
     );
   });
 
+  test("a file that only the person's own Git settings ignore is named like any ignored one", async () => {
+    const path = await repo('trunk = "main"\n');
+    const dir = await added(path, "editor");
+    await Bun.write(join(dir, ".DS_Store"), "made by a Mac\n");
+    const settings = join(scratch, "config/git/ignore");
+    await Bun.write(settings, "**/.DS_Store\n");
+    const { err } = await gone(path, "editor");
+    await unlink(settings);
+    expect(err).toContain("takes 1 ignored files along");
+    expect(err).toContain(".DS_Store (14 bytes)");
+  });
+
   test("the record of a missing folder goes, and what jj had seen stays in the commit", async () => {
     const path = await repo('trunk = "main"\n');
     const dir = await added(path, "missing");

@@ -1022,6 +1022,7 @@ async function listedByGit(
 ): Promise<Result<string[], WorkspaceError>> {
   const gitDir = await gitDirOf(dir);
   if (gitDir.isErr()) return gitDir;
+  // The person's own ignore file counts too: jj reads it, and a file that only one of the two ignores would keep every folder.
   // An empty index makes Git apply ignore rules independently of the backing
   // checkout's index; jj's saved snapshot is the authority for tracked files.
   const listing = await runStep(
@@ -1029,8 +1030,6 @@ async function listedByGit(
       "git",
       `--git-dir=${gitDir.value}`,
       `--work-tree=${dir}`,
-      "-c",
-      "core.excludesFile=/dev/null",
       "ls-files",
       "--others",
       ...rules,
