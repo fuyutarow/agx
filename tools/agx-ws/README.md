@@ -7,8 +7,8 @@ Template-based agx commands require jj 0.46.0 or newer. The version on PATH is c
 
 ## Lifecycle guarantees
 
-`add` creates the declared path and runs readiness. `rm` refuses unlanded work. Both `rm` and `store`
-decide from jj, run records and the filesystem, under a store lock; there is no separate lifecycle ledger.
+`add` creates the declared path and runs readiness. `rm` and `store` end a workspace: every file of the folder goes into a
+commit first, so neither has to know whether the work has landed. Whether anybody still needs the folder they decide from jj, run records and the filesystem, under a store lock; there is no separate lifecycle ledger.
 The fixtures live in `tools/agx-ws/tests/`. The detailed rules below describe the current implementation.
 
 ## Layout and naming
@@ -32,7 +32,6 @@ parts, agx-worker consumes a tree through `--cd`, and `agx ws rm` and `store` re
 ```text
 agx ws add <slug> [--rev R] [--repo P] [--reuse] [--json]
 agx ws refresh <slug> [--repo P]
-agx ws landed <slug> <commit> [--repo P]
 agx ws rm  <slug> [--repo P]
 agx ws store [--apply] [--json] [--judged-only] [--limit N] [--budget-seconds N] [--repo P]
 ```
@@ -55,13 +54,9 @@ agx ws store [--apply] [--json] [--judged-only] [--limit N] [--budget-seconds N]
   patterns. Repeating refresh on a current workspace succeeds. It requires valid shared
   repository policy, refuses a root `.ws.toml`, needs no readiness declaration or graveyard,
   and uses the same store lock as the other verbs.
-- **rm** — judges the workspace, then `jj workspace forget ws_<slug>` and `rip <dir>`. It refuses if
-  any change reachable from the workspace's `@` is not reachable from trunk and is non-empty.
-  The working copy is snapshotted first, so an uncommitted edit counts. Land or abandon the change
-  first; there is no force flag. `--discard-broken` can remove an incomplete checkout with missing
-  tracked files after checking the remaining files and untracked content. It saves a patch under
-  `$AGX_STATE_DIR/ws-rm/`, or a note with the jj error if the missing objects prevent a complete
-  diff. It refuses unsaved real edits it cannot preserve.
+- **rm** — ends the workspace that a person names, now: it does what `store` does, without waiting for an age. It prints
+  `removed <TAB> path <TAB> commit`, and `agx ws add <slug> --rev <commit>` brings the files back. Unlanded changes do not
+  stop it; they are in that commit. See [what keeps a workspace](#rm-what-keeps-a-workspace).
 - **store** — ends workspaces without a decision about their content. A workspace whose runs are all over for 24 hours,
   or that no run used and in which nothing changed for 7 days, is a copy: `store` puts every file into its commit (new files too), compares the folder with the commit, forgets the
   workspace and buries the folder. It prints `path <TAB> stored|due|kept <TAB> commit <TAB> how to get it back, or why it stays`.
@@ -94,41 +89,19 @@ To protect a workspace, set `keep = ["ws_<name>"]` under `[ws]` in the repositor
 `agx.toml`, for example `keep = ["ws_reference"]`. Machine-local keep entries are unioned
 from the matching L2 `[ws]` table. A config in a secondary workspace does not override this.
 
-## rm: what is removed
+## rm: what keeps a workspace
 
-`rm` removes a registered `<repo>.ws/ws_<slug>` when all of these hold:
+- a run that is going or continues another, and the latest run while nobody has judged it, for 24 hours after its end;
+- a process that works in the folder (Linux only: `/proc/*/cwd`), and `[ws].keep`;
+- a file that jj does not take: a nested Git repository, or one above `snapshot.max-new-file-size`;
+- a sparse checkout narrower than `.`, which `rm` never widens;
+- a folder of another repository, also a clone with a `.git` directory in the place of a workspace.
 
-1. **Lineage is terminal.** The lineage is every `agx worker ls --json` record whose `workspace` or `cwd` lies
-   inside the directory, closed over `continues` in both directions. Every record in it must have
-   state `ended` or `orphaned`. Any other state, including a later run that continues an ended
-   one, keeps the workspace.
-2. **No live pid.** On Linux no process may have its cwd inside the directory (`/proc/*/cwd`); other
-   platforms rely on agx state alone.
-3. **Run judgment permits removal.** Continuations supersede their parents. Latest leaf runs
-   are selected by timestamps; missing/invalid dates retain all leaves. Cycles keep the
-   workspace, and so does an unjudged leaf for 24 hours after its end. After that its content
-   decides like that of accepted work. A workspace whose runs all ended without acceptance over 24 hours ago,
-   the deciding ones judged reject but not all of them, is kept.
-4. **No irreplaceable disk content.** `rm` compares the files that Git lists as not ignored with jj's saved
-   tracked-file inventory. It excludes `.jj`/`.git` metadata and regenerable paths. Ignored files go with the
-   workspace and are named on stderr. An untracked file whose bytes trunk holds, at any path, does not count:
-   nothing is lost with it. When every run is judged reject, neither does a file copied to
-   `<its-run-directory>/results/<workspace-relative-path>`. Any remaining untracked file keeps the workspace with
-   `untracked content: N files (path, ...)`, naming up to five paths. The count includes symlinks and other
-   non-directory entries; directory symlinks are never followed. Inventory read errors or timeouts prevent
-   removal. The inventory has a 60-second deadline.
-5. **Nothing unlanded.** Every non-empty change of the working-copy chain must be on trunk or a remote bookmark,
-   or its changed files must equal trunk's with an accepted run or consumed changesets as evidence (or with no run
-   record at all). A sparse checkout narrower than `.` keeps the workspace; `rm` never widens sparse patterns.
+Ignored files are in no commit. `rm` names them on stderr, and they go to the graveyard with the folder; `store` keeps the
+folder instead.
 
-For a copy-land, run `agx ws landed <slug> <commit> --repo P` after integration. The
-command verifies that the single resolved commit is reachable from trunk and records the workspace
-path, full change ID, workspace commit, landed commit and time under `$AGX_STATE_DIR/ws-landed`
-(the normal agx state directory). It records the operator's assertion; reachability does not prove
-the copied content is equivalent. `rm` honors it only while the workspace change and
-commit still match and the landed commit remains reachable from trunk. A subsequent edit invalidates
-it; unsnapshotted changes, untracked content, live processes and all other safeguards still apply.
-The command can be repeated after a new landing.
+A folder whose record in `.jj` is damaged or missing, or that jj was told to forget, gets a new record on the commit that jj knew,
+else on `trunk()`. Then its files become a commit like any other.
 
 ## Repository policy: `agx.toml`
 
@@ -145,13 +118,13 @@ schema = 1
 
 [ws]
 ready = ["mise trust -q", "bun install --frozen-lockfile"]
-trunk = "alpha"                                  # revset that defines "landed"
+trunk = "alpha"                                  # what add starts from
 keep = ["ws_reference"]                          # workspace names or paths to preserve
 regenerable = [".cache/", "build/generated"]     # literal file or directory paths
 ```
 
-The untracked-content inventory of `rm` and `store` always treats real directories named `node_modules` at any
-depth as regenerable, and `store` also lets `*.pyc` directly in a `__pycache__` go. `[ws].regenerable` adds literal
+`rm` and `store` always treat real directories named `node_modules` at any depth, and `*.pyc` directly in a
+`__pycache__`, as regenerable: they are in no commit and nobody is told. `[ws].regenerable` adds literal
 repository-relative paths; a trailing slash is optional and a directory entry includes its descendants. No glob
 expansion occurs. Absolute paths, empty components, backslashes, `.` and `..` components are rejected.
 
@@ -164,7 +137,7 @@ When `trunk` is absent and jj's `trunk()` resolves to `root()`, agx checks local
 bookmarks named `alpha`, `main`, `master` and `trunk`, in that order. Exactly one
 candidate is used as trunk, which supports repositories without a remote. The count
 is bookmark names, even when several point to the same commit. With zero or multiple
-candidates, there is no trunk and `rm` refuses. A conflicted
+candidates, there is no trunk and `add` needs `--rev`. A conflicted
 or root-pointing candidate cannot provide a usable trunk. Explicit settings and
 `trunk()` resolving to a real commit take precedence.
 
@@ -195,17 +168,10 @@ State uses non-empty `AGX_STATE_DIR`, otherwise non-empty `XDG_STATE_HOME` plus 
 ## Interface with agx-worker
 
 `agx ws rm` and `store` need from each `agx worker ls --json` record: `id`, `state`, `workspace`, `cwd`, `continues`, and
-optionally `end_commit` (the commit id of the run's working copy when the run ended). Landing is
-judged from the current `@` chain even when a historical `end_commit` is present. The agx-worker
+the times and judgment of the run. The agx-worker
 scope row for workspaces should read: "agx-worker consumes a tree via `--cd`; creating, readying,
 storing and removing trees is `agx ws` (`tools/agx-ws`)".
 
-## Retained design and fixture expectations
-
-The original lifecycle propositions remain useful fixture goals with the implementation limits
-stated above: add should either return a ready workspace or report failed rollback; refresh should
-repair only staleness; creation should set sparse patterns to exactly `.`; removal should retain
-live or continuing lineages and work it is not authorized to discard. Waits for the lock over
-five seconds must identify the holder's command, pid, host, start time and elapsed seconds.
+## Results
 
 Worker results belong in `$AGX_RUN_DIR`, not the workspace.

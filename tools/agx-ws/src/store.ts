@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, stat } from "node:fs/promises";
+import { appendFile, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Result } from "better-result";
 import { stateDir } from "@agx/shared/state-dir.ts";
@@ -10,10 +10,11 @@ import {
   agxRecords,
   busy,
   checkGraveyard,
+  common,
   decidingRuns,
   deleteTombstone,
   filesOfCommit,
-  foreignReason,
+  folderFault,
   type Graveyard,
   ignoredContent,
   ignoredReason,
@@ -21,11 +22,14 @@ import {
   jjOut,
   judgmentTimeLeft,
   landState,
+  legacyWorkspaceName,
+  lineageOf,
   lineagesOf,
   moveToTombstone,
   protectedWorkspace,
   realOr,
   resolveRepo,
+  runRemovalReason,
   type RunRecord,
   trackedDifferenceOf,
   untrackedContent,
@@ -46,6 +50,12 @@ export type StoreRow = {
   commit: string | null;
   reason: string;
 };
+
+/**
+ * Who says that a workspace is over: its age, its age with every run judged, or a person who names it. A person need not wait, and
+ * the ignored files go to the graveyard with the folder, by name.
+ */
+type Choice = "aged" | "judged" | "named";
 
 const INVENTORY_MS = 60_000;
 /**
@@ -111,7 +121,7 @@ function stillInUse(
   cfg: Config,
   ws: Workspace,
   lineage: RunRecord[],
-  judgedOnly: boolean,
+  choice: Choice,
   processes: WorkingProcess[],
 ): string | undefined {
   if (ws.recordError !== undefined) return ws.recordError;
@@ -122,11 +132,16 @@ function stillInUse(
     return `outside ${repo.wsRoot}, where agx makes workspaces`;
   if (!existsSync(ws.dir) && !existsSync(dirname(ws.dir)))
     return `${dirname(ws.dir)} is not there; a disk may not be mounted`;
-  const unjudged = judgedOnly
-    ? decidingRuns(lineage).find((run) => run.judgment?.decision === undefined)
-    : undefined;
+  const unjudged =
+    choice === "judged"
+      ? decidingRuns(lineage).find(
+          (run) => run.judgment?.decision === undefined,
+        )
+      : undefined;
   if (unjudged !== undefined) return `run ${unjudged.id} is unjudged`;
-  return judgmentTimeLeft(lineage) ?? busy(realOr(ws.dir), processes);
+  const runs =
+    choice === "named" ? runRemovalReason(lineage) : judgmentTimeLeft(lineage);
+  return runs ?? busy(realOr(ws.dir), processes);
 }
 
 /** What the folder itself says against storing it. */
@@ -134,9 +149,12 @@ const folderReason = async (
   repo: Repo,
   ws: Workspace,
   runs: RunRecord[],
+  choice: Choice,
 ): Promise<string | undefined> =>
-  (existsSync(ws.dir) ? await foreignReason(repo, ws) : undefined) ??
-  (runs.length === 0 ? await recentlyChanged(ws) : undefined);
+  (existsSync(ws.dir) ? (await folderFault(repo, ws))?.reason : undefined) ??
+  (runs.length === 0 && choice !== "named"
+    ? await recentlyChanged(ws)
+    : undefined);
 
 const DESCRIPTION = [
   "log",
@@ -168,11 +186,10 @@ async function intoCommit(
     ws.dir,
     cfg.regenerable,
     INVENTORY_MS,
-    [],
     new Set(files.value.keys()),
   );
   if (left.isErr()) return left;
-  if (left.value.count > 0) {
+  if (left.value.length > 0) {
     const tracked = await jjOut(["file", "track", "root:."], ws.dir, false);
     if (tracked.isErr()) return tracked;
     // jj file track only marks the new files; the next snapshot puts them into the commit, so this read takes one.
@@ -238,12 +255,11 @@ async function missingFrom(
     dir,
     cfg.regenerable,
     INVENTORY_MS,
-    [],
     new Set(files.value.keys()),
   );
   if (left.isErr()) return left.error.message;
-  if (left.value.count > 0)
-    return `jj does not take ${left.value.count} files (${left.value.paths.join(", ")}); snapshot.max-new-file-size limits the size`;
+  if (left.value.length > 0)
+    return `jj does not take ${left.value.length} files (${left.value.slice(0, 5).join(", ")}); snapshot.max-new-file-size limits the size`;
   const difference = await trackedDifferenceOf(dir, [...files.value]);
   return difference === undefined
     ? undefined
@@ -311,9 +327,7 @@ async function ignoredOnly(
 ): Promise<Result<string[], WorkspaceError>> {
   const tracked = await filesOfCommit(dir, "@");
   if (tracked.isErr()) return tracked;
-  return ignoredContent(dir, cfg.regenerable, INVENTORY_MS, (path) =>
-    tracked.value.has(path),
-  );
+  return ignoredContent(dir, cfg.regenerable, INVENTORY_MS, tracked.value);
 }
 
 /** Whether taking the folder into the commit changed its files. */
@@ -336,7 +350,7 @@ async function editedSince(
 async function storeBatch(
   repo: Repo,
   names: string[],
-  judgedOnly: boolean,
+  choice: Choice,
 ): Promise<Result<Outcomes, WorkspaceError>> {
   const outcomes: Outcomes = new Map();
   const keep = (name: string, reason: string): void => {
@@ -364,8 +378,8 @@ async function storeBatch(
       continue;
     }
     const used =
-      stillInUse(repo, cfg.value, ws, runsAt(ws), judgedOnly, early) ??
-      (await folderReason(repo, ws, runsAt(ws)));
+      stillInUse(repo, cfg.value, ws, runsAt(ws), choice, early) ??
+      (await folderReason(repo, ws, runsAt(ws), choice));
     if (used === undefined) open.push({ ws, runs: runsAt(ws) });
     else keep(name, used);
   }
@@ -380,10 +394,14 @@ async function storeBatch(
       keep(item.ws.name, files?.error.message ?? "no answer");
       continue;
     }
-    if (files.value.length > 0) {
+    if (files.value.length > 0 && choice !== "named") {
       keep(item.ws.name, ignoredReason(files.value));
       continue;
     }
+    if (files.value.length > 0)
+      process.stderr.write(
+        `ws: ${item.ws.name} takes ${files.value.length} ignored files along, which its commit does not hold: ${files.value.slice(0, 20).join(", ")}\n`,
+      );
     const put = existsSync(item.ws.dir)
       ? await intoCommit(cfg.value, item.ws, item.runs)
       : Result.ok(undefined);
@@ -412,9 +430,11 @@ async function storeBatch(
     const held = commits.value.get(ws.name);
     const reason =
       compared[index] ??
-      stillInUse(repo, cfg.value, ws, runsNow(ws), judgedOnly, late) ??
+      stillInUse(repo, cfg.value, ws, runsNow(ws), choice, late) ??
       // Nobody but the folder tells that such a workspace is in use: an edit that jj had not seen is a change of now.
-      (runs.length === 0 && (await editedSince(repo, ws, held))
+      (choice !== "named" &&
+      runs.length === 0 &&
+      (await editedSince(repo, ws, held))
         ? "no run is recorded here, and it held an edit that jj had not seen"
         : undefined);
     if (reason !== undefined || held === undefined) {
@@ -463,6 +483,169 @@ async function settled(
       };
 }
 
+const contentOf = async (dir: string): Promise<string[]> =>
+  (await readdir(dir)).filter((entry) => entry !== ".jj" && entry !== ".git");
+
+/** Moves the files of one folder into another, whose own files go. The stores of jj and Git stay where they are. */
+async function moveContent(from: string, to: string): Promise<void> {
+  for (const entry of await contentOf(to))
+    await rm(join(to, entry), { recursive: true });
+  for (const entry of await contentOf(from))
+    await rename(join(from, entry), join(to, entry));
+}
+
+/**
+ * Gives a folder that jj cannot read as a workspace, or no longer knows, a new record under the same name, so that its files can
+ * become a commit like those of any other. Returns where the damaged record went.
+ */
+async function recordAnew(
+  repo: Repo,
+  name: string,
+  dir: string,
+): Promise<Result<string, WorkspaceError>> {
+  const commits = await commitsOf(repo);
+  if (commits.isErr()) return commits;
+  const known = commits.value.get(name)?.content;
+  const forget = async () =>
+    jjOut(["workspace", "forget", name], repo.backing, true);
+  // Before the folder moves: jj then also ends the worktree that Git has registered for this place.
+  if (known !== undefined) {
+    const forgot = await forget();
+    if (forgot.isErr()) return forgot;
+  }
+  const aside = await moveToTombstone(name, dir);
+  if (aside.isErr()) return aside;
+  const checkedOut = async (base: string) =>
+    jjOut(
+      [
+        "workspace",
+        "add",
+        "--name",
+        name,
+        "--sparse-patterns",
+        "full",
+        "--no-colocate",
+        "-r",
+        base,
+        dir,
+      ],
+      repo.backing,
+      false,
+    );
+  // The commit that jj knew comes first, for its history; when that one is unreadable, the files are compared with trunk.
+  let made = await checkedOut(known ?? "trunk()");
+  if (made.isErr() && known !== undefined) {
+    await forget();
+    await onPathAsync(dir, async () =>
+      rm(dir, { recursive: true, force: true }),
+    );
+    made = await checkedOut("trunk()");
+  }
+  const filled = made.isOk()
+    ? await onPathAsync(dir, async () => moveContent(aside.value, dir))
+    : made;
+  return filled.isOk()
+    ? aside
+    : refuse(
+        `${filled.error.message}; the files of ${dir} are in ${aside.value} and ${dir}`,
+      );
+}
+
+/** Whether jj must be told of the folder again before it can take the files. */
+async function needsRecord(
+  repo: Repo,
+  ws: { name: string; dir: string },
+  registered: boolean,
+): Promise<Result<boolean, WorkspaceError>> {
+  const fault = await folderFault(repo, ws);
+  if (fault?.kind === "foreign") return refuse(fault.reason);
+  if (fault !== undefined || !registered) return Result.ok(true);
+  const read = await jjOut(
+    ["log", "--no-graph", "-r", "@", "-T", "commit_id"],
+    ws.dir,
+    true,
+  );
+  return Result.ok(read.isErr());
+}
+
+/** Under the store lock: a folder that jj cannot read gets a new record, unless somebody still needs it. Returns the damaged one. */
+async function repaired(
+  repo: Repo,
+  cfg: Config,
+  ws: { name: string; dir: string },
+  registered: boolean,
+): Promise<Result<string | undefined, WorkspaceError>> {
+  if (!existsSync(ws.dir)) return Result.ok(undefined);
+  const anew = await needsRecord(repo, ws, registered);
+  if (anew.isErr()) return anew;
+  if (!anew.value) return Result.ok(undefined);
+  const records = await agxRecords(repo.backing);
+  if (records.isErr()) return records;
+  const used = protectedWorkspace(repo, cfg, ws)
+    ? "declared in [ws].keep"
+    : (runRemovalReason(lineageOf(records.value, realOr(ws.dir))) ??
+      busy(realOr(ws.dir)));
+  return used === undefined
+    ? recordAnew(repo, ws.name, ws.dir)
+    : refuse(`${ws.dir}: ${used}`);
+}
+
+/** The workspace that a person names becomes a commit now, whatever its age, and its folder goes. */
+export async function remove(options: {
+  slug: string;
+  repo: string;
+}): Promise<Result<{ dir: string; commit: string }, WorkspaceError>> {
+  const named = legacyWorkspaceName(options.slug);
+  if (named.isErr()) return named;
+  const name = named.value;
+  const resolved = resolveRepo(options.repo);
+  if (resolved.isErr()) return resolved;
+  const repo = resolved.value;
+  const cfg = await readConfig(repo);
+  if (cfg.isErr()) return cfg;
+  const pre = common(repo);
+  if (pre.isErr()) return pre;
+  const graveyard = await checkGraveyard();
+  if (graveyard.isErr()) return graveyard;
+  const dir = join(repo.wsRoot, name);
+  const toBury: string[] = [];
+  const done = await withLock<Stored>(
+    repo,
+    `agx ws rm ${options.slug}`,
+    async () => {
+      const listed = await workspaces(repo);
+      if (listed.isErr()) return listed;
+      const registered = listed.value.some((ws) => ws.name === name);
+      if (!registered && !existsSync(dir))
+        return refuse(`${name} is not registered and ${dir} does not exist`);
+      const damaged = await repaired(
+        repo,
+        cfg.value,
+        { name, dir },
+        registered,
+      );
+      if (damaged.isErr()) return damaged;
+      if (damaged.value !== undefined) toBury.push(damaged.value);
+      const outcomes = await storeBatch(repo, [name], "named");
+      if (outcomes.isErr()) return outcomes;
+      const outcome = outcomes.value.get(name) ?? refuse("no answer");
+      return outcome.isOk()
+        ? outcome
+        : refuse(`${dir}: ${outcome.error.message}`);
+    },
+  );
+  const { tombstone } = done.unwrapOr<{ tombstone?: string }>({});
+  if (tombstone !== undefined) toBury.push(tombstone);
+  for (const folder of toBury) {
+    const buried = await deleteTombstone(graveyard.value, folder, dir);
+    if (buried.isErr())
+      process.stderr.write(
+        `ws: ${folder} could not be buried: ${buried.error.message}\n`,
+      );
+  }
+  return done.map(({ content }) => ({ dir, commit: content }));
+}
+
 /** Workspaces whose runs are over become commits; their folders go. Nothing that jj cannot hold goes with them. */
 export async function store(options: {
   repo: string;
@@ -472,7 +655,8 @@ export async function store(options: {
   judgedOnly: boolean;
 }): Promise<Result<StoreRow[], WorkspaceError>> {
   const started = performance.now();
-  const { judgedOnly, limit } = options;
+  const { limit } = options;
+  const choice: Choice = options.judgedOnly ? "judged" : "aged";
   const resolved = resolveRepo(options.repo);
   if (resolved.isErr()) return resolved;
   const repo = resolved.value;
@@ -493,8 +677,8 @@ export async function store(options: {
   for (const ws of listed.value) {
     if (ws.main || ws.rootMissing === true) continue;
     const used =
-      stillInUse(repo, cfg.value, ws, runsAt(ws), judgedOnly, processes) ??
-      (await folderReason(repo, ws, runsAt(ws)));
+      stillInUse(repo, cfg.value, ws, runsAt(ws), choice, processes) ??
+      (await folderReason(repo, ws, runsAt(ws), choice));
     rows.set(ws.name, {
       workspace: ws.dir,
       verdict: used === undefined ? "due" : "kept",
@@ -528,7 +712,7 @@ export async function store(options: {
       names.length === 1
         ? `agx ws store ${names[0]}`
         : `agx ws store of ${names.length} workspaces`,
-      async () => storeBatch(repo, names, judgedOnly),
+      async () => storeBatch(repo, names, choice),
       (reason) => refuse(`another agx ws command is at work: ${reason}`),
     );
     for (const name of names) await settle(name, outcomes);

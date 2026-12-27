@@ -110,7 +110,5 @@ test("each agx ws command starts a fixed number of jj processes", async () => {
     add: add.jj.length,
     doctor: doctor.jj.length,
     rm: rmResult.jj.length,
-    // rm reads the workspace tree once with `jj file list` for its inventory; the aggregate graph
-    // no longer carries every tree.
-  }).toStrictEqual({ add: 8, doctor: 0, rm: 12 });
+  }).toStrictEqual({ add: 8, doctor: 0, rm: 11 });
 });

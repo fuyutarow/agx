@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import {
   chmodSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -132,50 +131,6 @@ async function fixture(
   return { repo, parent, workspaces, bin, baseEnv };
 }
 
-async function wsCommand(f: Fixture, args: string[]) {
-  return run(["bun", wsCli, ...args, "--repo", f.repo], f.repo, f.baseEnv);
-}
-
-test("ws usecase: a change landed as a copy is removable by rm", async () => {
-  const f = await fixture(1);
-  const workspace = f.workspaces[0];
-  expect(workspace).toBeDefined();
-  if (workspace === undefined) return;
-
-  writeFileSync(join(workspace, "copied.txt"), "copied work\n");
-  await jjRun(["commit", "-m", "workspace copy"], workspace, f.baseEnv);
-  writeFileSync(join(f.repo, "copied.txt"), "copied work\n");
-  await jjRun(["commit", "-m", "same change on trunk"], f.repo, f.baseEnv);
-  await jjRun(["bookmark", "set", "main", "-r", "@-"], f.repo, f.baseEnv);
-
-  const result = await wsCommand(f, ["rm", "1"]);
-  expect(result.code, `${result.err}\n${result.out}`).toBe(0);
-  expect(result.out).toContain("removed");
-  expect(existsSync(workspace)).toBe(false);
-});
-
-test("ws contract: rm takes a landed copy with ignored node_modules", async () => {
-  const f = await fixture(1);
-  const workspace = f.workspaces[0];
-  expect(workspace).toBeDefined();
-  if (workspace === undefined) return;
-  writeFileSync(join(workspace, ".gitignore"), "node_modules/\n");
-  writeFileSync(join(workspace, "copied.txt"), "copied work\n");
-  await jjRun(["commit", "-m", "workspace copy"], workspace, f.baseEnv);
-  writeFileSync(join(f.repo, ".gitignore"), "node_modules/\n");
-  writeFileSync(join(f.repo, "copied.txt"), "copied work\n");
-  await jjRun(["commit", "-m", "same change on trunk"], f.repo, f.baseEnv);
-  await jjRun(["bookmark", "set", "main", "-r", "@-"], f.repo, f.baseEnv);
-  mkdirSync(join(workspace, "node_modules", "pkg"), { recursive: true });
-  writeFileSync(
-    join(workspace, "node_modules", "pkg", "index.js"),
-    "generated\n",
-  );
-  const removed = await wsCommand(f, ["rm", "1"]);
-  expect(removed.code, removed.err).toBe(0);
-  expect(existsSync(workspace)).toBe(false);
-});
-
 test("ws contract: untracked inventory ignores ignored and regenerable paths but keeps a real untracked file", async () => {
   const f = await fixture(1, 'trunk = "main"\nregenerable = ["generated/"]\n');
   const workspace = f.workspaces[0];
@@ -189,14 +144,13 @@ test("ws contract: untracked inventory ignores ignored and regenerable paths but
   writeFileSync(join(workspace, "node_modules", "ignored"), "ignored");
   writeFileSync(join(workspace, "generated", "rebuild"), "generated");
   writeFileSync(join(workspace, "real.txt"), "keep");
-  const inventory = await untrackedContent(workspace, ["generated/"]);
-  expect(inventory.isOk()).toBe(true);
-  if (inventory.isErr()) return;
-  expect(inventory.value.count).toBe(1);
-  expect(inventory.value.paths).toStrictEqual(["real.txt"]);
-  const removed = await wsCommand(f, ["rm", "1"]);
-  expect(removed.code).not.toBe(0);
-  expect(existsSync(join(workspace, "real.txt"))).toBe(true);
+  const inventory = await untrackedContent(
+    workspace,
+    ["generated/"],
+    10_000,
+    new Set([".gitignore", "agx.toml", "tracked.txt"]),
+  );
+  expect(inventory.unwrapOr([])).toStrictEqual(["real.txt"]);
 });
 
 afterAll(() => {
@@ -317,71 +271,4 @@ test("ws contract: a future workspace commit still produces a valid list row", a
     false,
   );
   expect(rows.some((row) => row.dir === f.repo)).toBe(true);
-});
-
-test.each(["ancestry", "content"])(
-  "rm retains %s landed only on local trunk until push",
-  async (mode) => {
-    const f = await fixture(1);
-    const workspace = f.workspaces[0];
-    expect(workspace).toBeDefined();
-    if (workspace === undefined) return;
-    const bare = join(f.parent, "origin.git");
-    const init = await run(
-      ["git", "init", "--bare", bare],
-      f.parent,
-      f.baseEnv,
-    );
-    expect(init.code, init.err).toBe(0);
-    await jjRun(["git", "remote", "add", "origin", bare], f.repo, f.baseEnv);
-    await jjRun(
-      ["git", "push", "--remote", "origin", "--bookmark", "main"],
-      f.repo,
-      f.baseEnv,
-    );
-    writeFileSync(join(workspace, "payload.txt"), "payload\n");
-    await jjRun(["commit", "-m", "payload"], workspace, f.baseEnv);
-    if (mode === "ancestry") {
-      await jjRun(
-        ["bookmark", "set", "main", "-r", "@-", "--allow-backwards"],
-        workspace,
-        f.baseEnv,
-      );
-    } else {
-      writeFileSync(join(f.repo, "payload.txt"), "payload\n");
-      await jjRun(["commit", "-m", "same content"], f.repo, f.baseEnv);
-      await jjRun(
-        ["bookmark", "set", "main", "-r", "@-", "--allow-backwards"],
-        f.repo,
-        f.baseEnv,
-      );
-    }
-    const before = await wsCommand(f, ["rm", "1"]);
-    expect(before.code, before.out + before.err).not.toBe(0);
-    await jjRun(
-      ["git", "push", "--remote", "origin", "--bookmark", "main"],
-      f.repo,
-      f.baseEnv,
-    );
-    const after = await wsCommand(f, ["rm", "1"]);
-    expect(after.code, after.out + after.err).toBe(0);
-    expect(existsSync(workspace)).toBe(false);
-  },
-);
-
-test("rm uses the local trunk when no remote-tracking trunk exists", async () => {
-  const f = await fixture(1);
-  const workspace = f.workspaces[0];
-  expect(workspace).toBeDefined();
-  if (workspace === undefined) return;
-  writeFileSync(join(workspace, "local.txt"), "local\n");
-  await jjRun(["commit", "-m", "local payload"], workspace, f.baseEnv);
-  await jjRun(
-    ["bookmark", "set", "main", "-r", "@-", "--allow-backwards"],
-    workspace,
-    f.baseEnv,
-  );
-  const removed = await wsCommand(f, ["rm", "1"]);
-  expect(removed.code, removed.out + removed.err).toBe(0);
-  expect(existsSync(workspace)).toBe(false);
 });

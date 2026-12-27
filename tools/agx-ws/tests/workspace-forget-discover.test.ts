@@ -13,88 +13,6 @@ import {
 } from "#tests/workspace-fixture.ts";
 
 describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
-  for (const state of [
-    "unjudged",
-    "unjudged-for-long",
-    "unjudged-for-long-pending",
-    "accepted-pending",
-    "accepted-landed",
-    "rejected",
-    "running",
-  ] as const) {
-    test(`rm: ${state} run gates forget and directory removal`, async () => {
-      const path = await repo('trunk = "main"\n');
-      setRecords([]);
-      expect((await ws(["add", "guarded"], path)).code).toBe(0);
-      const dir = wsDir(path, "guarded");
-      const main = (
-        await jj(["log", "--no-graph", "-r", "main", "-T", "commit_id"], path)
-      ).out.trim();
-      let commit = main;
-      if (state.endsWith("-pending")) {
-        // Content in the current working-copy chain must survive.
-        await Bun.write(join(dir, "pending.txt"), "unlanded\n");
-        commit = (
-          await jj(["log", "--no-graph", "-r", "@", "-T", "commit_id"], dir)
-        ).out.trim();
-      }
-      let decision: string | undefined;
-      if (state.startsWith("accepted")) decision = "accept";
-      if (state === "rejected") decision = "reject";
-      setRecords([
-        {
-          id: "latest",
-          started_at: "2026-10-23T01:00:00Z",
-          state: state === "running" ? "running" : "ended",
-          ended_at:
-            state === "unjudged"
-              ? Temporal.Now.instant().toString()
-              : "2020-01-01T00:00:00Z",
-          outcome: "ok",
-          workspace: dir,
-          judgment: decision === undefined ? null : { decision },
-          end_commit: commit,
-        },
-      ]);
-      const allowed = [
-        "accepted-landed",
-        "rejected",
-        "unjudged-for-long",
-      ].includes(state);
-      const result = await ws(["rm", "guarded"], path);
-      expect(result.code, result.out + result.err).toBe(allowed ? 0 : 1);
-      expect(existsSync(dir), result.out + result.err).toBe(!allowed);
-      const names = (
-        await jj(["--ignore-working-copy", "workspace", "list"], path)
-      ).out;
-      expect(names.includes("ws_guarded:")).toBe(!allowed);
-      let reason = "unlanded";
-      if (state === "unjudged") reason = "unjudged";
-      if (state === "running") reason = "live or continuing";
-      if (!allowed) expect(result.out + result.err).toContain(reason);
-      setRecords([]);
-    });
-  }
-
-  test("rm names ignored files and takes them along", async () => {
-    const path = await repo('trunk = "main"\n');
-    await Bun.write(join(path, ".gitignore"), "*.key\n");
-    expect((await jj(["commit", "-m", "ignore keys"], path)).code).toBe(0);
-    expect((await jj(["bookmark", "set", "main", "-r", "@-"], path)).code).toBe(
-      0,
-    );
-    setRecords([]);
-    expect((await ws(["add", "keyed"], path)).code).toBe(0);
-    const dir = wsDir(path, "keyed");
-    await Bun.write(join(dir, "only.key"), "secret\n");
-    const removed = await ws(["rm", "keyed"], path);
-    expect(removed.code, removed.err).toBe(0);
-    expect(removed.err).toContain(
-      "ws: ws_keyed takes 1 ignored files along: only.key (7 bytes)",
-    );
-    expect(existsSync(dir)).toBe(false);
-  });
-
   test("failed readiness retains a workspace if readiness published an unjudged run", async () => {
     const command = `printf '%s' '[{"id":"during-ready","state":"ended","workspace":"PLACEHOLDER","judgment":null}]' > ${JSON.stringify(records)}; exit 9`;
     const path = await repo('trunk = "main"\n');
@@ -117,25 +35,6 @@ describe("SEP-WS-FORGET-UNJUDGED-1023", () => {
     expect(
       (await jj(["--ignore-working-copy", "workspace", "list"], path)).out,
     ).toContain("ws_rollback");
-    setRecords([]);
-  });
-
-  test("accepted inventory without end_commit permits an empty child of trunk", async () => {
-    const path = await repo('trunk = "main"\n');
-    setRecords([]);
-    expect((await ws(["add", "ancestry"], path)).code).toBe(0);
-    const dir = wsDir(path, "ancestry");
-    setRecords([
-      {
-        id: "accepted",
-        state: "ended",
-        workspace: dir,
-        judgment: { decision: "accept" },
-      },
-    ]);
-    const removed = await ws(["rm", "ancestry"], path);
-    expect(removed.code, removed.err).toBe(0);
-    expect(existsSync(dir)).toBe(false);
     setRecords([]);
   });
 });

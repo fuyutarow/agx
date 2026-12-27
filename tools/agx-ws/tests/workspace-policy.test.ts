@@ -1,28 +1,18 @@
 // trunk marker, untracked content and the shared [ws] policy. Split from workspace.test.ts so that the gate runs the parts side by side.
 import { describe, expect, test } from "bun:test";
-import {
-  existsSync,
-  mkdirSync,
-  readlinkSync,
-  chmodSync,
-  rmSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
-import { mkdir, chmod, unlink, symlink } from "node:fs/promises";
-import { untrackedContent } from "#src/workspace.ts";
+import { existsSync, mkdirSync, chmodSync } from "node:fs";
+import { join } from "node:path";
+import { mkdir, unlink } from "node:fs/promises";
 import {
   scratch,
   localPolicyFiles,
   bin,
   baseEnv,
-  run,
   ws,
   jj,
   pushBookmark,
-  setRecords,
   repo,
   wsDir,
-  brokenFixture,
 } from "#tests/workspace-fixture.ts";
 
 const writeL2 = async (path: string, name: string, policy: string) => {
@@ -35,271 +25,6 @@ const writeL2 = async (path: string, name: string, policy: string) => {
   );
   localPolicyFiles.push(configPath);
 };
-
-test("ws contract: rm help names the discard-broken patch path and the landed rule", async () => {
-  const fixture = await brokenFixture("help-patch");
-  const help = await ws(["rm", "--help"], fixture.path, fixture.env);
-  expect(help.code, help.err).toBe(0);
-  expect(help.out).toContain("$AGX_STATE_DIR/ws-rm/<slug>-<UTC>-<UUID>.patch");
-  expect(help.out).toContain("~/.local/state/agx");
-  expect(help.out).toContain("reachable from trunk or a remote bookmark");
-  expect(help.out).toContain("content already landed on trunk");
-  expect(help.out).toContain("a verified landed record still matches");
-  const removed = await ws(
-    ["rm", "--discard-broken", "help-patch"],
-    fixture.path,
-    fixture.env,
-  );
-  expect(removed.code, removed.err).toBe(0);
-  const patch = removed.err.match(/ws: saved patch ([^\n]+)/u)?.[1];
-  expect(patch).toBeDefined();
-  expect(dirname(patch ?? "")).toBe(
-    join(fixture.env["AGX_STATE_DIR"] ?? "", "ws-rm"),
-  );
-});
-
-test("ws contract: rm --discard-broken saves the patch then removes a broken workspace", async () => {
-  const fixture = await brokenFixture("save-patch");
-  await Bun.write(
-    join(fixture.dir, "binary.dat"),
-    new Uint8Array([0, 1, 2, 255]),
-  );
-  const result = await ws(
-    ["rm", "--discard-broken", "save-patch"],
-    fixture.path,
-    fixture.env,
-  );
-  expect(result.code, result.err).toBe(0);
-  const patch = result.err.match(/ws: saved patch ([^\n]+)/u)?.[1];
-  expect(patch).toBeDefined();
-  expect(await Bun.file(patch ?? "").text()).toContain("+disk change");
-  const applied = await run(["git", "apply", "-p2", patch ?? ""], fixture.path);
-  expect(applied.code, applied.err).toBe(0);
-  expect(await Bun.file(join(fixture.path, "a.txt")).text()).toBe(
-    "disk change\n",
-  );
-  expect([
-    ...new Uint8Array(
-      await Bun.file(join(fixture.path, "binary.dat")).arrayBuffer(),
-    ),
-  ]).toStrictEqual([0, 1, 2, 255]);
-  expect(existsSync(fixture.dir)).toBe(false);
-  expect((await jj(["workspace", "list"], fixture.path)).out).not.toContain(
-    "ws_save-patch:",
-  );
-});
-
-test("ws contract: rm --discard-broken saves a patch for a broken workspace with tracked symlinks", async () => {
-  const fixture = await brokenFixture("link-patch");
-  await symlink("old-target", join(fixture.path, "link"));
-  expect((await jj(["commit", "-m", "track link"], fixture.path)).code).toBe(0);
-  expect(
-    (await jj(["bookmark", "set", "main", "-r", "@-"], fixture.path)).code,
-  ).toBe(0);
-  await symlink("missing-target", join(fixture.dir, "link"));
-  const state = join(scratch, "link-patch-state", "nested");
-  const result = await ws(
-    ["rm", "--discard-broken", "link-patch"],
-    fixture.path,
-    {
-      ...fixture.env,
-      AGX_STATE_DIR: state,
-    },
-  );
-  expect(result.code, result.err).toBe(0);
-  const patch = result.err.match(/ws: saved patch ([^\n]+)/u)?.[1];
-  expect(patch).toBeDefined();
-  const contents = await Bun.file(patch ?? "").text();
-  expect(contents).toContain("-old-target");
-  expect(contents).toContain("+missing-target");
-  expect(contents).toContain("120000");
-  const applied = await run(["git", "apply", "-p2", patch ?? ""], fixture.path);
-  expect(applied.code, applied.err).toBe(0);
-  expect(readlinkSync(join(fixture.path, "link"))).toBe("missing-target");
-  expect(existsSync(fixture.dir)).toBe(false);
-});
-
-for (const flag of [true, false]) {
-  test(
-    flag
-      ? "ws contract: rm --discard-broken still refuses an unlanded change"
-      : "ws contract: plain rm of a broken workspace refuses an unlanded change",
-    async () => {
-      const fixture = await brokenFixture(
-        flag ? "unlanded-flag" : "unlanded-plain",
-        true,
-      );
-      const slug = flag ? "unlanded-flag" : "unlanded-plain";
-      const result = await ws(
-        ["rm", ...(flag ? ["--discard-broken"] : []), slug],
-        fixture.path,
-        fixture.env,
-      );
-      expect(result.code).toBe(1);
-      expect(result.err).toContain("unlanded fixture");
-      expect(existsSync(fixture.dir)).toBe(true);
-      expect((await jj(["workspace", "list"], fixture.path)).out).toContain(
-        `ws_${slug}:`,
-      );
-    },
-  );
-}
-
-test("ws contract: rm --discard-broken accepts a landed copy and saves disk changes", async () => {
-  const fixture = await brokenFixture("landed-copy", true);
-  await Bun.write(join(fixture.path, "a.txt"), "revision change\n");
-  expect((await jj(["commit", "-m", "landed copy"], fixture.path)).code).toBe(
-    0,
-  );
-  expect(
-    (await jj(["bookmark", "set", "main", "-r", "@-"], fixture.path)).code,
-  ).toBe(0);
-  const result = await ws(
-    ["rm", "--discard-broken", "landed-copy"],
-    fixture.path,
-    fixture.env,
-  );
-  expect(result.code, result.err).toBe(0);
-  const patch = result.err.match(/ws: saved patch ([^\n]+)/u)?.[1];
-  expect(patch).toBeDefined();
-  expect(await Bun.file(patch ?? "").text()).toContain("+disk change");
-  expect(existsSync(fixture.dir)).toBe(false);
-});
-
-test("ws contract: rm --discard-broken removes nothing when the patch cannot be written", async () => {
-  const fixture = await brokenFixture("patch-failure");
-  const blocked = join(scratch, "not-a-directory");
-  await Bun.write(blocked, "file");
-  const result = await ws(
-    ["rm", "--discard-broken", "patch-failure"],
-    fixture.path,
-    { ...fixture.env, AGX_STATE_DIR: blocked },
-  );
-  expect(result.code).toBe(1);
-  expect(result.err).toContain("cannot save broken workspace patch");
-  expect(existsSync(fixture.dir)).toBe(true);
-  expect((await jj(["workspace", "list"], fixture.path)).out).toContain(
-    "ws_patch-failure:",
-  );
-});
-
-test("ws contract: a tracked symlink to a directory is compared as a link", async () => {
-  const path = await repo();
-  await mkdir(join(path, "target"));
-  await symlink("target", join(path, "link"));
-  expect((await jj(["commit", "-m", "track link"], path)).code).toBe(0);
-  expect((await jj(["bookmark", "set", "main", "-r", "@-"], path)).code).toBe(
-    0,
-  );
-  const clean = wsDir(path, "link-clean");
-  const changed = wsDir(path, "link-changed");
-  for (const dir of [clean, changed]) {
-    await mkdir(join(dir, "target"), { recursive: true });
-    await Bun.write(join(dir, "a.txt"), "a\n");
-  }
-  await symlink("target", join(clean, "link"));
-  await symlink("other", join(changed, "link"));
-  const refused = await ws(["rm", "link-changed"], path);
-  expect(refused.code).toBe(1);
-  expect(refused.err).toContain("tracked files differ from trunk(): link");
-  expect(existsSync(changed)).toBe(true);
-  const removed = await ws(["rm", "link-clean"], path);
-  expect(removed.code, removed.err).toBe(0);
-  expect(existsSync(clean)).toBe(false);
-});
-
-test("ws contract: a refused rm leaves the directory and the jj entry untouched", async () => {
-  const path = await repo('trunk = "main"\n');
-  setRecords([]);
-  expect((await ws(["add", "compare-failure"], path)).code).toBe(0);
-  const dir = wsDir(path, "compare-failure");
-  const before = (await jj(["workspace", "list"], path)).out;
-  const realJj = Bun.which("jj");
-  const wrapper = join(scratch, "compare-failure-bin");
-  const marker = join(scratch, "compare-failure-once");
-  await mkdir(wrapper);
-  await Bun.write(
-    join(wrapper, "jj"),
-    `#!/usr/bin/env bun
-const args = process.argv.slice(2);
-if (process.cwd() === ${JSON.stringify(dir)} && args.includes("log")) process.exit(1);
-if (args.includes("file") && args.includes("show") && args.includes("a.txt") && !await Bun.file(${JSON.stringify(marker)}).exists()) {
-  await Bun.write(${JSON.stringify(marker)}, "failed");
-  process.stderr.write("injected comparison failure\\n");
-  process.exit(1);
-}
-const child = Bun.spawn([${JSON.stringify(realJj)}, ...args], {stdout:"inherit", stderr:"inherit"});
-process.exitCode = await child.exited;
-`,
-  );
-  await chmod(join(wrapper, "jj"), 0o755);
-  const result = await ws(
-    ["rm", "compare-failure"],
-    path,
-    baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
-  );
-  expect(result.code).toBe(1);
-  expect(result.err).toContain("injected comparison failure");
-  expect(await Bun.file(join(dir, "a.txt")).text()).toBe("a\n");
-  expect((await jj(["workspace", "list"], path)).out).toBe(before);
-});
-
-test("ws contract: rm finishes a workspace whose directory is already gone", async () => {
-  const path = await repo('trunk = "main"\n');
-  setRecords([]);
-  expect((await ws(["add", "missing"], path)).code).toBe(0);
-  expect((await ws(["add", "neighbor"], path)).code).toBe(0);
-  rmSync(wsDir(path, "missing"), { recursive: true });
-  const result = await ws(["rm", "missing"], path);
-  expect(result.code, result.err).toBe(0);
-  const names = (await jj(["workspace", "list"], path)).out;
-  expect(names).not.toContain("ws_missing:");
-  expect(names).toContain("ws_neighbor:");
-  expect(await Bun.file(join(wsDir(path, "neighbor"), "a.txt")).text()).toBe(
-    "a\n",
-  );
-});
-
-test("ws contract: rm finishes a workspace forgotten before rename", async () => {
-  const path = await repo('trunk = "main"\n');
-  setRecords([]);
-  expect((await ws(["add", "forgotten"], path)).code).toBe(0);
-  const dir = wsDir(path, "forgotten");
-  expect((await jj(["workspace", "forget", "ws_forgotten"], path)).code).toBe(
-    0,
-  );
-  expect(existsSync(dir)).toBe(true);
-  const result = await ws(["rm", "forgotten"], path);
-  expect(result.code, result.err).toBe(0);
-  expect(existsSync(dir)).toBe(false);
-  expect((await jj(["workspace", "list"], path)).out).not.toContain(
-    "ws_forgotten:",
-  );
-});
-
-test("ws contract: cleanup failure reports the already removed workspace as removed", async () => {
-  const path = await repo('trunk = "main"\n');
-  setRecords([]);
-  expect((await ws(["add", "cleanup-failure"], path)).code).toBe(0);
-  const wrapper = join(scratch, "cleanup-failure-bin");
-  await mkdir(wrapper);
-  await Bun.write(
-    join(wrapper, "rip"),
-    "#!/bin/sh\necho injected cleanup failure >&2\nexit 1\n",
-  );
-  await chmod(join(wrapper, "rip"), 0o755);
-  const result = await ws(
-    ["rm", "cleanup-failure"],
-    path,
-    baseEnv({ PATH: `${wrapper}:${bin}:${process.env["PATH"]}` }),
-  );
-  expect(result.code, result.err).toBe(0);
-  expect(result.err).toContain("tombstone cleanup failed");
-  expect(existsSync(wsDir(path, "cleanup-failure"))).toBe(false);
-  expect((await jj(["workspace", "list"], path)).out).not.toContain(
-    "ws_cleanup-failure:",
-  );
-});
 
 describe("workspace contract: trunk marker", () => {
   test("creates from alpha@origin when its git copy is behind local alpha", async () => {
@@ -365,23 +90,6 @@ describe("workspace contract: trunk marker", () => {
   });
 });
 
-describe("untracked content", () => {
-  test("counts every entry, samples five paths and refuses expired inventories", async () => {
-    const path = await repo('trunk = "main"\n');
-    for (let index = 0; index < 7; index++)
-      await Bun.write(join(path, `.state/plan-${index}.json`), "live\n");
-    await symlink("missing-target", join(path, "live-link"));
-    const result = await untrackedContent(path, []);
-    expect(result.isOk()).toBe(true);
-    if (result.isErr()) return;
-    expect(result.value.count).toBe(8);
-    expect(result.value.paths).toHaveLength(5);
-    expect((await untrackedContent(path, [], 0)).isOk()).toBe(false);
-  });
-
-  // Only node_modules and declared regenerable paths do not retain a workspace; an ignored file can be the only copy.
-});
-
 describe("ws contract: shared agx.toml [ws] policy", () => {
   for (const source of ["L1", "L2 ready override and keep union"]) {
     // Both policy cases measured over 5 seconds across workspace subprocesses.
@@ -414,7 +122,7 @@ describe("ws contract: shared agx.toml [ws] policy", () => {
       );
       const refused = await ws(["rm", "safe"], safe);
       expect(refused.code, refused.err).toBe(1);
-      expect(refused.err).toContain("is kept by [ws].keep");
+      expect(refused.err).toContain("declared in [ws].keep");
       expect(existsSync(safe)).toBe(true);
     });
   }
@@ -548,7 +256,7 @@ test("config contract: printed .ws.toml migration is accepted", async () => {
   expect(bookmark.code, bookmark.err).toBe(0);
   const migrated = await ws(["rm", "safe", "--repo", path], path);
   // The committed policy is read: its keep list protects the workspace.
-  expect(migrated.err).toContain("is kept by [ws].keep");
+  expect(migrated.err).toContain("declared in [ws].keep");
 });
 
 test("ws contract: an older jj is refused before any call with the required version", async () => {

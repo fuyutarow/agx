@@ -411,13 +411,7 @@ async function resolveAddBase(
 async function bury(
   graveyard: Graveyard,
   dir: string,
-  commit: string,
 ): Promise<Result<void, WorkspaceError>> {
-  // The directory still contains its store pointer after forget. Recheck before moving it.
-  const repo = resolveRepo(dir);
-  if (repo.isErr()) return repo;
-  const allowed = await removalGuard(repo.value, dir, commit);
-  if (allowed.isErr()) return allowed;
   if (Bun.which("rip") === null)
     return refuse("rip is not on PATH: mise run install:tools");
   const ran = await exec(["rip", dir], dirname(dir), {
@@ -437,12 +431,8 @@ export async function forgetAndBury(
   dir: string,
   abandon = false,
 ): Promise<Result<boolean, WorkspaceError>> {
-  const burialTip = await jjOut(
-    ["log", "--no-graph", "-r", `${name}@`, "-T", "commit_id"],
-    repo.backing,
-    true,
-  );
-  if (burialTip.isErr()) return burialTip;
+  const allowed = await removalGuard(repo, dir);
+  if (allowed.isErr()) return allowed;
   const tip = abandon
     ? await jjOut(
         [
@@ -478,7 +468,7 @@ export async function forgetAndBury(
       return abandoned;
     immutable = abandoned.isErr();
   }
-  const buried = await bury(graveyard, dir, burialTip.value.trim());
+  const buried = await bury(graveyard, dir);
   if (buried.isErr()) return buried;
   const mise = await onPathAsync(dir, async () =>
     untrackMiseWorkspace(dir, repo.backing),

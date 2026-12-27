@@ -5,9 +5,8 @@ import { cli as cleyeCli, command } from "cleye";
 import { standardCli } from "@agx/shared/cli.ts";
 import { enterStep, runAddCommand } from "#src/deadline.ts";
 import packageJson from "#package.json" with { type: "json" };
-import { remove, recordLanded } from "#src/workspace.ts";
 import { add, refresh } from "#src/create.ts";
-import { store } from "#src/store.ts";
+import { remove, store } from "#src/store.ts";
 import {
   LegacyConfigFound,
   StepFailed,
@@ -136,32 +135,6 @@ const addCommand = command(
     }),
 );
 
-const landedCommand = command(
-  {
-    name: "landed",
-    parameters: ["<slug>", "<commit>"],
-    strictFlags: true,
-    ignoreArgv: rejectPrototypeFlag,
-    help: {
-      description:
-        "Record that ws_<slug> landed as a commit reachable from trunk.",
-    },
-    flags: { repo: repoFlag },
-  },
-  async (argv) => {
-    const done = await recordLanded({
-      slug: argv._.slug,
-      commit: argv._.commit,
-      repo: argv.flags.repo ?? process.cwd(),
-    });
-    if (done.isErr()) {
-      fail(done.error);
-      return;
-    }
-    process.stdout.write(`landed\t${done.value}\n`);
-  },
-);
-
 const rmCommand = command(
   {
     name: "rm",
@@ -170,28 +143,24 @@ const rmCommand = command(
     ignoreArgv: rejectPrototypeFlag,
     help: {
       description:
-        "Forget and rip ws_<slug>. A change is landed if reachable from trunk or a remote bookmark, or if its content already landed on trunk, or a verified landed record still matches.",
+        "Put every file of ws_<slug> into its commit and remove the folder, whatever is in it. Prints the commit; agx ws add <slug> --rev <commit> brings the files back. Ignored files are named and go to rip's graveyard only. A live or unjudged run, a working process and [ws].keep keep the workspace.",
     },
-    flags: {
-      repo: repoFlag,
-      discardBroken: {
-        type: Boolean,
-        description:
-          "save broken workspace working-copy differences to $AGX_STATE_DIR/ws-rm/<slug>-<UTC>-<UUID>.patch (default state dir: ~/.local/state/agx; XDG_STATE_HOME overrides ~/.local/state), then remove it",
-      },
-    },
+    flags: { repo: repoFlag },
   },
   async (argv) => {
     const done = await remove({
       slug: argv._.slug,
       repo: argv.flags.repo ?? process.cwd(),
-      discardBroken: argv.flags.discardBroken === true,
     });
     if (done.isErr()) {
       fail(done.error);
       return;
     }
-    process.stdout.write(`removed\t${done.value}\n`);
+    const { dir, commit } = done.value;
+    process.stdout.write(`removed\t${dir}\t${commit}\n`);
+    process.stderr.write(
+      `ws: agx ws add ${argv._.slug} --rev ${commit.slice(0, 12)} brings its files back\n`,
+    );
   },
 );
 
@@ -358,7 +327,6 @@ void cli({
   commands: [
     addCommand,
     refreshCommand,
-    landedCommand,
     rmCommand,
     storeCommand,
     doctorCommand,

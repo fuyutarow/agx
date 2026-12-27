@@ -25,8 +25,6 @@ type ResolvedConfig = Config & { policySource: string };
 
 export const CONFIG_FILE = "agx.toml";
 const LEGACY_CONFIG_FILE = ".ws.toml";
-export const trunkSettingHint = (bookmark: string): string =>
-  `set [ws].trunk in ${CONFIG_FILE}: trunk = ${JSON.stringify(bookmark)}`;
 
 /** Refuse the retired file, then resolve shared main-checkout L1/L2 policy. */
 export async function readConfig(
