@@ -18,7 +18,6 @@ const fixtureRoot = await mkdtemp(join(stateTmpdir(), "agx-status-"));
 afterAll(async () => rm(fixtureRoot, { recursive: true, force: true }));
 const repo = join(fixtureRoot, "repo");
 const cliPath = join(REPO_ROOT, "tools/agx-status/src/status.ts");
-const counts = { total: 3, unlanded: 1, collectable: 0, legacy: 0 };
 const summary = {
   running: 1,
   unattributed: 0,
@@ -38,18 +37,7 @@ const outputSchema = z.object({
     rows: z.array(z.unknown()).nullable(),
     summary: z.unknown().nullable(),
   }),
-  workspaces: z
-    .object({
-      total: z.number(),
-      unlanded: z.number(),
-      collectable: z.number(),
-      legacy: z.number(),
-      here: z.number().optional(),
-      fleet_known: z.boolean().optional(),
-      captured_at: z.number(),
-      stale: z.boolean().optional(),
-    })
-    .nullable(),
+  workspaces: z.null(),
   findings: z
     .object({
       kinds: z.record(z.string(), z.number()),
@@ -76,7 +64,7 @@ async function put(dir: string, name: string, value: unknown): Promise<void> {
 async function fixture(name: string, stale: boolean): Promise<string> {
   const dir = join(fixtureRoot, name);
   await mkdir(dir, { recursive: true });
-  await mkdir(repo, { recursive: true });
+  await mkdir(join(repo, ".git"), { recursive: true });
   const pending = {
     id: "pending",
     dispatcher_session: "sessionA",
@@ -90,19 +78,6 @@ async function fixture(name: string, stale: boolean): Promise<string> {
     dispatcher_session: "sessionB",
     judgment: { decision: "accept" },
   };
-  await put(dir, "workspace-verdicts.json", {
-    counts: { ...counts, capturedAt: snapshotAt },
-    capturedAt: snapshotAt,
-    complete: true,
-    fleetComplete: true,
-    repos: {
-      [repo]: {
-        counts: { ...counts, total: 2 },
-        capturedAt: snapshotAt,
-        lines: [`${repo}\tready\tunlanded`],
-      },
-    },
-  });
   await put(
     dir,
     "records.jsonl",
@@ -137,12 +112,10 @@ async function fixture(name: string, stale: boolean): Promise<string> {
       dev: log.dev,
     },
     endedRuns: [pending, accepted],
-    acceptedRuns: [accepted],
   });
   if (!stale) {
     const old = (Temporal.Now.instant().epochMilliseconds - 120_000) / 1000;
     await utimes(join(dir, "records.jsonl"), old, old);
-    await utimes(join(dir, "workspace-verdicts.json"), old, old);
   }
   const currentTime = (stale ? now - 120_000 : now) / 1000;
   await utimes(join(dir, "current-runs.json"), currentTime, currentTime);
@@ -192,24 +165,42 @@ test("current fixture folds workspace and judgment state into JSON", async () =>
       rows: [],
       summary,
     },
-    workspaces: {
-      total: 3,
-      unlanded: 1,
-      collectable: 0,
-      legacy: 0,
-      here: 2,
-      fleet_known: true,
-      captured_at: snapshotAt,
-      stale: false,
-    },
+    workspaces: null,
     findings: null,
     judgments: {
       by_session: { sessionA: 1 },
       repository: 1,
-      land: 1,
+      land: 0,
       why: null,
     },
   });
+});
+
+test("a workspace, a folder in it and the main checkout name one repository", async () => {
+  const dir = await fixture("scope", false);
+  const workspace = join(`${repo}.ws`, "ws_topic");
+  const folder = join(workspace, "tools");
+  await mkdir(folder, { recursive: true });
+  await mkdir(join(workspace, ".jj"));
+  const outside = join(fixtureRoot, "outside");
+  await mkdir(outside);
+  const judgments = await Promise.all(
+    [repo, workspace, folder, outside].map(async (cwd) => {
+      const { repository, why } =
+        parseOutput((await run(dir, cwd)).stdout)?.judgments ?? {};
+      return { repository, why };
+    }),
+  );
+  const known = { repository: 1, why: null };
+  expect(judgments).toStrictEqual([
+    known,
+    known,
+    known,
+    {
+      repository: 0,
+      why: "repository scope unavailable; agx worker doctor",
+    },
+  ]);
 });
 
 test("records newer than current runs mark the run snapshot stale", async () => {
@@ -221,7 +212,7 @@ test("records newer than current runs mark the run snapshot stale", async () => 
   expect(output.runs.source).toBe("stale");
 });
 
-test("missing current snapshot is unknown and reports unavailable repository scope", async () => {
+test("missing current snapshot is unknown and reports the judgments unpublished", async () => {
   const result = await run(join(fixtureRoot, "unknown"));
   expect(result.exitCode).toBe(0);
   const output = parseOutput(result.stdout);
@@ -236,7 +227,7 @@ test("missing current snapshot is unknown and reports unavailable repository sco
       rows: null,
       summary: null,
     },
-    judgments: { why: "repository scope unavailable; agx worker doctor" },
+    judgments: { why: "judgment facts unpublished; agx worker doctor" },
   });
 });
 

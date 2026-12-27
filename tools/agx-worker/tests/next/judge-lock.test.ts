@@ -50,7 +50,8 @@ async function fixture(ended: boolean) {
     events.push({
       kind: "ended",
       id,
-      at: "2026-10-27T00:01:00Z",
+      // The snapshot holds the runs that ended within a day.
+      at: Temporal.Now.instant().subtract({ minutes: 1 }).toString(),
       exit: 0,
       outcome: "ok",
       report_path: null,
@@ -424,7 +425,7 @@ test("worker contract: publication does not lose a concurrent judge", async () =
   })();
   const snapshot = decodedJson(
     z.object({
-      acceptedRuns: z.array(
+      endedRuns: z.array(
         z.object({
           id: z.string(),
           judgment: z.object({ decision: z.string() }).nullable(),
@@ -434,7 +435,7 @@ test("worker contract: publication does not lose a concurrent judge", async () =
     await readFile(join(root, "current-runs.json"), "utf8"),
   );
   expect(
-    snapshot.acceptedRuns.find((run) => run.id === id)?.judgment,
+    snapshot.endedRuns.find((run) => run.id === id)?.judgment,
   ).toStrictEqual({ decision: "accept" });
   expect(await readFile(join(root, "records.jsonl"), "utf8")).toContain(
     '"decision":"accept"',

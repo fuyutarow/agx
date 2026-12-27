@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { physicalPath } from "@agx/shared/physical-path.ts";
 import { doctorSources } from "@agx/shared/doctor-aggregate.ts";
@@ -26,16 +27,6 @@ if (
 }
 await checkState();
 
-const workspaceCounts = z.object({
-  total: z.number().int().nonnegative(),
-  unlanded: z.number().int().nonnegative(),
-  collectable: z.number().int().nonnegative(),
-  legacy: z.number().int().nonnegative(),
-  capturedAt: z.number(),
-  stale: z.boolean().optional(),
-  here: z.number().int().nonnegative().optional(),
-  fleetKnown: z.boolean().optional(),
-});
 const sessionCounts = z.object({
   here: z.number().int().nonnegative(),
   other: z.number().int().nonnegative(),
@@ -66,49 +57,32 @@ const snapshot = z.object({
   output: jsonOf(listing),
   capturedAt: z.number(),
   exit: z.literal(0),
-  workspaces: workspaceCounts.optional(),
   endedRuns: z.array(endedRun).optional(),
-  acceptedRuns: z.array(endedRun).optional(),
-});
-const workspaceFile = z.object({
-  counts: workspaceCounts.omit({ capturedAt: true }),
-  capturedAt: z.number(),
-  complete: z.literal(true),
-  fleetComplete: z.boolean().optional(),
-  rows: z.array(z.array(z.string())).optional(),
-  repos: z
-    .record(
-      z.string(),
-      z.object({
-        counts: workspaceCounts.omit({ capturedAt: true }),
-        capturedAt: z.number(),
-        lines: z.array(z.string()).optional(),
-      }),
-    )
-    .optional(),
 });
 type Published = z.output<typeof snapshot>;
 
+/** The main checkout that a folder belongs to: `agx ws add` puts the workspaces of <repo> at <repo>.ws/ws_<name>. */
+function repositoryOf(folder: string): string | undefined {
+  const parent = dirname(folder);
+  if (basename(folder).startsWith("ws_") && parent.endsWith(".ws"))
+    return parent.slice(0, -".ws".length);
+  if ([".jj", ".git"].some((store) => existsSync(join(folder, store))))
+    return folder;
+  return parent === folder ? undefined : repositoryOf(parent);
+}
+
 /** Judgment counts from the ended-run facts agx-worker publishes; records.jsonl is never read. */
-async function readActions(
+function readActions(
   published: Published | undefined,
-  verdicts: string[],
   repo: string | undefined,
 ) {
-  const workspaceRows = verdicts.map((line) => line.split("\t"));
-  const members = new Set(workspaceRows.map((row) => row[0]));
-  const unlanded = new Set(
-    workspaceRows.filter((row) => row[2] === "unlanded").map((row) => row[0]),
-  );
   const now = Temporal.Now.instant().epochMilliseconds;
   const cutoff = now - 24 * 60 * 60_000;
   const bySession: Record<string, number> = {};
   let repository = 0;
-  let land = 0;
   const belongs = (workspace: string): boolean =>
     repo !== undefined &&
-    (members.has(workspace) ||
-      workspace === repo ||
+    (workspace === repo ||
       workspace.startsWith(`${repo}/`) ||
       workspace.startsWith(`${repo}.ws/`));
   for (const run of published?.endedRuns ?? []) {
@@ -128,32 +102,13 @@ async function readActions(
         configurable: true,
       });
   }
-  const present = new Map<string, Promise<boolean>>();
-  const candidates = (published?.acceptedRuns ?? []).filter(
-    (run) =>
-      run.judgment?.decision === "accept" &&
-      belongs(run.workspace) &&
-      unlanded.has(run.workspace),
-  );
-  for (const run of candidates)
-    if (!present.has(run.workspace))
-      present.set(
-        run.workspace,
-        stat(run.workspace)
-          .then((info) => info.isDirectory())
-          .catch(() => false),
-      );
-  for (const run of candidates)
-    if ((await present.get(run.workspace)) === true) land++;
   let why: string | null = null;
   if (repo === undefined)
     why = "repository scope unavailable; agx worker doctor";
-  else if (
-    published?.endedRuns === undefined ||
-    published.acceptedRuns === undefined
-  )
+  else if (published?.endedRuns === undefined)
     why = "judgment facts unpublished; agx worker doctor";
-  return { by_session: bySession, repository, land, why };
+  // Which accepted work still waits is not known here; the reader of dotfiles requires the number.
+  return { by_session: bySession, repository, land: 0, why };
 }
 
 async function readStatus(env: NodeJS.ProcessEnv, directory: string) {
@@ -161,24 +116,17 @@ async function readStatus(env: NodeJS.ProcessEnv, directory: string) {
   const dir = stateDir(env);
   const paths = {
     current: join(dir, "current-runs.json"),
-    workspaces: join(dir, "workspace-verdicts.json"),
     records: join(dir, "records.jsonl"),
   };
-  const [records, currentText, wsText] = await Promise.all([
+  const [records, currentText] = await Promise.all([
     stat(paths.records).catch(() => null),
     Bun.file(paths.current)
-      .text()
-      .catch(() => null),
-    Bun.file(paths.workspaces)
       .text()
       .catch(() => null),
   ]);
   const current =
     currentText === null ? undefined : jsonOf(snapshot).safeParse(currentText);
-  const ws =
-    wsText === null ? undefined : jsonOf(workspaceFile).safeParse(wsText);
   const snap = current?.success === true ? current.data : undefined;
-  const workspace = ws?.success === true ? ws.data : undefined;
   // The log only grows, so the same file at the same size holds what the snapshot was made from.
   const runsStale =
     snap?.source === undefined ||
@@ -187,47 +135,11 @@ async function readStatus(env: NodeJS.ProcessEnv, directory: string) {
     snap.source.size !== records.size ||
     snap.source.ino !== records.ino ||
     snap.source.dev !== records.dev;
-  const repo = Object.keys(workspace?.repos ?? {})
-    .filter(
-      (root) =>
-        cwd === root ||
-        cwd.startsWith(`${root}/`) ||
-        cwd.startsWith(`${root}.ws/`),
-    )
-    .toSorted((a, b) => b.length - a.length)[0];
-  const own = repo === undefined ? undefined : workspace?.repos?.[repo];
-  let workspaces: Record<string, unknown> | null = null;
-  if (workspace !== undefined) {
-    workspaces = {
-      total: workspace.counts.total,
-      unlanded: workspace.counts.unlanded,
-      collectable: workspace.counts.collectable,
-      legacy: workspace.counts.legacy,
-      here: own?.counts.total,
-      fleet_known: workspace.fleetComplete !== false,
-      captured_at:
-        own === undefined
-          ? workspace.capturedAt
-          : Math.min(workspace.capturedAt, own.capturedAt),
-      stale: false,
-    };
-  } else if (snap?.workspaces !== undefined) {
-    workspaces = {
-      total: snap.workspaces.total,
-      unlanded: snap.workspaces.unlanded,
-      collectable: snap.workspaces.collectable,
-      legacy: snap.workspaces.legacy,
-      captured_at: snap.workspaces.capturedAt,
-      stale: snap.workspaces.stale,
-      here: snap.workspaces.here,
-      fleet_known: snap.workspaces.fleetKnown,
-    };
-  }
   const runListing = snap?.output;
   let rows: unknown[] = [];
   if (runListing !== undefined)
     rows = Array.isArray(runListing) ? runListing : runListing.runs;
-  const actions = await readActions(snap, own?.lines ?? [], repo);
+  const actions = readActions(snap, repositoryOf(cwd));
   let runOutput: Record<string, unknown>;
   if (snap === undefined) {
     runOutput = {
@@ -276,7 +188,7 @@ async function readStatus(env: NodeJS.ProcessEnv, directory: string) {
     schema: 1,
     poll_after_ms: pollAfterMs,
     runs: runOutput,
-    workspaces,
+    workspaces: null, // The reader of dotfiles requires the key.
     findings: statusFindings,
     judgments: actions,
   };

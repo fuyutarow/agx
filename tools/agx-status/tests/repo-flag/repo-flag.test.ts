@@ -6,7 +6,9 @@ import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
-const StatusSchema = z.object({ workspaces: z.object({ here: z.number() }) });
+const StatusSchema = z.object({
+  judgments: z.object({ repository: z.number() }),
+});
 
 const root = await mkdtemp(join(tmpdir(), "agx-status-repo-flag-"));
 afterAll(async () => rm(root, { recursive: true, force: true }));
@@ -28,14 +30,22 @@ await symlink(
   join(REPO_ROOT, "tools/agx-status/src/status.ts"),
   join(bin, "agx-status"),
 );
-const counts = { total: 2, unlanded: 1, collectable: 0, legacy: 0 };
+const unjudged = {
+  dispatcher_session: null,
+  workspace: repo,
+  ended_at: Temporal.Now.instant().subtract({ minutes: 1 }).toString(),
+  judgment: null,
+};
 await writeFile(
-  join(state, "workspace-verdicts.json"),
+  join(state, "current-runs.json"),
   JSON.stringify({
-    counts,
+    output: "[]",
     capturedAt: 1,
-    complete: true,
-    repos: { [repo]: { counts, capturedAt: 1 } },
+    exit: 0,
+    endedRuns: [
+      { id: "one", ...unjudged },
+      { id: "two", ...unjudged },
+    ],
   }),
 );
 const env: NodeJS.ProcessEnv = {
@@ -87,7 +97,7 @@ test("repo and cwd identify the same repository and default to the current direc
     expect(expected.success).toBe(true);
     if (!actual.success || !expected.success) continue;
     expect(actual.data).toStrictEqual(expected.data);
-    expect(actual.data.workspaces.here).toBe(2);
+    expect(actual.data.judgments.repository).toBe(2);
   }
 });
 

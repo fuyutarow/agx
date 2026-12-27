@@ -26,16 +26,6 @@ function stateDir(env: NodeJS.ProcessEnv): string {
   return join(stateHome, "agx-next");
 }
 
-const workspaceCounts = z.object({
-  total: z.number().int().nonnegative(),
-  unlanded: z.number().int().nonnegative(),
-  collectable: z.number().int().nonnegative(),
-  legacy: z.number().int().nonnegative(),
-  capturedAt: z.number(),
-  stale: z.boolean().optional(),
-  here: z.number().int().nonnegative().optional(),
-  fleetKnown: z.boolean().optional(),
-});
 const sessionCounts = z.object({
   here: z.number().int().nonnegative(),
   other: z.number().int().nonnegative(),
@@ -55,24 +45,6 @@ const snapshot = z.object({
   output: jsonOf(listing),
   capturedAt: z.number(),
   exit: z.literal(0),
-  workspaces: workspaceCounts.optional(),
-});
-const workspaceFile = z.object({
-  counts: workspaceCounts.omit({ capturedAt: true }),
-  capturedAt: z.number(),
-  complete: z.literal(true),
-  fleetComplete: z.boolean().optional(),
-  rows: z.array(z.array(z.string())).optional(),
-  repos: z
-    .record(
-      z.string(),
-      z.object({
-        counts: workspaceCounts.omit({ capturedAt: true }),
-        capturedAt: z.number(),
-        lines: z.array(z.string()).optional(),
-      }),
-    )
-    .optional(),
 });
 const judgment = z.object({
   decision: z.string(),
@@ -103,12 +75,7 @@ const event = z.discriminatedUnion("kind", [
 ]);
 type Run = z.output<typeof runRow>;
 
-async function readActions(
-  dir: string,
-  verdicts: string[],
-  rows: unknown[],
-  repo: string | undefined,
-) {
+async function readActions(dir: string, rows: unknown[], repo: string) {
   const runs = new Map<string, Run>();
   for (const row of rows) {
     const parsed = runRow.safeParse(row);
@@ -146,23 +113,15 @@ async function readActions(
     if (order > 0 || (order === 0 && winsTie))
       run.judgment = { ...item, decision };
   }
-  const workspaceRows = verdicts.map((line) => line.split("\t"));
-  const members = new Set(workspaceRows.map((row) => row[0]));
-  const unlanded = new Set(
-    workspaceRows.filter((row) => row[2] === "unlanded").map((row) => row[0]),
-  );
   const now = Temporal.Now.instant().epochMilliseconds;
   const cutoff = now - 24 * 60 * 60_000;
   const bySession: Record<string, number> = {};
   let repository = 0;
-  let land = 0;
   for (const run of runs.values()) {
     if (run.state !== "ended") continue;
     const belongs =
-      repo !== undefined &&
       run.workspace !== undefined &&
-      (members.has(run.workspace) ||
-        run.workspace === repo ||
+      (run.workspace === repo ||
         run.workspace.startsWith(`${repo}/`) ||
         run.workspace.startsWith(`${repo}.ws/`));
     const endedAt = parseInstant(run.ended_at ?? "")
@@ -179,93 +138,38 @@ async function readActions(
         enumerable: true,
         configurable: true,
       });
-    if (
-      run.judgment?.decision === "accept" &&
-      belongs &&
-      unlanded.has(run.workspace) &&
-      run.workspace !== undefined &&
-      (await stat(run.workspace)
-        .then((info) => info.isDirectory())
-        .catch(() => false))
-    )
-      land++;
   }
   return {
     by_session: bySession,
     repository,
-    land,
-    why:
-      repo === undefined
-        ? "repository scope unavailable; agx worker doctor"
-        : null,
+    land: 0,
+    why: null,
   };
 }
 
-async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
+/** The tests call this from the main checkout itself, so the folder is the repository. */
+async function readStatus(env: NodeJS.ProcessEnv, repo: string) {
   const dir = stateDir(env);
   const paths = {
     current: join(dir, "current-runs.json"),
-    workspaces: join(dir, "workspace-verdicts.json"),
     records: join(dir, "records.jsonl"),
   };
-  const [records, currentText, wsText] = await Promise.all([
+  const [records, currentText] = await Promise.all([
     stat(paths.records).catch(() => null),
     Bun.file(paths.current)
-      .text()
-      .catch(() => null),
-    Bun.file(paths.workspaces)
       .text()
       .catch(() => null),
   ]);
   const current =
     currentText === null ? undefined : jsonOf(snapshot).safeParse(currentText);
-  const ws =
-    wsText === null ? undefined : jsonOf(workspaceFile).safeParse(wsText);
   const snap = current?.success === true ? current.data : undefined;
-  const workspace = ws?.success === true ? ws.data : undefined;
   const runsStale =
     snap?.source?.size !== records?.size || snap?.source?.ino !== records?.ino;
-  const repo = Object.keys(workspace?.repos ?? {})
-    .filter(
-      (root) =>
-        cwd === root ||
-        cwd.startsWith(`${root}/`) ||
-        cwd.startsWith(`${root}.ws/`),
-    )
-    .toSorted((a, b) => b.length - a.length)[0];
-  const own = repo === undefined ? undefined : workspace?.repos?.[repo];
-  let workspaces: Record<string, unknown> | null = null;
-  if (workspace !== undefined) {
-    workspaces = {
-      total: workspace.counts.total,
-      unlanded: workspace.counts.unlanded,
-      collectable: workspace.counts.collectable,
-      legacy: workspace.counts.legacy,
-      here: own?.counts.total,
-      fleet_known: workspace.fleetComplete !== false,
-      captured_at:
-        own === undefined
-          ? workspace.capturedAt
-          : Math.min(workspace.capturedAt, own.capturedAt),
-      stale: false,
-    };
-  } else if (snap?.workspaces !== undefined) {
-    workspaces = {
-      total: snap.workspaces.total,
-      unlanded: snap.workspaces.unlanded,
-      collectable: snap.workspaces.collectable,
-      legacy: snap.workspaces.legacy,
-      captured_at: snap.workspaces.capturedAt,
-      stale: snap.workspaces.stale,
-      here: snap.workspaces.here,
-      fleet_known: snap.workspaces.fleetKnown,
-    };
-  }
   const runListing = snap?.output;
   let rows: unknown[] = [];
   if (runListing !== undefined)
     rows = Array.isArray(runListing) ? runListing : runListing.runs;
-  const actions = await readActions(dir, own?.lines ?? [], rows, repo);
+  const actions = await readActions(dir, rows, repo);
   let runOutput: Record<string, unknown>;
   if (snap === undefined) {
     runOutput = {
@@ -301,7 +205,7 @@ async function readStatus(env: NodeJS.ProcessEnv, cwd: string) {
     schema: 1,
     poll_after_ms: 60000,
     runs: runOutput,
-    workspaces,
+    workspaces: null,
     findings: null,
     judgments: actions,
   };

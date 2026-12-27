@@ -1567,40 +1567,19 @@ const endedRow = (run: ListedRun, endedAt: string) => ({
 });
 
 /**
- * Facts for readers that must not replay the log: recent ended runs (any judgment) and every
- * accepted run whose workspace directory still exists. Runs without an `ended` record (running,
+ * Facts for readers that must not replay the log: recent ended runs (any judgment). Runs without an `ended` record (running,
  * or derived loss) carry no `ended_at` and are omitted. Order follows the fold.
  */
-export async function endedFacts(runs: ListedRun[], at: number) {
+function endedFacts(runs: ListedRun[], at: number) {
   const ended = runs.flatMap((run) =>
     run.ended_at === null ? [] : [{ run, endedAt: run.ended_at }],
   );
-  const endedRuns = ended.flatMap(({ run, endedAt }) => {
+  return ended.flatMap(({ run, endedAt }) => {
     const ms = parseInstant(endedAt)
       .map((instant) => instant.epochMilliseconds)
       .unwrapOr(Number.NaN);
     return ms >= at - ENDED_WINDOW_MS ? [endedRow(run, endedAt)] : [];
   });
-  const accepted = ended.filter(
-    ({ run }) => run.judgment?.decision === "accept",
-  );
-  const present = new Map(
-    await Promise.all(
-      [...new Set(accepted.map(({ run }) => run.workspace))].map(
-        async (workspace) =>
-          [
-            workspace,
-            await recordStat(workspace)
-              .then((info) => info.isDirectory())
-              .catch(() => false),
-          ] as const,
-      ),
-    ),
-  );
-  const acceptedRuns = accepted.flatMap(({ run, endedAt }) =>
-    present.get(run.workspace) === true ? [endedRow(run, endedAt)] : [],
-  );
-  return { endedRuns, acceptedRuns };
 }
 
 /** The run record is the authority for the lifetime; no process or PID can authorize deletion. */
@@ -1772,7 +1751,7 @@ export async function publishCurrentRuns(
             ? null
             : { size: source.size, ino: source.ino, dev: source.dev },
         exit: 0,
-        ...(await endedFacts(runs, capturedAt)),
+        endedRuns: endedFacts(runs, capturedAt),
       }),
       { mode: 0o600 },
     );

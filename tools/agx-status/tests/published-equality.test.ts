@@ -89,8 +89,6 @@ const output = z.looseObject({
   }),
 });
 
-const verdict = (path: string, state: string) => `${path}\tready\t${state}`;
-
 async function status(
   cli: string,
   dir: string,
@@ -128,7 +126,7 @@ async function generated() {
     foreign: join(root, "foreign", "ws_other"),
   };
   await Promise.all(
-    [dir, repo, ...Object.values(dirs)].map(async (path) =>
+    [dir, join(repo, ".git"), ...Object.values(dirs)].map(async (path) =>
       mkdir(path, { recursive: true }),
     ),
   );
@@ -256,28 +254,6 @@ async function generated() {
     join(dir, "records.jsonl"),
     `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`,
   );
-  const counts = { total: 5, unlanded: 3, collectable: 0, legacy: 0 };
-  await writeFile(
-    join(dir, "workspace-verdicts.json"),
-    JSON.stringify({
-      counts,
-      capturedAt: now,
-      complete: true,
-      fleetComplete: true,
-      repos: {
-        [repo]: {
-          counts,
-          capturedAt: now,
-          lines: [
-            verdict(dirs.here, "unlanded"),
-            verdict(dirs.second, "unlanded"),
-            verdict(dirs.landed, "landed"),
-            verdict(dirs.outside, "unlanded"),
-          ],
-        },
-      },
-    }),
-  );
   return { root, dir, repo, lines: lines.length };
 }
 
@@ -302,7 +278,6 @@ test("published facts answer the same JSON as the full-replay oracle", async () 
   expect(actual.data.judgments.why).toBeNull();
   // The history must exercise every judgment path, not agree on zeros.
   expect(actual.data.judgments.repository).toBeGreaterThan(20);
-  expect(actual.data.judgments.land).toBeGreaterThan(20);
   expect(
     Object.keys(actual.data.judgments.by_session).length,
   ).toBeGreaterThanOrEqual(3);
@@ -380,7 +355,7 @@ test("a snapshot without ended-run facts reports them unpublished", async () => 
 test.each([
   {
     name: "newer rejection",
-    land: 0,
+    decision: "reject",
     history: [
       judged("time-reject", minute, "reject"),
       judged("time-reject", hour, "accept"),
@@ -388,7 +363,7 @@ test.each([
   },
   {
     name: "newer acceptance",
-    land: 1,
+    decision: "accept",
     history: [
       judged("time-accept", minute, "accept"),
       judged("time-accept", hour, "reject"),
@@ -396,7 +371,7 @@ test.each([
   },
   {
     name: "current beats later imported tie",
-    land: 0,
+    decision: "reject",
     history: [
       judged("current-wins", minute, "reject"),
       imported(judged("current-wins", minute, "accept"), "z"),
@@ -404,7 +379,7 @@ test.each([
   },
   {
     name: "greater imported key wins tie",
-    land: 1,
+    decision: "accept",
     history: [
       imported(judged("key-wins", minute, "accept"), "z"),
       imported(judged("key-wins", minute, "reject"), "a"),
@@ -412,7 +387,7 @@ test.each([
   },
   {
     name: "later current event wins tie",
-    land: 0,
+    decision: "reject",
     history: [
       judged("log-wins", minute, "accept"),
       judged("log-wins", minute, "reject"),
@@ -420,13 +395,13 @@ test.each([
   },
   {
     name: "current beats earlier imported tie",
-    land: 1,
+    decision: "accept",
     history: [
       imported(judged("current-last", minute, "reject"), "z"),
       judged("current-last", minute, "accept"),
     ],
   },
-])("C3 oracle and published facts: $name", async ({ history, land }) => {
+])("C3 published judgment: $name", async ({ history, decision }) => {
   const { dir, repo } = await generated();
   const workspace = join(`${repo}.ws`, "ws_here");
   const id = String(history[0]["id"]);
@@ -440,17 +415,17 @@ test.each([
   );
   await publishCurrentRuns(dir);
   await flushRunPublications();
-  for (const cli of [oraclePath, cliPath]) {
-    const result = await status(cli, dir, repo);
-    expect(result.exitCode).toBe(0);
-    const parsed = jsonOf(output).safeParse(result.stdout);
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) continue;
-    expect(parsed.data.judgments).toStrictEqual({
-      by_session: {},
-      repository: 0,
-      land,
-      why: null,
-    });
-  }
+  const published = jsonOf(
+    z.object({
+      endedRuns: z.array(
+        z.object({
+          id: z.string(),
+          judgment: z.object({ decision: z.string() }).nullable(),
+        }),
+      ),
+    }),
+  ).safeParse(await Bun.file(join(dir, "current-runs.json")).text());
+  expect(published.data?.endedRuns).toStrictEqual([
+    { id, judgment: { decision } },
+  ]);
 });
