@@ -20,6 +20,8 @@ jobs:
     env:
       # Adds mise.ci.toml. mise-action keeps the tools in GitHub's cache: some have no ready-made build for every system.
       MISE_ENV: ci
+      # A tool or a version that no lock file holds fails the job instead of being looked up.
+      MISE_LOCKED: "1"
     strategy:
       fail-fast: false
       matrix:

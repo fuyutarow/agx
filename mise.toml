@@ -4,8 +4,8 @@ min_version = "2026.12.10"
 
 [tools]
 # Tool requests; mise.lock records the resolved release, URL and checksum per platform. Each has a program ready to download, so that a
-# machine with mise alone can install it. jj comes with .config/mise/conf.d/publishing.toml.
-bun = "1.5.0" # It also lints, formats and type-checks (bunfig.toml).
+# machine with mise alone can install it. jj and Bun, which also lints, formats and type-checks (bunfig.toml), come with
+# .config/mise/conf.d/publishing.toml.
 rumdl = "0.4.3"
 tombi = "1.12.2"
 "aqua:boyter/scc" = "4.1.0" # It counts the lines for mise run loc.

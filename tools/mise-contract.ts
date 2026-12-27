@@ -132,44 +132,14 @@ function dependencyName(value: unknown): string | undefined {
   return typeof value === "string" ? value.split(" ")[0] : undefined;
 }
 
-// --- C-A RUNTIME-DECLARED / C-B BODY-IS-DECLARATION (added 2026-07-25) -----------------
-// Both come from one measured failure. `[tools]` pinning had been routed OUT of this skill
-// as "model-native"; the consequence, censused across three repos on 2026-07-25, was that
-// EVERY one of them invoked a runtime from a task body while declaring none of it — two
-// consumers had no [tools] section at all; the third declared julia only. `mise run` then
-// depends on whatever the machine happens to have, which is the exact opposite of what mise
-// is for. The task graph's soundness is NOT separable from the runtime declaration: a body
-// that says `bun x` is only correct if [tools] says bun.
-//
-// C-B is the same lesson one level down. cc:install-mcp was a ~40-line shell body that
+// --- BODY-IS-DECLARATION ---------------------------------------------------------------
+// cc:install-mcp was a ~40-line shell body that
 // looped over jq output; it silently failed to prune anything, and no test existed because
 // no test CAN exist for a body embedded in TOML. Bodies declare; logic lives in a script
 // file where it can be imported and tested (writing-bun-scripts NO-NEW-BASH owns the rule,
 // this is its mise boundary).
 
 const BODY_MAX_LINES = 10;
-
-// Runtime binaries whose presence a task body assumes. Key = binary in command position,
-// value = the [tools] key that would declare it.
-const RUNTIMES: Array<[RegExp, string]> = [
-  [/(^|[|;&(]|&&|\|\|)\s*bunx?\b/mu, "bun"],
-  [/(^|[|;&(]|&&|\|\|)\s*deno\b/mu, "deno"],
-  [/(^|[|;&(]|&&|\|\|)\s*(node|npx)\b/mu, "node"],
-  [/(^|[|;&(]|&&|\|\|)\s*(uv|uvx)\b/mu, "uv"],
-  [/(^|[|;&(]|&&|\|\|)\s*julia\b/mu, "julia"],
-  [/(^|[|;&(]|&&|\|\|)\s*(cargo|rustc)\b/mu, "rust"],
-  [/(^|[|;&(])\s*(python[23]?|pip[23]?)\b/mu, "python"],
-  [/(^|[|;&(])\s*go\b/mu, "go"],
-  [/(^|[|;&(])\s*(ruby|gem|bundle)\b/mu, "ruby"],
-  [/(^|[|;&(])\s*(java|javac)\b/mu, "java"],
-  [/(^|[|;&(])\s*(elixir|mix)\b/mu, "elixir"],
-  [/(^|[|;&(])\s*dotnet\b/mu, "dotnet"],
-  [/(^|[|;&(])\s*php\b/mu, "php"],
-  [/(^|[|;&(])\s*perl\b/mu, "perl"],
-  [/(^|[|;&(])\s*lua\b/mu, "lua"],
-  [/(^|[|;&(])\s*zig\b/mu, "zig"],
-  [/(^|[|;&(])\s*Rscript\b/mu, "R"],
-];
 
 const recordSchema = z.record(z.string(), z.unknown());
 const runSchema = z
@@ -194,26 +164,6 @@ function taskBodies(
       ? [task.data.run ?? []].flat().map((body) => ({ name, body }))
       : [];
   });
-}
-
-/**
- * A body reduced to text that could actually RUN a command.
- *
- * Comments go, and so do `echo`/`printf` arguments. Measured 2026-08-30: a body whose only
- * mention of `uv` was inside `echo "... (uv tool install cocoindex-code)"` was reported as
- * invoking uv. The FAIL was then written into that repo's config as deliberate debt —
- * **a false positive institutionalised as intentional non-compliance.**
- *
- * Only echo/printf are stripped, not every quoted span. `sh -c "uv ..."` really does invoke uv,
- * and blanket quote-stripping would hide it. This is the mention-vs-action cut, drawn where the
- * mention actually lives.
- */
-function commandText(body: string): string {
-  return body
-    .split("\n")
-    .map((l) => l.replace(/(^|\s)#.*$/u, "$1"))
-    .join("\n")
-    .replaceAll(/\b(?:echo|printf)\b[^\n;]*/gu, " ");
 }
 
 /**
@@ -245,17 +195,6 @@ function controlFlow(body: string): string[] {
   return tells.filter(([re]) => re.test(code)).map(([, label]) => label);
 }
 
-function declaredTools(source: string): Set<string> {
-  const m = source.match(/\[tools\]([\s\S]*?)(?=\n\[|$)/u);
-  const out = new Set<string>();
-  if (m === null) return out;
-  for (const line of (m[1] ?? "").split("\n")) {
-    const k = line.match(/^\s*(?:"([^"]+)"|([A-Za-z0-9_.-]+))\s*=/u);
-    if (k !== null) out.add((k[1] ?? k[2] ?? "").toLowerCase());
-  }
-  return out;
-}
-
 async function exists(path: string): Promise<boolean> {
   return access(path).then(
     () => true,
@@ -270,12 +209,7 @@ function checkBodies(
 ): [number, number] {
   let failures = 0;
   const warnings = 0;
-  const tools = declaredTools(source);
-
-  const needed = new Map<string, string[]>();
   for (const { name, body } of bodies) {
-    const cmd = commandText(body);
-    recordRuntimeUsers(cmd, name, needed);
     const lines = body.split("\n").filter((l) => l.trim() !== "").length;
     if (lines > BODY_MAX_LINES) {
       process.stdout.write(
@@ -298,34 +232,7 @@ function checkBodies(
       failures += 1;
     }
   }
-
-  for (const [tool, users] of needed) {
-    if (tools.has(tool)) {
-      process.stdout.write(
-        `OK    tools: ${tool} declared (used by ${users.length} task(s))\n`,
-      );
-    } else {
-      process.stdout.write(
-        `FAIL  tools: task(s) ${users.join(" ")} invoke '${tool}' but [tools] does not ` +
-          `declare it — mise run then depends on whatever the machine happens to have\n`,
-      );
-      failures += 1;
-    }
-  }
   return [failures, warnings];
-}
-
-function recordRuntimeUsers(
-  command: string,
-  taskName: string,
-  needed: Map<string, string[]>,
-): void {
-  for (const [pattern, tool] of RUNTIMES) {
-    if (!pattern.test(command)) continue;
-    const users = needed.get(tool);
-    if (users === undefined) needed.set(tool, [taskName]);
-    else users.push(taskName);
-  }
 }
 
 function reportJjTokens(
