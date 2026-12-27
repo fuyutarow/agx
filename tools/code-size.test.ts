@@ -1,35 +1,29 @@
 import { expect, test } from "bun:test";
-import { placement, rawSchema } from "#tools/code-size.ts";
+import { filesOf, placement } from "#tools/code-size.ts";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 
-test("places representative paths in each group", () => {
-  expect(
-    placement({ path: "tools/agx/src/main.ts", isTest: false }),
-  ).toStrictEqual({
-    group: 0,
-    row: "agx",
-  });
-  expect(
-    placement({ path: "tools/agx/tests/main.test.ts", isTest: true }),
-  ).toStrictEqual({ group: 1, row: "agx" });
-  expect(
-    placement({ path: "tools/release/build.ts", isTest: false }),
-  ).toStrictEqual({
-    group: 2,
-    row: "release",
-  });
-  expect(placement({ path: "docs/example.ts", isTest: false })).toStrictEqual({
-    group: 3,
-    row: "docs",
-  });
+test.each([
+  ["tools/agx/src/main.ts", "製品コード", "agx"],
+  ["tools/agx/tests/main.test.ts", "テスト", "agx"],
+  ["tools/release/build.ts", "開発・検証の道具", "release"],
+  ["tools/code-size.ts", "開発・検証の道具", "tools"],
+  ["docs/example.ts", "その他", "docs"],
+  ["README.md", "その他", "root"],
+] as const)("%s is counted in %s, %s", (path, group, row) => {
+  expect(placement(path)).toStrictEqual({ group, row });
 });
 
-test("live report reconciles and classifies every path", async () => {
+test("an answer of another shape is refused", () => {
+  expect(filesOf('{"TypeScript":{}}').isErr()).toBe(true);
+});
+
+test("the report counts this repository, each file once, without the shared copies", async () => {
   const child = Bun.spawn(["mise", "run", "loc", "--", "--json"], {
-    cwd: import.meta.dir + "/..",
+    cwd: REPO_ROOT,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 60000,
+    timeout: 60_000,
   });
   const [stdout, stderr, exit] = await Promise.all([
     new Response(child.stdout).text(),
@@ -37,27 +31,18 @@ test("live report reconciles and classifies every path", async () => {
     child.exited,
   ]);
   expect(exit, stderr).toBe(0);
-  const schema = z.object({
-    unclassified: z.array(z.unknown()),
-    composition: z.object({
-      total: z.number(),
-      reconciled: z.boolean(),
-      groups: z.array(z.object({ code: z.number() })),
+  const parsed = jsonOf(
+    z.object({
+      code: z.number(),
+      files: z.array(z.object({ path: z.string(), code: z.number() })),
     }),
-    rawLanguageSummary: rawSchema,
-  });
-  const parsed = jsonOf(schema).safeParse(stdout);
+  ).safeParse(stdout);
   expect(parsed.success).toBe(true);
   if (!parsed.success) return;
-  const result = parsed.data;
-  expect(result.unclassified).toStrictEqual([]);
-  expect(result.composition.reconciled).toBe(true);
-  expect(
-    result.composition.groups.reduce((sum, group) => sum + group.code, 0),
-  ).toBe(result.composition.total);
-  const rawCode = ["TypeScript", "TSX"].reduce(
-    (sum, name) => sum + (result.rawLanguageSummary[name]?.code ?? 0),
-    0,
-  );
-  expect(result.composition.total).toBe(rawCode);
+  const { code, files } = parsed.data;
+  const paths = files.map(({ path }) => path);
+  expect(new Set(paths).size).toBe(paths.length);
+  expect(paths).toContain("tools/code-size.ts");
+  expect(paths.filter((path) => path.startsWith("."))).toStrictEqual([]);
+  expect(files.reduce((sum, file) => sum + file.code, 0)).toBe(code);
 });
