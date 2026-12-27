@@ -2,12 +2,17 @@
 // Recording and publishing in a jj repository. Consumer: the tasks `commit` and `push`; dotfiles runs this file, others hold a
 // copy (`mise run preset -- apply publishing --to <repo>`), so it imports nothing but Bun.
 //
+// A session records and publishes only in a workspace of its own (`agx ws add`); the shared checkout is its owner's, who
+// publishes there whatever it holds.
+//
 //   publish.ts commit -m "<message>" -- <path>...   record exactly the named files; nothing shared moves, nothing is checked
 //   publish.ts push                                 the only way to the shared alpha: put the commits below @ on the newest
-//     alpha@origin, take the pusher's own from the bottom up, check that very tree in a checkout of its own, and push it.
+//     alpha@origin, leave out what another checkout stands on, check that very tree in a checkout of its own, and push it.
 //     When someone came first it starts again, up to ATTEMPTS times. No option skips the check.
 //   publish.ts check [<revision>]                   run check:parts here, or on a checkout of that revision, and record that
 //                                                   the content passed
+//   publish.ts sums <file>                          refuse a file that differs from its line in a SHA256SUMS
+//   publish.ts start                                refuse a README that does not begin with the shared way to start
 //   publish.ts require <revision>                   print where that content passed, or exit 1; a deploy asks
 //
 // What differs between repositories is in their tasks. In the checkout itself:
@@ -17,7 +22,11 @@
 // In the tree that leaves:
 //   push:check     required; what must hold. Installs what it needs, since the checkout is new.
 //   push:release   optional; changes files, such as versions, and prints the title of the commit that will hold them.
+//   push:publish   optional; gets the commit id and moves the remote alpha to it, in place of jj git push. Whether the
+//                  commit left, came second or was refused, the remote decides, not the exit code.
+// In mise.toml, [vars] push_leaves_out = "<folder> ..." keeps those top folders out of that checkout: no check of the push sees them.
 // Exit: 0 done, or nothing to push; 1 refused, the shared branch untouched; 2 usage.
+import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { homedir, hostname, tmpdir, userInfo } from "node:os";
@@ -44,7 +53,9 @@ const refuse = <Tag extends string>(
 ): Refused<Tag> => ({ ok: false, tag, message });
 
 type Refusal =
-  /** Commits that are not the pusher's, or whose writer is unknown, would leave with this push. */
+  /** A session, in the checkout that its owner and other sessions share. */
+  | "SharedCheckout"
+  /** A commit that another checkout also stands on would leave with this push. */
   | "OthersUnpushed"
   /** The commits do not fit on the newest alpha@origin. */
   | "DoesNotFit"
@@ -64,6 +75,8 @@ type Steps = {
     tree: string,
   ) => Promise<Outcome<string, "ReleaseRefused" | "TreeRefused">>;
   check: (tree: string) => Promise<boolean>;
+  /** Moves the remote by the repository's own way; false when it has none. */
+  publish?: (tree: string, target: string) => Promise<boolean>;
 };
 
 const say = (line: string): void => {
@@ -123,8 +136,29 @@ export function writerId(env: NodeJS.ProcessEnv = process.env): string {
   return `person:${userInfo().username}`;
 }
 
-/** The trailer commit.ts writes and push.ts reads; never typed by hand. */
+/** The trailer that tells who recorded a commit; never typed by hand, and no gate reads it. */
 export const WRITER = "Written-In";
+
+/**
+ * Refuses a session in a shared checkout: what several write there leaves together. A session whose environment does not
+ * name it counts as a person, so this stops a mistake, not an intent.
+ */
+function ownPlace(
+  root: string,
+  writer: string,
+): Outcome<void, "SharedCheckout"> {
+  if (writer.startsWith("person:") || isOwnWorkspace(root))
+    return done(undefined);
+  return refuse(
+    "SharedCheckout",
+    `${root} is shared; a session works in a workspace of its own. Nothing changed. Here:
+  agx ws add <slug>
+  jj squash --from @ --into ws_<slug>@ -- <your files>    # moves them there; name only yours
+then in ${root}.ws/ws_<slug>:
+  jj workspace update-stale
+What is already committed here, the owner publishes with mise run push.`,
+  );
+}
 
 const under = (path: string, file: string): boolean =>
   path === "." ||
@@ -146,8 +180,10 @@ export async function commit(
   message: string,
   named: string[],
   writer = writerId(),
-): Promise<Outcome<string, "CommitRefused">> {
+): Promise<Outcome<string, "CommitRefused" | "SharedCheckout">> {
   const root = (await jj(cwd, ["root"])).trim();
+  const place = ownPlace(root, writer);
+  if (!place.ok) return place;
   // jj leaves a new file above snapshot.max-new-file-size out with a warning; the commit would lose it silently.
   const snapshot = await $`jj status`.cwd(root).nothrow().quiet();
   const warning = snapshot.stderr.toString().trim();
@@ -218,18 +254,18 @@ async function commitsIn(root: string, revset: string): Promise<Unpushed[]> {
 }
 
 /**
- * The pusher's own commits from the bottom up; refuses when one of theirs rests on another's, or none is theirs. Another's
- * is, in a workspace of one's own, a commit that another checkout also stands on; in a shared checkout, one that commit.ts
- * did not sign for this session or person.
+ * What leaves, from the bottom up. From a shared checkout, everything. From a workspace of one's own, not what another
+ * checkout also stands on; refuses when such a commit lies below one's own, or nothing else is there.
  */
-async function ownCommits(
+async function leaving(
   root: string,
   commits: Unpushed[],
-  writer: string,
 ): Promise<Outcome<Unpushed[], "OthersUnpushed">> {
-  const elsewhere = isOwnWorkspace(root)
-    ? await commitsIn(root, `${REMOTE}..@- & ::(working_copies() ~ @)`)
-    : commits.filter((entry) => entry.writer !== writer);
+  if (!isOwnWorkspace(root)) return done(commits);
+  const elsewhere = await commitsIn(
+    root,
+    `${REMOTE}..@- & ::(working_copies() ~ @)`,
+  );
   const foreign = new Set(elsewhere.map(({ change }) => change));
   const first = commits.findIndex(({ change }) => foreign.has(change));
   if (first === -1) return done(commits);
@@ -244,7 +280,7 @@ async function ownCommits(
     );
   return refuse(
     "OthersUnpushed",
-    `not yours to publish:\n${list.join("\n")}\nPut your commits below them, then push again: jj rebase -r <yours> --insert-after ${REMOTE} --insert-before ${above[0]?.id ?? ""}`,
+    `another checkout stands on these too:\n${list.join("\n")}\nThey leave from there, or your own go below them: jj rebase -r <yours> --insert-after ${REMOTE} --insert-before ${above[0]?.id ?? ""}`,
   );
 }
 
@@ -293,10 +329,8 @@ async function operations(
     .map((line) => ({ id: line.slice(0, line.indexOf(" ")), title: line }));
 }
 
-async function publish(
-  root: string,
-  target: string,
-): Promise<Outcome<void, "CameSecond" | "RemoteRefused">> {
+/** Moves the remote alpha to `target` with jj; returns what the remote said against it. */
+async function jjPush(root: string, target: string): Promise<string> {
   // jj git push replaces what jj last saw on the remote. The workspaces of one store share that sight and the bookmark alpha, so a
   // push that ended during our check would be overwritten. Both are therefore taken at one operation, in which alpha@origin is
   // below the target: whoever pushes later has moved the remote away from what this push expects, and the remote refuses it.
@@ -311,7 +345,6 @@ async function publish(
     "-r",
     `${REMOTE} & ::${target}`,
   ]);
-  let refused = "";
   if (below !== "") {
     await jj(root, [
       "--at-op",
@@ -327,18 +360,25 @@ async function publish(
       ({ title }) =>
         title.includes(`bookmark ${BRANCH}`) && title.includes(target),
     );
-    if (moved === undefined)
-      return refuse(
-        "RemoteRefused",
-        `jj kept no operation that moves ${BRANCH}`,
-      );
+    if (moved === undefined) return `jj kept no operation that moves ${BRANCH}`;
     const pushed =
       await $`jj --at-op ${moved.id} git push --remote origin --bookmark ${BRANCH}`
         .cwd(root)
         .nothrow()
         .quiet();
-    refused = pushed.stderr.toString().trim();
+    return pushed.stderr.toString().trim();
   }
+  return "";
+}
+
+async function publish(
+  root: string,
+  target: string,
+  own: () => Promise<boolean>,
+): Promise<Outcome<void, "CameSecond" | "RemoteRefused">> {
+  const refused = (await own())
+    ? `push:publish did not put ${target.slice(0, 12)} on ${REMOTE}`
+    : await jjPush(root, target);
   await $`jj git fetch --remote origin`.cwd(root).nothrow().quiet();
   // Whatever others did to it meanwhile, the bookmark here follows the remote.
   await jj(root, [
@@ -377,12 +417,41 @@ function removedAtTheEnd(folder: string): () => Promise<void> {
 }
 
 /** A checkout of its own that holds one revision and nothing else; it goes when its user is done. */
-async function checkoutOf(root: string, revision: string) {
+async function checkoutOf(
+  root: string,
+  revision: string,
+  without: string[] = [],
+) {
   const scratch = await realpath(await mkdtemp(join(tmpdir(), "push-")));
   const remove = removedAtTheEnd(scratch);
   const tree = join(scratch, "tree");
   const name = `push-${crypto.randomUUID().slice(0, 8)}`;
-  await jj(root, ["workspace", "add", "--name", name, "-r", revision, tree]);
+  const add = ["workspace", "add", "--name", name, "-r", revision, tree];
+  if (without.length === 0) await jj(root, add);
+  else {
+    const paths = await jj(root, [
+      "file",
+      "list",
+      "-r",
+      revision,
+      "-T",
+      'path ++ "\\0"',
+    ]);
+    const top = new Set(
+      paths
+        .split("\0")
+        .filter((path) => path !== "")
+        .map((path) => path.split("/")[0] ?? path),
+    );
+    await jj(root, [...add, "--sparse-patterns", "empty"]);
+    await jj(tree, [
+      "sparse",
+      "set",
+      ...[...top]
+        .filter((folder) => !without.includes(folder))
+        .map((folder) => `--add=${folder}`),
+    ]);
+  }
   return {
     tree,
     [Symbol.asyncDispose]: async () => {
@@ -392,20 +461,32 @@ async function checkoutOf(root: string, revision: string) {
   };
 }
 
+/** The top folders that the revision's mise.toml keeps out of the checkout of a push. */
+async function leftOut(root: string, revision: string): Promise<string[]> {
+  const settings =
+    await $`jj file show -r ${revision} ${exactly(["mise.toml"])}`
+      .cwd(root)
+      .nothrow()
+      .quiet();
+  if (settings.exitCode !== 0) return [];
+  const { vars }: { vars?: { push_leaves_out?: string } } = Bun.TOML.parse(
+    settings.stdout.toString(),
+  );
+  return (vars?.push_leaves_out ?? "").split(/\s+/u).filter(Boolean);
+}
+
 async function attempt(
   root: string,
   steps: Steps,
-  writer: string,
 ): Promise<Outcome<string | undefined, Refusal>> {
   await jj(root, ["git", "fetch", "--remote", "origin"]);
   const commits = await commitsIn(root, `${REMOTE}..@-`);
   if (commits.length === 0) return done(undefined);
-  const own = await ownCommits(root, commits, writer);
+  const own = await leaving(root, commits);
   if (!own.ok) return own;
   const top = own.value.at(-1)?.change ?? "@-";
   const fits = await rebaseOnRemote(root);
   if (!fits.ok) return fits;
-  for (const { title } of own.value) say(title);
   if (own.value.length < commits.length)
     say(`${commits.length - own.value.length} commit(s) of others stay here`);
   // A release belongs to the push that made it; one that did not happen leaves none behind.
@@ -415,7 +496,9 @@ async function attempt(
       await $`jj abandon ${unpublished}`.cwd(root).nothrow().quiet();
     },
   };
-  await using checkout = await checkoutOf(root, top);
+  const without = await leftOut(root, top);
+  if (without.length > 0) say(`no check sees ${without.join(", ")}`);
+  await using checkout = await checkoutOf(root, top, without);
   const { tree } = checkout;
   const released = await steps.release(tree);
   if (!released.ok) return released;
@@ -428,18 +511,22 @@ async function attempt(
         ? `push:release changed ${changed.map(({ to }) => to).join(", ")} without a title`
         : `push:release changed nothing for "${title}"`,
     );
-  if (title !== "") {
-    say(title);
-    await jj(tree, ["describe", "-m", title]);
-  }
+  if (title !== "") await jj(tree, ["describe", "-m", title]);
   // Fixed before the check: what a check writes into its checkout never leaves.
   const target = await commitId(tree, title === "" ? "@-" : "@");
   if (title !== "") unpublished = target;
   if (!(await steps.check(tree)))
     return refuse("TreeRefused", "the checks refused this tree");
-  const published = await publish(root, target);
+  const before = await commitId(root, REMOTE);
+  const published = await publish(
+    root,
+    target,
+    async () => (await steps.publish?.(tree, target)) ?? false,
+  );
   if (!published.ok) return published;
   unpublished = "none()";
+  for (const left of await commitsIn(root, `${before}..${target}`))
+    say(`published ${left.id} ${left.title}`);
   // What stays here now rests on what was published.
   if (title !== "") await jj(root, ["rebase", "-b", "@", "-d", REMOTE]);
   return done(target);
@@ -451,8 +538,10 @@ export async function push(
   steps: Steps,
   writer = writerId(),
 ): Promise<Outcome<string | undefined, Refusal>> {
+  const place = ownPlace(root, writer);
+  if (!place.ok) return place;
   for (let left = ATTEMPTS; ; left -= 1) {
-    const result = await attempt(root, steps, writer);
+    const result = await attempt(root, steps);
     if (result.ok || result.tag !== "CameSecond" || left <= 1) return result;
     say(`${result.message}; again on top of it`);
   }
@@ -513,7 +602,7 @@ async function givesReason(file: string, task: string): Promise<boolean> {
  * The gates of the copies that this tree does not run as they were copied: not included, or replaced by a task of its own without a
  * line `# replaces <task> -- <reason>` in the file that replaces it. Asked before any task runs, so that no replaced task can answer.
  */
-export async function replacedGates(tree: string): Promise<string[]> {
+async function replacedGates(tree: string): Promise<string[]> {
   const copies = await taskCopies(tree);
   if (copies.length === 0) return [];
   const sources = await taskSources(tree);
@@ -535,38 +624,41 @@ export async function replacedGates(tree: string): Promise<string[]> {
   return judged.flat();
 }
 
-/** Whether every declared tool and skill is locked, where the repository has the task that asks it. Asked by itself and before any task:
- * mise run installs the tools that are missing and writes them into mise.lock, and after it nothing is missing. */
-async function lockHolds(tree: string): Promise<boolean> {
-  if (!(await taskSources(tree)).has("lint:lock")) return true;
+/** What mise says of a declared tool or skill that is not locked, where the repository has the task that asks it. */
+async function unlocked(tree: string): Promise<string[]> {
+  if (!(await taskSources(tree)).has("lint:lock")) return [];
   const asked = await $`mise lock --check`
     .cwd(tree)
     .env(inTree(tree))
-    .nothrow();
-  return asked.exitCode === 0;
+    .nothrow()
+    .quiet();
+  return asked.exitCode === 0
+    ? []
+    : ["mise.lock lacks what is declared", asked.stderr.toString().trim()];
 }
 
-/** Says which gates are replaced; true when none is. */
-async function gatesHold(tree: string): Promise<boolean> {
-  const replaced = await replacedGates(tree);
-  for (const line of replaced) process.stderr.write(`${line}\n`);
-  return replaced.length === 0;
+/** Why this tree may not leave, as far as it shows before any task runs in it; empty when nothing speaks against it. Whoever pushes or
+ * checks asks this one function and asks it first: mise run installs what is missing and writes it into mise.lock, and after it nothing is. */
+export async function refusalsBeforeTasks(tree: string): Promise<string[]> {
+  return [...(await replacedGates(tree)), ...(await unlocked(tree))];
+}
+
+/** Whether the tree defines this task; one that is left out silently would be worse than a refusal. */
+async function defines(tree: string, task: string): Promise<boolean> {
+  const names = await $`mise tasks ls --hidden --no-header`
+    .cwd(tree)
+    .env(inTree(tree))
+    .quiet()
+    .text();
+  return names.split("\n").some((line) => line.split(/\s/u)[0] === task);
 }
 
 /** The repository's own tasks, in a checkout that holds nothing but the tree that leaves. */
 const declared: Steps = {
   release: async (tree) => {
-    if (!(await lockHolds(tree)))
-      return refuse(
-        "TreeRefused",
-        "mise.lock lacks what is declared: mise lock",
-      );
-    const names = await $`mise tasks ls --hidden --no-header`
-      .cwd(tree)
-      .env(inTree(tree))
-      .quiet()
-      .text();
-    if (!/^push:release(?:\s|$)/mu.test(names)) return done("");
+    const refusals = await refusalsBeforeTasks(tree);
+    if (refusals.length > 0) return refuse("TreeRefused", refusals.join("\n"));
+    if (!(await defines(tree, "push:release"))) return done("");
     const run = await $`mise run --quiet push:release`
       .cwd(tree)
       .env(inTree(tree))
@@ -577,12 +669,19 @@ const declared: Steps = {
       : refuse("ReleaseRefused", run.stderr.toString().trim());
   },
   check: async (tree) => {
-    if (!(await gatesHold(tree))) return false;
     const run = await $`mise run push:check`
       .cwd(tree)
       .env(inTree(tree))
       .nothrow();
     return run.exitCode === 0;
+  },
+  publish: async (tree, target) => {
+    if (!(await defines(tree, "push:publish"))) return false;
+    await $`mise run push:publish ${target}`
+      .cwd(tree)
+      .env(inTree(tree))
+      .nothrow();
+    return true;
   },
 };
 
@@ -625,7 +724,11 @@ async function check(
   root: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<number> {
-  if (!(await gatesHold(root)) || !(await lockHolds(root))) return 1;
+  const refusals = await refusalsBeforeTasks(root);
+  if (refusals.length > 0) {
+    process.stderr.write(`check: ${refusals.join("\n")}\n`);
+    return 1;
+  }
   const before = await contentOf(root, "@");
   const scratch = await mkdtemp(join(tmpdir(), "check-"));
   const report = join(scratch, "report.xml");
@@ -672,10 +775,60 @@ export function waitedFor(seconds: number): string {
     : `${took}, more than ${PUSH_CHECK_SECONDS_EXPECTED} s: take the tests out of it and put them in the check before a release or a deploy`;
 }
 
+/** Where a program, not a person, changes a copy, what in the repository makes it do so. */
+const HINTS: Record<string, string> = {
+  ".config/mise/mise.lock":
+    "; an install rewrote it: delete lockfile_platforms and jj from mise.toml, then restore this file",
+};
+
+/** The files whose content is not what the list says; a small Linux has no shasum. */
+async function changedCopies(list: string): Promise<string[]> {
+  const lines = (await Bun.file(list).text()).trim().split("\n");
+  const found = await Promise.all(
+    lines.map(async (line) => {
+      const [sum = "", path = ""] = line.split("  ");
+      const file = Bun.file(path);
+      const now = (await file.exists())
+        ? createHash("sha256")
+            .update(await file.bytes())
+            .digest("hex")
+        : "";
+      return now === sum ? [] : [`${path}: FAILED${HINTS[path] ?? ""}`];
+    }),
+  );
+  return found.flat();
+}
+
+/** How anyone starts with a repository when the machine has only curl. */
+const startOf = (owner: string, name: string): string =>
+  [
+    'command -v mise || { curl -fsSL https://mise.run | sh; export PATH="$HOME/.local/bin:$PATH"; }',
+    `mise bootstrap --from https://github.com/${owner}/${name}.git --from-dir ~/Workspace/${name} --only task`,
+  ].join("\n");
+
+const GITHUB = /github\.com[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\s|$)/u;
+
+/** What is wrong with the first code block of the README, or "". */
+export function startRefusal(readme: string, origin: string): string {
+  const block = /^`{3}\w*\n([\s\S]*?)\n`{3}$/mu.exec(readme)?.[1] ?? "";
+  // Without a remote on GitHub, as in a test, the block itself says whose it is.
+  const [, owner = "<owner>", name = "<name>"] =
+    GITHUB.exec(origin) ?? GITHUB.exec(block) ?? [];
+  const wanted = startOf(owner, name);
+  return block === wanted
+    ? ""
+    : `the first code block of README.md must be:\n${wanted}`;
+}
+
+const NOT_READY =
+  "this clone is no jj repository yet; make it ready with: mise run bootstrap";
+
 const USAGE = `usage:
   publish.ts commit (-m <message> | -F <file>) -- <path>...
   publish.ts push
   publish.ts check [<revision>]
+  publish.ts sums <file>
+  publish.ts start
   publish.ts require <revision>`;
 
 const usage = (problem: string): number => {
@@ -702,6 +855,13 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`${USAGE}\n`);
     return 0;
   }
+  if (
+    (action === "commit" || action === "push") &&
+    (await $`jj root`.nothrow().quiet()).exitCode !== 0
+  ) {
+    process.stderr.write(`${action}: ${NOT_READY}\n`);
+    return 1;
+  }
   if (action === "commit") {
     const text =
       file === undefined ? (message ?? "") : await Bun.file(file).text();
@@ -721,6 +881,24 @@ async function main(argv: string[]): Promise<number> {
     if (revision === undefined) return check(root);
     await using checkout = await checkoutOf(root, revision);
     return await check(checkout.tree, inTree(checkout.tree));
+  }
+  if (action === "sums" && paths.length === 1) {
+    const [list = ""] = paths;
+    const changed = await changedCopies(list);
+    if (changed.length === 0) return 0;
+    process.stderr.write(`${changed.join("\n")}\n`);
+    return 1;
+  }
+  if (action === "start" && paths.length === 0) {
+    const remotes = await $`jj git remote list`.nothrow().quiet();
+    const readme = Bun.file(join(process.cwd(), "README.md"));
+    const refusal = startRefusal(
+      (await readme.exists()) ? await readme.text() : "",
+      /^origin .*$/mu.exec(remotes.stdout.toString())?.[0] ?? "",
+    );
+    if (refusal === "") return 0;
+    process.stderr.write(`start: ${refusal}\n`);
+    return 1;
   }
   if (action === "require" && paths.length === 1) {
     const [revision = ""] = paths;

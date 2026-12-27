@@ -2,19 +2,13 @@
 # repositories. `mise tasks` lists what a person types; a task that only another task calls carries hide = true.
 min_version = "2026.12.10"
 
-[settings]
-lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
-
-[tool_alias]
-tokei = "cargo:tokei"
-
 [tools]
-# Tool requests; mise.lock records the resolved release, URL and checksum per platform.
+# Tool requests; mise.lock records the resolved release, URL and checksum per platform. Each has a program ready to download, so that a
+# machine with mise alone can install it. jj comes with .config/mise/conf.d/publishing.toml.
 bun = "1.5.0" # It also lints, formats and type-checks (bunfig.toml).
-jj = "0.48.0"
 rumdl = "0.4.3"
-tokei = "15.0.0" # Line counts for the code size report.
 tombi = "1.12.2"
+"aqua:boyter/scc" = "4.1.0" # It counts the lines for mise run loc.
 
 # The agent skill of a library that agx alone uses; .mise/conf.d/typescript.toml brings those of the shared tools and the settings of
 # [skills]. mise.lock holds the commit and the checksum, and `mise run up` moves them.

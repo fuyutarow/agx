@@ -977,6 +977,24 @@ async function localAuthorities(
   return problems;
 }
 
+/** The tools that mise joins with those of mise.toml: files of .config/mise/conf.d and .mise/conf.d, where dotfiles' copies are. */
+async function joinedTools(
+  root: string,
+): Promise<z.output<typeof toolConfigSchema>["tools"]> {
+  // Two patterns: Bun 1.5.0 finds nothing for a brace that holds a slash.
+  const files = [".config/mise/conf.d/*.toml", ".mise/conf.d/*.toml"].flatMap(
+    (pattern) =>
+      Array.from(new Bun.Glob(pattern).scanSync({ cwd: root, dot: true })),
+  );
+  const found = [];
+  for (const file of files) {
+    const text = await Bun.file(join(root, file)).text();
+    const parsed = toolConfigSchema.safeParse(Bun.TOML.parse(text));
+    if (parsed.success) found.push(...Object.entries(parsed.data.tools));
+  }
+  return Object.fromEntries(found);
+}
+
 export async function checkTools(
   root: string,
   policy: ToolPolicy = {},
@@ -1005,7 +1023,8 @@ export async function checkTools(
       problems.push(`invalid host command declaration ${name}`);
     else allowed.add(command);
   }
-  for (const [name, tool] of Object.entries(config.tools)) {
+  const tools = { ...(await joinedTools(root)), ...config.tools };
+  for (const [name, tool] of Object.entries(tools)) {
     const version = typeof tool === "string" ? tool : tool.version;
     if (policy.requirePinned === true && !/^\d+\.\d+(?:\.\d+)?$/u.test(version))
       problems.push(`unpinned tool ${name}`);

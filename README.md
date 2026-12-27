@@ -1,5 +1,19 @@
 # agx
 
+To use agx, see [Install agx](#install-agx).
+
+## Work on agx
+
+A machine needs nothing but `curl` and Git: the first line installs [mise](https://mise.jdx.dev) where it is missing, and the second clones
+agx and installs every other tool at the version that the repository names.
+
+```sh
+command -v mise || { curl -fsSL https://mise.run | sh; export PATH="$HOME/.local/bin:$PATH"; }
+mise bootstrap --from https://github.com/fuyutarow/agx.git --from-dir ~/Workspace/agx --only task
+```
+
+After that, `mise tasks` lists what there is to run, and `mise run up` updates the tools and the packages.
+
 ## Guiding principle
 
 agx is the lightest harness suite that leaves development itself as the only bottleneck. For each change, the target metric is implementation time divided by elapsed time. On 2026-10-28, the baselines were coralbase 7%, agx 20%, and firedancer 45%.
@@ -20,8 +34,7 @@ agx protects only lands that go through agx; a direct push is not prevented.
 
 agx operates worker runs, tickets, workspaces, suite status, and doctor. A suite member owns one state or is stateless; members compose through CLI commands and `--json` output, importing only their own package and `packages/core`. General filters that also accept non-agent input, and tools for machine-wide resources, display, or search, are outside the suite. The planned colocated non-member `jex` shares the Jev client in core. Consumer-facing specifications live in [contract/](contract/).
 
-For a standalone checkout, run `mise run setup` to install locked dependencies;
-`mise run up` updates them. Command installation and distribution are described in
+Command installation and distribution are described in
 [Suite releases](docs/release.md). For installation changes, active-run safety,
 and rollback, see [Upgrading agx](docs/upgrading.md). Suite archives support
 linux-x64, linux-arm64, darwin-x64, and darwin-arm64. Local library linking is documented in
@@ -33,6 +46,8 @@ started with `mise run release:publish -- suite --yes`, which waits for those te
 alpha and both tags, then triggers the Homebrew tap formula update workflow.
 GitHub Actions builds and uploads the four platform archives and the usehooks
 package.
+
+## Install agx
 
 Install the released suite with Homebrew:
 
@@ -88,7 +103,5 @@ suite status and doctor. Message other sessions through Reason Network.
 ### Code composition
 
 Run `mise run loc` for grouped TS/TSX code lines and a group-by-language
-table. `mise run loc -- --json` includes every measured path, unclassified
-paths, and the raw Tokei summary. Counts use Tokei's default ignore rules and
-include uncommitted files. Install the declared tool with
-`mise install tokei@15.0.0` (requires Cargo/Rust).
+table. `mise run loc -- --json` gives every counted file. Uncommitted files count; ignored ones and
+folders that begin with a dot do not. scc counts, and `mise run setup` installs it.

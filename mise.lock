@@ -8,6 +8,35 @@ path = "skills/adopt-better-result"
 commit = "4a654fa6dacb8bf75a6283772bba0c81afcfa64a"
 checksum = "blake3:1117137dd7c5969b046ec5a08636d15e501c09b767f99e6496807e962be31459"
 
+[[tools."aqua:boyter/scc"]]
+version = "4.1.0"
+backend = "aqua:boyter/scc"
+specifiers = ["4.1.0"]
+
+[tools."aqua:boyter/scc"."platforms.linux-arm64"]
+checksum = "sha256:6e0d2a1f8d3540ba7df185477dec40bb7340f1b214bfd303147de5cad2bd7b8b"
+checksum_source = "mise-versions"
+url = "https://github.com/boyter/scc/releases/download/v4.1.0/scc_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/boyter/scc/releases/assets/549478881"
+
+[tools."aqua:boyter/scc"."platforms.linux-x64"]
+checksum = "sha256:c7328436d3027f4357d3d7853f7dc3ac2bbcb4ca08f1adad91a27c593884079b"
+checksum_source = "mise-versions"
+url = "https://github.com/boyter/scc/releases/download/v4.1.0/scc_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/boyter/scc/releases/assets/549478876"
+
+[tools."aqua:boyter/scc"."platforms.macos-arm64"]
+checksum = "sha256:7201c7aa4aace058d43308462cba72adb18f6094c08c0741727455976d0a0747"
+checksum_source = "mise-versions"
+url = "https://github.com/boyter/scc/releases/download/v4.1.0/scc_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/boyter/scc/releases/assets/549478883"
+
+[tools."aqua:boyter/scc"."platforms.macos-x64"]
+checksum = "sha256:7f705031228add7e55edded409179a60de6b538d41f153ba2922dee95adda50d"
+checksum_source = "mise-versions"
+url = "https://github.com/boyter/scc/releases/download/v4.1.0/scc_Darwin_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/boyter/scc/releases/assets/549478879"
+
 [[tools.bun]]
 version = "1.5.0"
 backend = "core:bun"
@@ -58,35 +87,6 @@ checksum = "sha256:4a680c67c2534ead464546ef32f541a74de6559790ff9876e029e937d0dfc
 url = "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-darwin-x64-baseline.zip"
 url_api = "https://api.github.com/repos/oven-sh/bun/releases/assets/900961075"
 
-[[tools.jj]]
-version = "0.48.0"
-backend = "aqua:jj-vcs/jj"
-specifiers = ["0.48.0"]
-
-[tools.jj."platforms.linux-arm64"]
-checksum = "sha256:70e76772b37f5ef6bab8f896958b9bff9c9ace880b7219f7ca22a31887603dd9"
-checksum_source = "mise-versions"
-url = "https://github.com/jj-vcs/jj/releases/download/v0.48.0/jj-v0.48.0-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/jj-vcs/jj/releases/assets/828652801"
-
-[tools.jj."platforms.linux-x64"]
-checksum = "sha256:8b9f6a597d9c06a6e12cc4462438ce0b19c8bf493344423f8d66a099601ffd2e"
-checksum_source = "mise-versions"
-url = "https://github.com/jj-vcs/jj/releases/download/v0.48.0/jj-v0.48.0-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/jj-vcs/jj/releases/assets/828663007"
-
-[tools.jj."platforms.macos-arm64"]
-checksum = "sha256:b07c08bb399066b4997322f368a2b55c0cac904e20027a2cd8ba0dbbcca65ede"
-checksum_source = "mise-versions"
-url = "https://github.com/jj-vcs/jj/releases/download/v0.48.0/jj-v0.48.0-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/jj-vcs/jj/releases/assets/828664111"
-
-[tools.jj."platforms.macos-x64"]
-checksum = "sha256:1e7073ad1a591eec68cbdbe00706fcb2f1078505c5f687af3cb3b66e8a8d32f7"
-checksum_source = "mise-versions"
-url = "https://github.com/jj-vcs/jj/releases/download/v0.48.0/jj-v0.48.0-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/jj-vcs/jj/releases/assets/828662900"
-
 [[tools.rumdl]]
 version = "0.4.3"
 backend = "aqua:rvben/rumdl"
@@ -115,11 +115,6 @@ checksum = "sha256:27a943b7cf315b14e51465149217817dafb3d745b891779bba1ede5317396
 url = "https://github.com/rvben/rumdl/releases/download/v0.4.3/rumdl-v0.4.3-x86_64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/912591466"
 provenance = "github-attestations"
-
-[[tools.tokei]]
-version = "15.0.0"
-backend = "cargo:tokei"
-specifiers = ["15.0.0"]
 
 [[tools.tombi]]
 version = "1.12.2"

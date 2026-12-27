@@ -54,7 +54,9 @@ An optional legacy member argument to `release:version` still applies the whole
 suite. No pending changesets or malformed inputs refuse before writes.
 Repeated preparation before a release tag retains one pending suite section.
 
-Release commands never commit. Review the changes, then:
+Release commands never commit. Review the changes, then commit and push them. An agent session does that, like
+`release:version` before it, in a workspace of its own (`agx ws add`): `commit` and `push` refuse a session in the shared
+checkout. `release:publish` needs the Git repository, so it runs in the main checkout, after `mise run pull`:
 
 ```sh
 mise run commit -- -m 'Release suite <version>' <path>...

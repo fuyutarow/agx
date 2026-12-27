@@ -50,8 +50,14 @@ bun = "1.4.3"
     `
 Bun.spawn(["host-tool"]);
 Bun.spawn(["local-tool"]);
+Bun.spawn(["shared-tool"]);
 Bun.spawn(["unknown-tool"]);
 `,
+  );
+  // A copy that mise reads beside mise.toml declares this one.
+  await Bun.write(
+    join(scratch, ".config/mise/conf.d/shared.toml"),
+    '[tools]\nshared-tool = "1.0.0"\n',
   );
   expect(await checkTools(scratch)).toStrictEqual([
     "invalid local binary missing-tool: missing.ts",
