@@ -1,5 +1,10 @@
 # Changelog
 
+## 11.14.0 — 2026-12-27
+
+- agx status counts the unjudged runs of the repository that the folder belongs to. It said 0 everywhere, because it took the repository from a file of agx ws gc that it could not parse. Nothing writes the facts behind workspaces and judgments.land any more: they are null and 0.
+- `agx ws store` is the command that stores finished workspaces; `agx ws gc` exits 2 and names it, and `agx ws doctor` reports the run summaries and unjudged-age.
+
 ## 11.13.2 — 2026-12-26
 
 - `agx ws store` and `agx ws gc` no longer keep a folder for the ignored `*.pyc` files in `__pycache__`, at any depth: Python writes them again. Any other ignored file in `__pycache__`, and an ignored `.pyc` elsewhere, still keeps the folder.
