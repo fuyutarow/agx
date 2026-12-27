@@ -226,7 +226,7 @@ test("owner publication seals loss once across observers and fixes JSON elapsed"
   const reader = Bun.spawn(
     [
       process.execPath,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "ls",
       "--json",
       "--all",

@@ -100,7 +100,7 @@ async function readyWorkspace(
     if (!(await Bun.file(config).exists())) continue;
     hasMiseConfig = true;
     if (Bun.which("mise") === null)
-      return refuse("mise is not on PATH: mise run install:tools");
+      return refuse("mise is not on PATH: install it");
     const trusted = await exec(["mise", "trust", config], dir);
     if (trusted.isErr())
       return refuse(`mise trust ${config}: ${trusted.error.message}`);
@@ -413,7 +413,7 @@ async function bury(
   dir: string,
 ): Promise<Result<void, WorkspaceError>> {
   if (Bun.which("rip") === null)
-    return refuse("rip is not on PATH: mise run install:tools");
+    return refuse("rip is not on PATH: install rm-improved");
   const ran = await exec(["rip", dir], dirname(dir), {
     GRAVEYARD: graveyard.path,
     RIP_GRAVEYARD: graveyard.path,

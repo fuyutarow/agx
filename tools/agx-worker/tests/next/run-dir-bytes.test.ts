@@ -66,7 +66,6 @@ test("brief directs large output to reclaimable artifacts", () => {
 test("ended records expose measured bytes and delivered notices distinguish large and small runs", async () => {
   const { append, foldedRuns } = await import("#src/next/store.ts");
   const { chmodSync, writeFileSync } = await import("node:fs");
-  const { resolve } = await import("node:path");
   const root = mkdtempSync(join(tmpdir(), "agx-end-size-"));
   using _cleanup = {
     [Symbol.dispose]: () => {
@@ -81,7 +80,7 @@ test("ended records expose measured bytes and delivered notices distinguish larg
   const binary = join(root, "reason-network");
   writeFileSync(
     binary,
-    `#!${process.execPath}\nimport ${JSON.stringify(resolve("tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
+    `#!${process.execPath}\nimport ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
   );
   chmodSync(binary, 0o755);
   const dead = Bun.spawnSync([process.execPath, "-e", "0"], {
@@ -149,7 +148,7 @@ test("ended records expose measured bytes and delivered notices distinguish larg
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "--internal-end-notice",
         JSON.stringify(request),
       ],
@@ -188,7 +187,6 @@ test("stop's fallback end records the directory size and its fold retains it", a
   const { leaseFor } = await import("#src/next/lease.ts");
   const { foldedRuns } = await import("#src/next/store.ts");
   const { writeFileSync } = await import("node:fs");
-  const { resolve } = await import("node:path");
   const root = mkdtempSync(join(tmpdir(), "agx-stopped-size-"));
   using _cleanup = {
     [Symbol.dispose]: () => {
@@ -227,7 +225,12 @@ test("stop's fallback end records the directory size and its fold retains it", a
   };
   writeFileSync(join(state, "records.jsonl"), JSON.stringify(start) + "\n");
   const child = Bun.spawn(
-    [process.execPath, resolve("tools/agx-worker/src/next/cli.ts"), "stop", id],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "stop",
+      id,
+    ],
     {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
       stdout: "pipe",
@@ -257,7 +260,6 @@ test("worker run measures its 300 MiB output and delivers the size notice", asyn
   const { subprocessEnvironment: localSubprocessEnvironment } =
     await import("@agx/shared/subprocess-env.ts");
   const { chmodSync, writeFileSync, existsSync } = await import("node:fs");
-  const { resolve } = await import("node:path");
   const root = mkdtempSync(join(tmpdir(), "agx-real-size-"));
   using _cleanup = {
     [Symbol.dispose]: () => {
@@ -295,7 +297,7 @@ test("worker run measures its 300 MiB output and delivers the size notice", asyn
   const reason = join(root, "reason-network");
   writeFileSync(
     reason,
-    `#!${process.execPath}\nimport ${JSON.stringify(resolve("tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
+    `#!${process.execPath}\nimport ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
   );
   chmodSync(reason, 0o755);
   const env = {
@@ -307,13 +309,16 @@ test("worker run measures its 300 MiB output and delivers the size notice", asyn
     JEV_URL: `http://127.0.0.1:${server.port}`,
     TYPESAFE_API_KEY: "test-key",
     AGX_WORKER_BIN: worker,
-    AGX_CONFIG: resolve("tools/agx-worker/src/roster/policy.example.toml"),
+    AGX_CONFIG: join(
+      REPO_ROOT,
+      "tools/agx-worker/src/roster/policy.example.toml",
+    ),
     REASON_NETWORK_HOME: home,
   };
   const child = Bun.spawn(
     [
       process.execPath,
-      resolve("tools/agx-worker/src/next/cli.ts"),
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "run",
       ticket,
       "--cd",

@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -135,7 +136,7 @@ const invoke = (root: string, state: string, ...flags: string[]) => {
   const result = Bun.spawnSync(
     [
       process.execPath,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "ls",
       "--json",
       ...flags,

@@ -142,7 +142,7 @@ const fixture = async (ticketName = "pin") => {
   const resume = async (
     id: string | undefined,
     overrides: NodeJS.ProcessEnv = {},
-    entry = "tools/agx-worker/src/next/cli.ts",
+    entry = join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
     compiled = false,
     sandboxArgs: string[] = ["--sandbox", "read-only"],
     command = "run",

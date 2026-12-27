@@ -159,7 +159,7 @@ process.stdout.write(JSON.stringify({ exit: 0, report: { summary: "done", change
 
   const runArgs = [
     process.execPath,
-    "tools/agx-worker/src/next/cli.ts",
+    join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
     "run",
     ticket,
     "--cd",
@@ -265,7 +265,7 @@ describe("worker contract: session persist", () => {
     const result = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         f.ticket,
         "--cd",
@@ -305,7 +305,7 @@ describe("worker contract: session persist", () => {
     const result = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         f.ticket,
         "--cd",

@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { expect, test } from "bun:test";
 import packageJson from "#package.json" with { type: "json" };
 
@@ -7,7 +9,11 @@ test("agx-worker resolves to the five-command CLI", () => {
 
 test("agx-worker --version prints the package version", () => {
   const result = Bun.spawnSync(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "--version"],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "--version",
+    ],
     {
       cwd: process.cwd(),
       timeout: 240_000,
@@ -19,7 +25,12 @@ test("agx-worker --version prints the package version", () => {
 
 test("agx-worker run --help explains continuation amendments", () => {
   const result = Bun.spawnSync(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "run", "--help"],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "run",
+      "--help",
+    ],
     { cwd: process.cwd(), timeout: 240_000 },
   );
   expect(result.exitCode).toBe(0);

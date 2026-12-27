@@ -49,9 +49,13 @@ test("roster --json publishes pricing with missing prices omitted on a fixture",
   const root = await mkdtemp(join(tmpdir(), "agx-roster-pricing-"));
   roots.push(root);
   const child = Bun.spawn(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "roster", "--json"],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "roster",
+      "--json",
+    ],
     {
-      cwd: REPO_ROOT,
       env: {
         ...subprocessEnvironment(),
         AGX_CONFIG: new URL("./fixtures/roster-pricing.toml", import.meta.url)

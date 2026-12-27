@@ -103,7 +103,7 @@ async function fixture(tmpRoot?: (root: string) => string) {
     Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",

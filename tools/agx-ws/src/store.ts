@@ -9,7 +9,7 @@ import { refuse, type WorkspaceError } from "#src/errors.ts";
 import {
   agxRecords,
   busy,
-  checkGraveyard,
+  canBury,
   common,
   decidingRuns,
   deleteTombstone,
@@ -605,7 +605,7 @@ export async function remove(options: {
   if (cfg.isErr()) return cfg;
   const pre = common(repo);
   if (pre.isErr()) return pre;
-  const graveyard = await checkGraveyard();
+  const graveyard = await canBury();
   if (graveyard.isErr()) return graveyard;
   const dir = join(repo.wsRoot, name);
   const toBury: string[] = [];
@@ -662,7 +662,7 @@ export async function store(options: {
   const repo = resolved.value;
   const cfg = await readConfig(repo);
   if (cfg.isErr()) return cfg;
-  const graveyard = await checkGraveyard();
+  const graveyard = await canBury();
   if (graveyard.isErr()) return graveyard;
   const [listed, records] = await Promise.all([
     workspaces(repo),

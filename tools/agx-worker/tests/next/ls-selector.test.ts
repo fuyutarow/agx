@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,7 +122,7 @@ const runLs = (root: string, selector: string) =>
   Bun.spawnSync(
     [
       process.execPath,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "ls",
       selector,
       "--json",
@@ -137,7 +138,7 @@ const runLatest = (root: string, ticket: string, ...flags: string[]) =>
   Bun.spawnSync(
     [
       process.execPath,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "ls",
       "--ticket",
       ticket,
@@ -231,7 +232,12 @@ test("agx worker ls --latest selects a continued run and emits its outcome facts
 test("agx worker ls --latest requires an exact ticket and rejects a missing ticket", () => {
   const root = fixture();
   const result = Bun.spawnSync(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--latest"],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "ls",
+      "--latest",
+    ],
     {
       cwd: process.cwd(),
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: join(root, "state") },
@@ -245,7 +251,12 @@ test("agx worker ls --latest requires an exact ticket and rejects a missing tick
 const workspaceLs = (root: string, ...flags: string[]) => {
   const { AGX_NEXT_STATE_DIR: _retiredStateDir, ...inheritedEnv } = process.env;
   return Bun.spawnSync(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", ...flags],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "ls",
+      ...flags,
+    ],
     {
       env: { ...inheritedEnv, AGX_STATE_DIR: join(root, "state") },
       timeout: 240_000,

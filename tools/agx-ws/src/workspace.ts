@@ -433,7 +433,7 @@ export function common(
   readonly = false,
 ): Result<void, WorkspaceError> {
   if (Bun.which("jj") === null)
-    return refuse("jj is not on PATH: mise run install:tools");
+    return refuse("jj is not on PATH: install it, 0.46.0 or newer");
   if (!readonly) {
     const writable = onPath(repo.parent, () => {
       accessSync(repo.parent, constants.W_OK);
@@ -508,6 +508,13 @@ export function busy(
     : `processes are working inside ${dir} (pid ${pids.join(", ")})`;
 }
 
+/** Whether a folder can be buried here at all: asked before anything changes. */
+export async function canBury(): Promise<Result<Graveyard, WorkspaceError>> {
+  return Bun.which("rip") === null
+    ? refuse("rip is not on PATH: install rm-improved")
+    : checkGraveyard();
+}
+
 /** The folder of a forgotten workspace leaves its place at once; deleteTombstone buries it without the store lock. */
 export async function moveToTombstone(
   name: string,
@@ -531,8 +538,6 @@ export async function deleteTombstone(
   tombstone: string,
   dir: string,
 ): Promise<Result<void, WorkspaceError>> {
-  if (Bun.which("rip") === null)
-    return refuse("rip is not on PATH: mise run install:tools");
   const ran = await exec(["rip", tombstone], dirname(tombstone), {
     GRAVEYARD: graveyard.path,
     RIP_GRAVEYARD: graveyard.path,

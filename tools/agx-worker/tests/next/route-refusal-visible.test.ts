@@ -108,7 +108,7 @@ describe("agx-worker run", () => {
       const result = Bun.spawnSync(
         [
           process.execPath,
-          "tools/agx-worker/src/next/cli.ts",
+          join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
           "run",
           ticket,
           "--cd",
@@ -128,7 +128,11 @@ describe("agx-worker run", () => {
       // The three follow-up commands only read what the refusal left, so they run together.
       const cli = async (args: string[]) => {
         const child = Bun.spawn(
-          [process.execPath, "tools/agx-worker/src/next/cli.ts", ...args],
+          [
+            process.execPath,
+            join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+            ...args,
+          ],
           {
             cwd: process.cwd(),
             env,
@@ -218,7 +222,7 @@ test("judge on a refusal id that names only a report says the run was never reco
   const judged = Bun.spawnSync(
     [
       process.execPath,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "judge",
       id,
       "reject",

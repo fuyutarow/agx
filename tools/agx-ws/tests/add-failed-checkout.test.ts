@@ -4,6 +4,7 @@ import { existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { putFakeRip } from "#tests/fake-rip.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const realJj = Bun.which("jj");
@@ -63,6 +64,7 @@ test("failed checkout is forgotten and buried before readiness", async () => {
       (await run([realJj, "bookmark", "create", "main", "-r", "@-"], repo))
         .code,
     ).toBe(0);
+    putFakeRip(bin);
     await shim("stat", 'process.stdout.write("ext4\\n");');
     await shim("agx", 'process.stdout.write("[]\\n");');
     await shim(

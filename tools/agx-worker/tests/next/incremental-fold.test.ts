@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { appendFile } from "node:fs/promises";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
@@ -147,7 +148,12 @@ test("store contract: one unreadable record line is skipped and named with its f
   expect((await foldedRuns(root))[0]?.state).toBe("ended");
 
   const listed = Bun.spawnSync(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "ls",
+      "--json",
+    ],
     {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
       timeout: 240_000,
@@ -425,7 +431,7 @@ test("warm listing retains malformed imports without rereading history, while fo
     [
       process.execPath,
       "-e",
-      'import { listingHistory, foldedRuns } from "./tools/agx-worker/src/next/store.ts"; await listingHistory(); await foldedRuns();',
+      `import { listingHistory, foldedRuns } from ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/src/next/store.ts"))}; await listingHistory(); await foldedRuns();`,
     ],
     {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
@@ -489,7 +495,12 @@ test("ls --running combines with JSON, all and selector; cached liveness is refr
   });
   const ls = (args: string[]) =>
     Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", ...args],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "ls",
+        ...args,
+      ],
       {
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
         timeout: 240_000,
@@ -531,7 +542,12 @@ test("unwritable snapshot falls back safely and malformed complete tail is skipp
   await foldedRuns();
   fs.appendFileSync(recordPath(), '{"kind":"broken"}\n');
   const result = Bun.spawnSync(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "ls",
+      "--json",
+    ],
     {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
       timeout: 240_000,

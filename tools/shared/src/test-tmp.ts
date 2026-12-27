@@ -247,6 +247,9 @@ async function isolatedPaths(root: string) {
 }
 
 Object.assign(process.env, await isolatedPaths(processTmp.dir));
+// Outside the checkout: what a program finds there depends on how this machine cloned it. `jj git clone` writes settings that jj looks
+// for in the config folder, which is an empty one here.
+process.chdir(processTmp.dir);
 
 /** Give each test and every process it starts an isolated home and temp tree. */
 underBunTest(() => {

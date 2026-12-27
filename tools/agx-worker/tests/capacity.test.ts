@@ -141,7 +141,7 @@ process.exitCode = capacity ? 75 : 0;
   const run = async () =>
     execute(
       [
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -226,7 +226,7 @@ test.each(["codex", "stderr", "stubborn", "wait", "claude", "claude-stderr"])(
     const claude = mode.startsWith("claude");
     const args = claude
       ? [
-          "tools/agx-worker/src/workers/run-claude.ts",
+          join(REPO_ROOT, "tools/agx-worker/src/workers/run-claude.ts"),
           "--target",
           f.root,
           "--model",
@@ -240,7 +240,7 @@ test.each(["codex", "stderr", "stubborn", "wait", "claude", "claude-stderr"])(
           "claude-session",
         ]
       : [
-          "tools/agx-worker/src/workers/codex.ts",
+          join(REPO_ROOT, "tools/agx-worker/src/workers/codex.ts"),
           "--choice",
           "sol-medium",
           "--model",
@@ -274,7 +274,7 @@ test("a worker doing real work can exceed the startup wait without capacity", as
   const f = await fixture();
   const result = await execute(
     [
-      "tools/agx-worker/src/workers/codex.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/workers/codex.ts"),
       "--choice",
       "sol-medium",
       "--model",
@@ -304,7 +304,7 @@ test("authentication failures remain worker errors rather than cooling a model",
   const f = await fixture();
   const result = await execute(
     [
-      "tools/agx-worker/src/workers/codex.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/workers/codex.ts"),
       "--choice",
       "sol-medium",
       "--model",
@@ -384,7 +384,7 @@ test("route contract: capacity reroutes within one run and keeps a same-vendor s
   expect(calls[1]).toContain("capacity-thread");
 
   const listed = await execute(
-    ["tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+    [join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"), "ls", "--json"],
     env,
   );
   expect(listed.exit, listed.stderr).toBe(0);
@@ -441,7 +441,7 @@ test("route contract: capacity exhausts eligible rows within the ticket time box
   expect(calls[1]).toContain("--resume");
   expect(calls[1]).toContain("capacity-thread");
   const listed = await execute(
-    ["tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+    [join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"), "ls", "--json"],
     env,
   );
   expect(listed.exit, listed.stderr).toBe(0);

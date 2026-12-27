@@ -108,7 +108,7 @@ AbortSignal.timeout = (ms) => {
       ...(["long", "expired-at-start"].includes(mode)
         ? ["--preload", preload]
         : []),
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "run",
       ticket,
       "--cd",

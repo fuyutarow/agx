@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { afterAll, describe, expect, test } from "bun:test";
 import {
   mkdtempSync,
@@ -50,8 +51,13 @@ const fakeRg = (argv: string[], cwd: string) => {
 describe("premise checks", () => {
   test("check help documents premises and every parser kind", () => {
     const result = Bun.spawnSync(
-      ["bun", "tools/agx-worker/src/next/cli.ts", "check", "--help"],
-      { cwd: process.cwd(), stdout: "pipe", stderr: "pipe", timeout: 240_000 },
+      [
+        "bun",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "check",
+        "--help",
+      ],
+      { stdout: "pipe", stderr: "pipe", timeout: 240_000 },
     );
     expect(result.exitCode).toBe(0);
     const help = result.stdout.toString();

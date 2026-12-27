@@ -107,7 +107,7 @@ describe("agx-worker run", () => {
     const result = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -231,7 +231,7 @@ describe("agx-worker run", () => {
         Bun.spawnSync(
           [
             process.execPath,
-            "tools/agx-worker/src/next/cli.ts",
+            join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
             command,
             ticket,
             "--cd",
@@ -308,7 +308,7 @@ describe("agx-worker run", () => {
     const result = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         "missing-ticket.md",
       ],
@@ -358,7 +358,7 @@ describe("agx-worker run", () => {
     const result = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -584,7 +584,7 @@ describe("agx-worker run", () => {
     const result = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -667,7 +667,7 @@ describe("agx-worker run", () => {
     const progressListing = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "ls",
         started.id,
         "--json",
@@ -702,7 +702,7 @@ describe("agx-worker run", () => {
     const lateRun = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -762,7 +762,7 @@ describe("agx-worker run", () => {
     const accepted = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "judge",
         started.id,
         "accept",
@@ -782,7 +782,7 @@ describe("agx-worker run", () => {
     const continued = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -803,7 +803,7 @@ describe("agx-worker run", () => {
     const codexDispatcher = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -833,7 +833,7 @@ describe("agx-worker run", () => {
     const noDispatcher = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -868,7 +868,12 @@ describe("agx-worker run", () => {
     if (!noDispatcherReceipt.success) return;
 
     const listed = Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "ls",
+        "--json",
+      ],
       {
         cwd: process.cwd(),
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
@@ -947,7 +952,7 @@ describe("agx-worker run", () => {
     const rejected = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "judge",
         secondRow.id,
         "reject",
@@ -1015,7 +1020,7 @@ describe("agx-worker run", () => {
     const checked = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "check",
         ticket,
         "--cd",
@@ -1081,7 +1086,7 @@ describe("agx-worker run", () => {
     const child = Bun.spawn(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -1129,7 +1134,7 @@ describe("agx-worker run", () => {
     const result = Bun.spawnSync(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "check",
         ticket,
         "--cd",
@@ -1187,7 +1192,12 @@ describe("agx-worker run", () => {
         .join("\n") + "\n",
     );
     const result = Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "ls",
+        "--json",
+      ],
       {
         cwd: process.cwd(),
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
@@ -1266,7 +1276,12 @@ describe("agx-worker run", () => {
       records.map((event) => JSON.stringify(event)).join("\n") + "\n",
     );
     const result = Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "ls",
+        "--json",
+      ],
       {
         cwd: process.cwd(),
         env: { ...subprocessEnvironment(), AGX_STATE_DIR: state },
@@ -1342,7 +1357,11 @@ describe("agx-worker run", () => {
     );
     const env = { ...subprocessEnvironment(), AGX_STATE_DIR: state };
     const human = Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls"],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "ls",
+      ],
       { cwd: process.cwd(), env, timeout: 240_000 },
     );
     expect(human.exitCode).toBe(0);
@@ -1353,14 +1372,24 @@ describe("agx-worker run", () => {
     expect(humanLines[30]).toBe("… 2 older (agx worker ls --all)");
 
     const all = Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--all"],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "ls",
+        "--all",
+      ],
       { cwd: process.cwd(), env, timeout: 240_000 },
     );
     expect(all.exitCode).toBe(0);
     expect(all.stdout.toString().trimEnd().split("\n")).toHaveLength(32);
 
     const json = Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "ls",
+        "--json",
+      ],
       { cwd: process.cwd(), env, timeout: 240_000 },
     );
     expect(json.exitCode).toBe(0);
@@ -1377,7 +1406,11 @@ describe("agx-worker run", () => {
       `${JSON.stringify(malformed)}\n`,
     );
     const skipped = Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls"],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "ls",
+      ],
       { cwd: process.cwd(), env, timeout: 240_000 },
     );
     expect(skipped.exitCode).toBe(0);

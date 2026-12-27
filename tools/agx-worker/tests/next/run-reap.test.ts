@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { waitUntil } from "@agx/shared/test-wait.ts";
 import { ReapResult } from "#src/next/reap.ts";
@@ -63,7 +64,6 @@ test.if(process.platform === "linux")(
   "timeout reaps a setsid worker child and persists the result and notice",
   async () => {
     const { mkdir, chmod, readFile } = await import("node:fs/promises");
-    const { resolve } = await import("node:path");
     const { prepareTicketRepo } = await import("#tests/ticket-repo.ts");
     const root = await mkdtemp(join(tmpdir(), "agx-reap-run-"));
     roots.push(root);
@@ -81,7 +81,7 @@ test.if(process.platform === "linux")(
     const binary = join(root, "reason-network");
     await Bun.write(
       binary,
-      `#!${process.execPath}\nimport ${JSON.stringify(resolve("tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
+      `#!${process.execPath}\nimport ${JSON.stringify(join(REPO_ROOT, "tools/agx-worker/tests/fixtures/reason-notice.ts"))};\n`,
     );
     await chmod(binary, 0o755);
     const worker = join(root, "worker.ts");
@@ -107,7 +107,7 @@ test.if(process.platform === "linux")(
     const child = Bun.spawn(
       [
         process.execPath,
-        resolve("tools/agx-worker/src/next/cli.ts"),
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -124,7 +124,8 @@ test.if(process.platform === "linux")(
           JEV_URL: `http://127.0.0.1:${server.port}/choice`,
           AGX_WORKER_BIN: worker,
           TYPESAFE_API_KEY: "test-key",
-          AGX_CONFIG: resolve(
+          AGX_CONFIG: join(
+            REPO_ROOT,
             "tools/agx-worker/src/roster/policy.example.toml",
           ),
           PATH: `${root}:${process.env["PATH"] ?? ""}`,

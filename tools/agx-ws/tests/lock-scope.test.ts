@@ -4,6 +4,7 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { waitUntil } from "@agx/shared/test-wait.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { putFakeRip } from "#tests/fake-rip.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const scratch = await mkdtemp(join(tmpdir(), "ws-lock-scope-"));
@@ -107,6 +108,7 @@ async function fixture(slugs: string[]) {
         ])
       ).code,
     ).toBe(0);
+  putFakeRip(bin);
   await shim("stat", 'process.stdout.write("ext4\\n");');
   await shim("agx", 'process.stdout.write("[]");');
   return { root, repo, lock, env, run, jj, command, commandWithEnv, shim, dir };

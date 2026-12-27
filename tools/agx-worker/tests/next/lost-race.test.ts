@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { jsonOf } from "@agx/shared/zod.ts";
 import { DoctorRecord } from "@agx/shared/doctor-record.ts";
 import { afterEach, expect, test } from "bun:test";
@@ -155,7 +156,11 @@ test("doctor distinguishes observed completions, missing returns, legacy history
     legacy_key: "run-ended:fixture",
   });
   const child = Bun.spawn(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "doctor"],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "doctor",
+    ],
     {
       env: { ...subprocessEnvironment(), AGX_STATE_DIR: root },
       stdout: "pipe",

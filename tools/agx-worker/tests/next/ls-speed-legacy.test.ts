@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -59,7 +60,12 @@ test("public ls hides malformed imports, counts them and normalizes moved report
     let stateDir = state;
     const invoke = (...flags: string[]) => {
       const result = Bun.spawnSync(
-        [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", ...flags],
+        [
+          process.execPath,
+          join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+          "ls",
+          ...flags,
+        ],
         {
           env: {
             ...subprocessEnvironment(),

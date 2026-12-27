@@ -28,7 +28,11 @@ test("retired state variable and sibling directory do not block stats", () => {
   mkdirSync(join(env.XDG_STATE_HOME, "agx-next"), { recursive: true });
   for (const value of ["", "/unused"]) {
     const result = Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "stats"],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "stats",
+      ],
       { env: { ...env, AGX_NEXT_STATE_DIR: value }, timeout: 240_000 },
     );
     expect(result.exitCode).toBe(0);

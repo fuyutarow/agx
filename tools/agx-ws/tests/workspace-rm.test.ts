@@ -115,7 +115,7 @@ describe("agx ws rm", () => {
     const noMiseBin = join(scratch, `no-mise-bin-${seq.n}`);
     mkdirSync(noMiseBin);
     for (const command of ["bun", "jj", "rip"]) {
-      const resolved = Bun.which(command);
+      const resolved = Bun.which(command, { PATH: env["PATH"] ?? "" });
       expect(resolved).not.toBeNull();
       await symlink(realpathSync(resolved ?? ""), join(noMiseBin, command));
     }
@@ -465,6 +465,23 @@ describe("agx ws rm: what keeps a workspace", () => {
       refusal("broken"),
     );
     shim("agx", `cat "${records}"`);
+  });
+
+  test("a machine without rip, before anything changes", async () => {
+    const path = await repo('trunk = "main"\n');
+    await added(path, "no-rip");
+    const tools = join(scratch, "without-rip");
+    await mkdir(tools);
+    for (const name of ["agx", "bun", "cat", "git", "jj", "stat"])
+      await symlink(
+        Bun.which(name, { PATH: `${bin}:${process.env["PATH"]}` }) ?? "",
+        join(tools, name),
+      );
+    const env = baseEnv({ PATH: tools });
+    expect(await kept(path, "no-rip", "rip is not on PATH", env)).toStrictEqual(
+      refusal("rip is not on PATH"),
+    );
+    expect((await jj(["workspace", "list"], path)).out).toContain("ws_no-rip:");
   });
 
   test("a graveyard in memory", async () => {

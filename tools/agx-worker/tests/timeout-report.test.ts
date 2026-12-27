@@ -74,7 +74,7 @@ const dispatch = async (mode: "hang" | "kill" | "report") => {
   const child = Bun.spawn(
     [
       process.execPath,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "run",
       ticket,
       "--cd",

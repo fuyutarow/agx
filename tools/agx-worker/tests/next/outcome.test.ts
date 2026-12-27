@@ -148,7 +148,7 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
     const child = Bun.spawn(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -189,7 +189,12 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
     expected.push(outcome);
   }
   const listed = Bun.spawnSync(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "ls",
+      "--json",
+    ],
     { env, timeout: 240_000 },
   );
   expect(listed.exitCode).toBe(0);
@@ -217,7 +222,11 @@ test("ended fixtures retain measured outcomes while routing omits ungraded raw h
   });
   expect(ended).toStrictEqual(expected);
   const stats = Bun.spawnSync(
-    [process.execPath, "tools/agx-worker/src/next/cli.ts", "stats"],
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+      "stats",
+    ],
     { env, timeout: 240_000 },
   );
   expect(stats.exitCode).toBe(0);
@@ -356,7 +365,7 @@ test("outcome contract: malformed only when the returned report is unreadable", 
     const child = Bun.spawn(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -455,7 +464,7 @@ test("outcome contract: a capacity reroute that finds a row continues on that ro
   const child = Bun.spawn(
     [
       process.execPath,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "run",
       ticket,
       "--cd",

@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -107,7 +108,7 @@ test("wait returns promptly after terminal record following N appends", async ()
   const child = Bun.spawn(
     [
       process.execPath,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "ls",
       "--wait",
       "idle",
@@ -167,7 +168,7 @@ globalThis.setTimeout = (callback, delay, ...args) => {
       process.execPath,
       "--preload",
       preload,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "ls",
       "--wait",
       "idle",

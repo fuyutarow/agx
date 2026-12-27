@@ -90,7 +90,13 @@ function fixture(timeoutMs = 60_000) {
   ];
   const invoke = (extraEnv = {}, argv = args) => {
     const result = Bun.spawnSync(
-      [process.execPath, "tools/agx/src/agx.ts", "worker", "probe", ...argv],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx/src/agx.ts"),
+        "worker",
+        "probe",
+        ...argv,
+      ],
       { env: { ...env, ...extraEnv }, timeout: 240_000 },
     );
     expect(existsSync(env.AGX_STATE_DIR)).toBe(false);

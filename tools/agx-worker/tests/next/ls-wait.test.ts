@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { afterEach, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -70,7 +71,7 @@ globalThis.setTimeout = (...args) => { Bun.write(${JSON.stringify(ready)}, "read
       process.execPath,
       "--preload",
       preload,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "ls",
       "--wait",
       ...args,

@@ -6,6 +6,7 @@ import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
+import { putFakeRip } from "#tests/fake-rip.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 
 const scratch = await mkdtemp(join(tmpdir(), "ws-jj-count-"));
@@ -72,16 +73,13 @@ async function fixture() {
     `#!/bin/sh\nprintf '%s\\n' "$1 $2" >> "${calls}"\nexec "${realJj}" "$@"\n`,
   );
   await chmod(shim, 0o755);
-  // The scratch directory is on tmpfs, which the graveyard check refuses; rip may be absent.
+  // The scratch directory is on tmpfs, which the graveyard check refuses.
   const stand = async (name: string, body: string) => {
     await Bun.write(join(bin, name), `#!/bin/sh\n${body}\n`);
     await chmod(join(bin, name), 0o755);
   };
   await stand("stat", "echo ext4");
-  await stand(
-    "rip",
-    'mkdir -p "$RIP_GRAVEYARD"; target=$(mktemp -d "$RIP_GRAVEYARD/rip-XXXXXXXX"); mv "$1" "$target/"',
-  );
+  putFakeRip(bin);
   /** Runs one `agx ws` command and returns the jj subcommands it started, in order. */
   const counted = async (args: string[]) => {
     await Bun.write(calls, "");

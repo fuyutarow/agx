@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,7 +63,11 @@ test("canonical imported runs and judgments retain identity and tie-breaks", () 
   );
   const invoke = (...args: string[]) =>
     Bun.spawnSync(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", ...args],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        ...args,
+      ],
       {
         env: {
           ...subprocessEnvironment(),

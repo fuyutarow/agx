@@ -188,7 +188,7 @@ console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [],
     const child = Bun.spawn(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         ticket,
         "--cd",
@@ -230,7 +230,12 @@ console.log(JSON.stringify({ report: { summary: "done", changes: [], checks: [],
   };
   const listed = async () => {
     const child = Bun.spawn(
-      [process.execPath, "tools/agx-worker/src/next/cli.ts", "ls", "--json"],
+      [
+        process.execPath,
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
+        "ls",
+        "--json",
+      ],
       { env, stdout: "pipe", stderr: "pipe", timeout: 240_000 },
     );
     const text = await new Response(child.stdout).text();
@@ -407,7 +412,7 @@ test("workspace ownership lasts through verification after the worker exits", as
   const wait = Bun.spawn(
     [
       process.execPath,
-      "tools/agx-worker/src/next/cli.ts",
+      join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
       "ls",
       "--wait",
       holder?.id ?? "missing-holder",
@@ -502,7 +507,7 @@ for (const [signal, exit] of [
     const child = Bun.spawn(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "run",
         f.ticket,
         "--cd",

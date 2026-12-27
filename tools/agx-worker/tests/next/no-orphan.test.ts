@@ -1,3 +1,4 @@
+import { REPO_ROOT } from "@agx/shared/repo-root.ts";
 import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm, readdir, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -41,7 +42,7 @@ test("legacy ownerless record folds to ended lost; ls and ls --wait write nothin
     const child = Bun.spawn(
       [
         process.execPath,
-        "tools/agx-worker/src/next/cli.ts",
+        join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts"),
         "ls",
         "--json",
         ...args,

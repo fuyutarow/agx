@@ -103,7 +103,7 @@ process.stdout.write(JSON.stringify({report: {summary: "done", changes: [], chec
     REASON_NETWORK_HOME: reasonHome,
     SECOND_ROUND: second,
   };
-  const cli = ["tools/agx-worker/src/next/cli.ts"];
+  const cli = [join(REPO_ROOT, "tools/agx-worker/src/next/cli.ts")];
   const run = Bun.spawn(
     [
       process.execPath,

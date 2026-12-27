@@ -70,10 +70,18 @@ const reportSchema = jsonOf(
 );
 
 const stats = (env: NodeJS.ProcessEnv) =>
-  Bun.spawnSync([process.execPath, "tools/agx/src/agx.ts", "worker", "stats"], {
-    env,
-    timeout: 240_000,
-  });
+  Bun.spawnSync(
+    [
+      process.execPath,
+      join(REPO_ROOT, "tools/agx/src/agx.ts"),
+      "worker",
+      "stats",
+    ],
+    {
+      env,
+      timeout: 240_000,
+    },
+  );
 
 test("public stats reports empty and populated land entries without writing or importing", () => {
   const { root, env } = fixture();

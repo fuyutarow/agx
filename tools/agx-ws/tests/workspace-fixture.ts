@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { mkdir, chmod, unlink, lstat } from "node:fs/promises";
+import { putFakeRip } from "#tests/fake-rip.ts";
 import { jsonOf, z } from "@agx/shared/zod.ts";
 import { subprocessEnvironment } from "@agx/shared/subprocess-env.ts";
 import { REPO_ROOT } from "@agx/shared/repo-root.ts";
@@ -195,10 +196,7 @@ mkdirSync(bin, { recursive: true });
 mkdirSync(home, { recursive: true });
 shim("agx", `cat "${records}"`);
 shim("stat", `echo "$FAKE_FS"`);
-shim(
-  "rip",
-  `target="$RIP_GRAVEYARD$(realpath "$1")"; mkdir -p "$(dirname "$target")"; mv "$1" "$target"`,
-);
+putFakeRip(bin);
 setRecords([]);
 process.on("exit", () => {
   rmSync(scratch, { recursive: true, force: true });
