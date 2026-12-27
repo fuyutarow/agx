@@ -355,18 +355,13 @@ test("a dispatch delayed in routing refuses the run that acquired its workspace 
   const f = await fixture(true);
   const delayed = f.launch(false);
   await until(f.routing);
-  const winner = f.launch();
-  await until(() => f.workers().length === 1);
-  const holder = f
-    .records()
-    .find((row) => row.kind === "started" && row.id !== "prior");
+  // Only its record: a whole run can take longer to start than the first one may wait for its route.
+  f.seed("meanwhile", process.pid);
   writeFileSync(f.routeGate, "release");
   const refused = await delayed.result;
   expect(refused.exit).toBe(2);
-  expect(refused.stderr).toContain(holder?.id ?? "missing-holder");
-  expect(f.workers()).toHaveLength(1);
-  writeFileSync(f.gate, "release");
-  expect((await winner.result).exit).toBe(0);
+  expect(refused.stderr).toContain("meanwhile");
+  expect(f.workers()).toStrictEqual([]);
 });
 
 test("workspace ownership lasts through verification after the worker exits", async () => {

@@ -1766,8 +1766,9 @@ for (const mode of [
         consumer,
         "--verify-in",
         consumer,
+        // It ends as soon as the asset is there; one second passed before the first look on a crowded machine.
         "--wait-seconds",
-        mode === "machine-delayed" ? "1" : "0",
+        mode === "machine-delayed" ? "60" : "0",
         "--poll-seconds",
         "0.01",
       ],
