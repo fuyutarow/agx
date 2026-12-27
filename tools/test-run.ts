@@ -53,6 +53,25 @@ type Outcome = {
 // A loop that never yields also stops the clock of the test's own timeout; without this the run ends without naming the file.
 const FILE_MS_MAX = 900_000;
 
+// A process that the file leaves behind can hold its output open for ever: this long after its end the file is named instead.
+const OUTPUT_MS_MAX = 10_000;
+
+/** What a stream gave until its end, or until `givenUp` resolves. */
+async function textUntil(
+  stream: ReadableStream<Uint8Array>,
+  givenUp: Promise<"given up">,
+): Promise<{ text: string; ended: boolean }> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const next = await Promise.race([reader.read(), givenUp]);
+    if (next === "given up") return { text, ended: false };
+    if (next.done) return { text, ended: true };
+    text += decoder.decode(next.value, { stream: true });
+  }
+}
+
 async function runFile(file: string, runStarted: number): Promise<Outcome> {
   const fileStarted = performance.now();
   const child = Bun.spawn([process.execPath, "test", `./${file}`], {
@@ -63,23 +82,32 @@ async function runFile(file: string, runStarted: number): Promise<Outcome> {
     timeout: FILE_MS_MAX,
     killSignal: "SIGKILL",
   });
+  const givenUp = child.exited.then(async () => {
+    await Bun.sleep(OUTPUT_MS_MAX);
+    return "given up" as const;
+  });
   const [exit, out, err] = await Promise.all([
     child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
+    textUntil(child.stdout, givenUp),
+    textUntil(child.stderr, givenUp),
   ]);
+  const notes = [
+    ...(child.signalCode === "SIGKILL"
+      ? [`${file} was stopped after ${FILE_MS_MAX / 60_000} minutes\n`]
+      : []),
+    ...(out.ended && err.ended
+      ? []
+      : [`${file} left a process running that holds its output open\n`]),
+  ];
   // Bun 1.4 returns the CPU time as a bigint number of microseconds.
   const cpuMicros = child.resourceUsage()?.cpuTime.total ?? 0;
   return {
     file,
-    exit,
+    exit: notes.length > 0 && exit === 0 ? 1 : exit,
     cpuMs: Math.round(Number(BigInt(cpuMicros)) / 1000),
     startMs: Math.round(fileStarted - runStarted),
     wallMs: Math.round(performance.now() - fileStarted),
-    output:
-      child.signalCode === "SIGKILL"
-        ? `${out}${err}\n${file} was stopped after ${FILE_MS_MAX / 60_000} minutes\n`
-        : out + err,
+    output: [out.text + err.text, ...notes].join("\n"),
   };
 }
 
