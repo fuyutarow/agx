@@ -1,5 +1,5 @@
-// The shared level is .oxlint/house.oxlintrc.json, a copy that dotfiles owns: `mise run preset -- diff typescript` there finds a
-// stale one. This file holds agx's differences only. The rules for a DOM (no-document-cookie, prefer-dom-node-text-content,
+// The shared level is .oxlint/house.oxlintrc.json; .oxlint is a link that a shared task makes, to dotfiles at the commit in mise.toml.
+// This file holds agx's differences only. The rules for a DOM (no-document-cookie, prefer-dom-node-text-content,
 // prefer-keyboard-event-key) are not on: agx has no page. A rule is "error", or "off" with the failure that cannot happen here.
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
@@ -17,8 +17,7 @@
     { "name": "house", "specifier": "./.oxlint/house-plugin.js" },
     { "name": "agx", "specifier": "./tools/lint-plugin.ts" }
   ],
-  // .publishing is dotfiles' file, linted there by its own rules.
-  "ignorePatterns": ["node_modules", "dist", ".publishing"],
+  "ignorePatterns": ["node_modules", "dist"],
   "rules": {
     // A value other than the one the reader expects.
     "eslint/no-template-curly-in-string": "error",

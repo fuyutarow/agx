@@ -1,24 +1,37 @@
-# Pinned tools, settings and agx's own tasks; .publishing/tasks.toml and .oxlint/tasks.toml hold those that it shares with other
-# repositories. `mise tasks` lists what a person types; a task that only another task calls carries hide = true.
+# Pinned tools, settings and agx's own tasks; [task_config] names those that it shares with other repositories. `mise tasks` lists what a person types; a task that only another task calls carries hide = true.
 min_version = "2026.12.10"
 
 [tools]
 # Tool requests; mise.lock records the resolved release, URL and checksum per platform. Each has a program ready to download, so that a
-# machine with mise alone can install it. jj and Bun, which also lints, formats and type-checks (bunfig.toml), come with
-# .config/mise/conf.d/publishing.toml.
+# machine with mise alone can install it. Bun also lints, formats and
+# type-checks (bunfig.toml).
+bun = "1.5.0"
+jj = "0.48.0"
 rumdl = "0.4.3"
 tombi = "1.12.2"
 "aqua:boyter/scc" = "4.1.0" # It counts the lines for mise run loc.
 
-# The agent skill of a library that agx alone uses; .mise/conf.d/typescript.toml brings those of the shared tools and the settings of
-# [skills]. mise.lock holds the commit and the checksum, and `mise run up` moves them.
+[settings]
+experimental = true # without it mise only warns about [skills] and skips it
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64"]
+
+# Codex reads the first folder, Claude Code the second. Without dirs, mise can link into the home of the person.
+[settings.skills]
+dirs = [".agents/skills", ".claude/skills"]
+prune = true
+
+# The agent skills of the libraries and tools that agx uses. mise.lock holds the commit and the checksum. knip has a whole commit, which
+# dotfiles raises for every repository; `mise run up` moves the other.
 [skills]
+knip = { source = "github:Fandhe-AI/agent-reference-skills", path = "skills/knip", ref = "d150ecfff98b56fc63843f3e532e6294fa72883c" }
 adopt-better-result = { source = "github:dmmulroy/better-result", path = "skills/adopt-better-result" }
 
 [task_config]
-# First the two copies that dotfiles owns: commit, pull, push, check, lint and gc, then the tasks of TypeScript. What agx adds or
-# replaces is below, where knip finds the programs that a task starts; a replaced one says why in "# replaces <task> -- <reason>".
-includes = [".publishing/tasks.toml", ".oxlint/tasks.toml"]
+# From dotfiles, at one commit: commit, pull, push, check, lint and gc, and the tasks of TypeScript. What agx adds or replaces is below,
+# where knip finds the programs that a task starts; a replaced one says why in "# replaces <task> -- <reason>".
+includes = [
+  "git::https://github.com/fuyutarow/dotfiles.git//standard-presets/for-typescript?ref=268403e472f18b7b63deb51229195a262b693643",
+]
 
 # Host integrations are command authority, not versions provisioned by mise.
 [vars]
@@ -43,12 +56,12 @@ includes = [".publishing/tasks.toml", ".oxlint/tasks.toml"]
 [tasks.fix]
 description = "Apply the safe fixes, lower the counts of oxlint-suppressions.json, format; a finding without a safe fix fails"
 run = [
-  "bun lint --fix --prune-suppressions --ignore-pattern .publishing --ignore-pattern .oxlint --ignore-pattern .agents",
+  "bun lint --fix --prune-suppressions --ignore-pattern .oxlint --ignore-pattern .agents",
   { task = "fmt" },
   "rumdl fmt",
 ]
 
-# The shared lint runs every task named lint:<name>: these are agx's own, beside those of the two copies.
+# The shared lint runs every task named lint:<name>: these are agx's own, beside the shared ones.
 
 [tasks."lint:md"]
 hide = true
@@ -63,7 +76,7 @@ run = "bun tools/changeset/lint.ts"
 [tasks."lint:toml"]
 hide = true
 description = "Check the mise files against mise's published schemas"
-run = "tombi lint mise.toml .publishing/tasks.toml .oxlint/tasks.toml"
+run = "tombi lint mise.toml"
 
 [tasks."lint:tasks"]
 hide = true
