@@ -9,19 +9,14 @@
       "entry": [
         "tools/*.test.ts",
         "tools/{tests,changeset,release}/**/*.test.ts",
-        // .oxlintrc.json loads them by path.
-        ".oxlint/house-plugin.js",
+        // .oxlintrc.json loads it by path.
         "tools/lint-plugin.ts",
         // release.ts stages this by path and passes it to `bun build --compile`.
         "tools/release/launcher.ts",
         // Spawned by tests rather than imported by them.
         "tools/release/fake-{mise,gh}.ts",
       ],
-      "project": [
-        ".oxlint/*.js",
-        "tools/*.ts",
-        "tools/{tests,changeset,release}/**/*.ts",
-      ],
+      "project": ["tools/*.ts", "tools/{tests,changeset,release}/**/*.ts"],
       // The shared level loads it.
       "ignoreDependencies": ["oxlint-plugin-eslint"],
       // `bun lint`, which knip takes for a program named lint.

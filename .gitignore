@@ -6,6 +6,8 @@
 /.aws/
 /.codex/
 /.jj/
+# A link to the shared lint level that a task makes.
+/.oxlint
 **/node_modules/
 **/.rumdl_cache/
 **/dist/

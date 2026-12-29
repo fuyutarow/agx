@@ -806,9 +806,6 @@ async function taskSources(
   return [...files].toSorted();
 }
 
-/** The copies that dotfiles owns. */
-const SHARED_TASKS = new Set([".publishing/tasks.toml", ".oxlint/tasks.toml"]);
-
 const packageSchema = z.object({
   bin: z.record(z.string(), z.string()).default({}),
   scripts: z.record(z.string(), z.string()).default({}),
@@ -884,24 +881,6 @@ async function localAuthorities(
   return problems;
 }
 
-/** The tools that mise joins with those of mise.toml: files of .config/mise/conf.d and .mise/conf.d, where dotfiles' copies are. */
-async function joinedTools(
-  root: string,
-): Promise<z.output<typeof toolConfigSchema>["tools"]> {
-  // Two patterns: Bun 1.5.0 finds nothing for a brace that holds a slash.
-  const files = [".config/mise/conf.d/*.toml", ".mise/conf.d/*.toml"].flatMap(
-    (pattern) =>
-      Array.from(new Bun.Glob(pattern).scanSync({ cwd: root, dot: true })),
-  );
-  const found = [];
-  for (const file of files) {
-    const text = await Bun.file(join(root, file)).text();
-    const parsed = toolConfigSchema.safeParse(Bun.TOML.parse(text));
-    if (parsed.success) found.push(...Object.entries(parsed.data.tools));
-  }
-  return Object.fromEntries(found);
-}
-
 export async function checkTools(
   root: string,
   policy: ToolPolicy = {},
@@ -930,7 +909,7 @@ export async function checkTools(
       problems.push(`invalid host command declaration ${name}`);
     else allowed.add(command);
   }
-  const tools = { ...(await joinedTools(root)), ...config.tools };
+  const { tools } = config;
   for (const [name, tool] of Object.entries(tools)) {
     const version = typeof tool === "string" ? tool : tool.version;
     if (policy.requirePinned === true && !/^\d+\.\d+(?:\.\d+)?$/u.test(version))
@@ -975,8 +954,6 @@ export async function checkTools(
       ...commandFindings(body, allowed).map((p) => `mise.toml:${name}: ${p}`),
     );
   for (const file of await taskSources(root, config.task_config.includes)) {
-    // What the shared copies run is for dotfiles to declare: they need Bun, jj and mise, and the system's shasum.
-    if (SHARED_TASKS.has(relative(root, file))) continue;
     const source = await Bun.file(file).text();
     for (const { name, body } of taskBodies(source, true))
       problems.push(
@@ -1040,7 +1017,9 @@ async function check(
   const local = listed.tasks.filter(
     (task) =>
       task.source.startsWith(`${realRoot}/`) ||
-      task.source.startsWith(`${root}/`),
+      task.source.startsWith(`${root}/`) ||
+      // Shared tasks that [task_config] of this repository names by commit.
+      task.source.includes("/remote-git-tasks-cache/"),
   );
   if (local.length === 0) {
     process.stdout.write(
